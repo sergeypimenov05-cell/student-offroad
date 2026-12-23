@@ -1103,6 +1103,14 @@
             } catch (e) {
                 console.warn('Realtime subscribe error:', e);
             }
+
+            // Резервное автообновление каждые 3 секунды (если Realtime WebSocket не подключён или временно недоступен)
+            if (window._liveSyncTimer) clearInterval(window._liveSyncTimer);
+            window._liveSyncTimer = setInterval(() => {
+                if (supabaseReady && document.visibilityState === 'visible') {
+                    fetchAllData();
+                }
+            }, 3000);
         }
 
         function updateHeldBanner() {
