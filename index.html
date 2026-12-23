@@ -18,8 +18,8 @@
     <!-- Proj4 & Proj4Leaflet для поддержки проекции EPSG:3395 (Яндекс Карты) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
-
-    <script>
+    <!-- Supabase JS SDK (Realtime синхронизация вместо Firebase) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -742,6 +742,13 @@
                 if (e && e.preventDefault) e.preventDefault();
                 var nickEl = document.getElementById('auth-nick-input');
                 var carEl = document.getElementById('auth-car-input');
+    <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (SUPABASE REALTIME) ======================= -->
+    <script>
+        (function() {
+            window.submitCrewLogin = function(e) {
+                if (e && e.preventDefault) e.preventDefault();
+                var nickEl = document.getElementById('auth-nick-input');
+                var carEl = document.getElementById('auth-car-input');
                 var plateEl = document.getElementById('auth-plate-input');
                 var nick = (nickEl && nickEl.value ? nickEl.value.trim() : '') || 'Экипаж52';
                 var car = (carEl && carEl.value ? carEl.value.trim() : '') || 'Внедорожник 4x4';
@@ -754,13 +761,12 @@
                 var modal = document.getElementById('auth-modal');
                 if (modal) modal.classList.add('hidden');
 
-                if (typeof window._syncCrewToFirebase === 'function') {
-                    window._syncCrewToFirebase(nick, car, plate);
+                if (typeof window._syncCrewToSupabase === 'function') {
+                    window._syncCrewToSupabase(nick, car, plate);
                 }
                 return false;
             };
 
-            // Если экипаж уже сохранён в браузере — сразу скрываем окно входа при загрузке
             try {
                 var raw = localStorage.getItem('student_offroad_crew');
                 if (raw) {
@@ -774,22 +780,26 @@
         })();
     </script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore, doc, setDoc, updateDoc, addDoc,
-            collection, onSnapshot, getDocs
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // Конфигурация Supabase
+        const SUPABASE_URL = 'https://ckfunxwggykuqseqduwk.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_yWwK_Qxa4IiJ3MmMTjnGMg_kw1DGyyB';
 
-        // Глобальные переменные окружения Firebase
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'trophy-map-nn';
-        const firebaseConfig = typeof __firebase_config !== 'undefined'
-            ? JSON.parse(__firebase_config)
-            : { apiKey: "demo", authDomain: "demo.firebaseapp.com", projectId: "demo-project" };
+        let supabase = null;
+        let supabaseReady = false;
 
-        let app, db, auth;
-        let currentUser = null;
-        let firebaseReady = false;
+        // Постоянный UID экипажа в браузере
+        function getOrCreateUid() {
+            try {
+                let uid = localStorage.getItem('student_offroad_uid');
+                if (!uid) {
+                    uid = 'crew-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+                    localStorage.setItem('student_offroad_uid', uid);
+                }
+                return uid;
+            } catch (e) {
+                return 'crew-' + Math.random().toString(36).slice(2, 10);
+            }
+        }
 
         // Конфигурация игрового региона (Нижний Новгород и область)
         const REGION = {
@@ -891,7 +901,7 @@
                 coords: '56.2190, 43.8410', lat: 56.2190, lng: 43.8410,
                 contact: '+7 (910) 555-52-42', status: 'Активна', time: '25 мин назад',
                 comments: ['НиваТрофи52: Выезжаю с Автозавода с ремкомплектом, буду через 35 минут.'],
-                createdAt: Date.now() - 1500000
+                created_at: Date.now() - 1500000
             },
             {
                 nick: 'БорНива', car: 'Lada Niva Legend 29"',
@@ -899,7 +909,7 @@
                 coords: '56.3640, 44.0950', lat: 56.3640, lng: 44.0950,
                 contact: 'Telegram @borniva52', status: 'Активна', time: '1 час назад',
                 comments: [],
-                createdAt: Date.now() - 3600000
+                created_at: Date.now() - 3600000
             }
         ];
 
@@ -914,7 +924,7 @@
             actionMode: 'take',
             heldTagId: null,
             user: {
-                uid: null,
+                uid: getOrCreateUid(),
                 nick: 'Нижегородец4x4',
                 car: 'УАЗ Патриот • 33" М/Т',
                 plate: '',
@@ -934,10 +944,6 @@
         let baseLayers = {};
         let actionPhotoPreviewData = null;
 
-        // Хелперы для путей публичных коллекций Firestore
-        const pubCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
-        const pubDoc = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
-
         // Инициализация при загрузке страницы
         window.addEventListener('DOMContentLoaded', async () => {
             if (window.lucide) lucide.createIcons();
@@ -948,162 +954,139 @@
             initMap();
             switchTab('map');
             calculateCarClass();
-            await initFirebase();
+            await initSupabase();
         });
 
-        // ===================== ИНИЦИАЛИЗАЦИЯ FIREBASE =====================
-        async function initFirebase() {
-            // Проверка сохранённой сессии экипажа
+        // ===================== ИНИЦИАЛИЗАЦИЯ SUPABASE =====================
+        async function initSupabase() {
             let savedCrew = null;
             try {
                 const raw = localStorage.getItem('student_offroad_crew');
                 if (raw) savedCrew = JSON.parse(raw);
             } catch (e) {}
 
+            if (savedCrew && savedCrew.nick) {
+                state.user.nick = savedCrew.nick;
+                state.user.car = savedCrew.car || 'Внедорожник 4x4';
+                state.user.plate = savedCrew.plate || '';
+                document.getElementById('auth-modal').classList.add('hidden');
+            } else {
+                document.getElementById('auth-modal').classList.remove('hidden');
+            }
+            updateUserUI();
+
             try {
-                app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
+                if (!window.supabase || !window.supabase.createClient) {
+                    throw new Error('Supabase SDK not loaded');
                 }
-
-                if (!currentUser) return;
-                state.user.uid = currentUser.uid;
-                firebaseReady = true;
+                supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                supabaseReady = true;
 
                 await seedDatabaseIfEmpty();
-                subscribeToData();
-
-                if (savedCrew && savedCrew.nick) {
-                    state.user.nick = savedCrew.nick;
-                    state.user.car = savedCrew.car || 'Внедорожник 4x4';
-                    state.user.plate = savedCrew.plate || '';
-                    document.getElementById('auth-modal').classList.add('hidden');
-                    updateUserUI();
-                } else {
-                    document.getElementById('auth-modal').classList.remove('hidden');
-                }
-                if (window.lucide) lucide.createIcons();
+                await fetchAllData();
+                subscribeRealtime();
             } catch (err) {
-                console.warn('Firebase init fallback:', err);
-                firebaseReady = false;
-                if (savedCrew && savedCrew.nick) {
-                    state.user.nick = savedCrew.nick;
-                    state.user.car = savedCrew.car || 'Внедорожник 4x4';
-                    state.user.plate = savedCrew.plate || '';
-                    document.getElementById('auth-modal').classList.add('hidden');
-                    showToast('Работа в локальном режиме (Firebase недоступен)', 'error');
-                } else {
-                    document.getElementById('auth-modal').classList.remove('hidden');
-                }
+                console.warn('Supabase fallback:', err);
+                supabaseReady = false;
                 renderMapMarkers();
                 renderSosList();
                 renderRating();
                 renderChat();
-                updateUserUI();
             }
+            if (window.lucide) lucide.createIcons();
         }
 
         async function seedDatabaseIfEmpty() {
-            if (!currentUser) return;
-            const tagsSnap = await getDocs(pubCol('tags'));
-            if (tagsSnap.empty) {
-                for (const t of SEED_TAGS) {
-                    await setDoc(pubDoc('tags', t.id), t);
+            if (!supabaseReady) return;
+            try {
+                const { data: tags } = await supabase.from('tags').select('id').limit(1);
+                if (!tags || tags.length === 0) {
+                    const rows = SEED_TAGS.map(t => ({
+                        id: t.id, number: t.number, lat: t.lat, lng: t.lng,
+                        status: t.status, cls: t.cls, held_by: t.heldBy,
+                        img: t.img, description: t.desc, history: t.history
+                    }));
+                    await supabase.from('tags').insert(rows);
                 }
-            }
-            const sosSnap = await getDocs(pubCol('sos'));
-            if (sosSnap.empty) {
-                for (let i = 0; i < SEED_SOS.length; i++) {
-                    await setDoc(pubDoc('sos', `seed-sos-${i}`), SEED_SOS[i]);
+
+                const { data: sos } = await supabase.from('sos').select('id').limit(1);
+                if (!sos || sos.length === 0) {
+                    await supabase.from('sos').insert(SEED_SOS);
                 }
-            }
-            const chatSnap = await getDocs(pubCol('chat'));
-            if (chatSnap.empty) {
-                await addDoc(pubCol('chat'), {
-                    room: 'city', nick: 'БорскийЭкипаж', time: '16:12',
-                    text: 'Кто-нибудь ездил сегодня на Борские луга к #12? Как дорога?', createdAt: Date.now() - 200000
-                });
-                await addDoc(pubCol('chat'), {
-                    room: 'general', nick: 'ШтурманНН', time: '14:05',
-                    text: 'Всем привет! Общий сбор нижегородского клуба в субботу в 10:00.', createdAt: Date.now() - 400000
-                });
+
+                const { data: chat } = await supabase.from('chat').select('id').limit(1);
+                if (!chat || chat.length === 0) {
+                    await supabase.from('chat').insert([
+                        { room: 'city', uid: 'seed-1', nick: 'БорскийЭкипаж', time: '16:12', text: 'Кто-нибудь ездил сегодня на Борские луга к #12? Как дорога?', created_at: Date.now() - 200000 },
+                        { room: 'general', uid: 'seed-2', nick: 'ШтурманНН', time: '14:05', text: 'Всем привет! Общий сбор нижегородского клуба в субботу в 10:00.', created_at: Date.now() - 400000 }
+                    ]);
+                }
+            } catch (e) {
+                console.warn('Seed error:', e);
             }
         }
 
-        function subscribeToData() {
-            if (!currentUser) return;
+        async function fetchAllData() {
+            if (!supabaseReady) return;
 
             // Метки
-            onSnapshot(pubCol('tags'), (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
-                list.sort((a, b) => a.number.localeCompare(b.number));
-                state.tags = list;
-
-                const held = list.find(t => t.status === 'taken' && t.heldBy === state.user.uid);
+            const { data: tagsData } = await supabase.from('tags').select('*');
+            if (tagsData && tagsData.length) {
+                state.tags = tagsData.map(t => ({
+                    id: t.id, number: t.number, lat: t.lat, lng: t.lng,
+                    status: t.status, cls: t.cls, heldBy: t.held_by,
+                    img: t.img, desc: t.description, history: t.history || []
+                })).sort((a, b) => a.number.localeCompare(b.number));
+                const held = state.tags.find(t => t.status === 'taken' && t.heldBy === state.user.uid);
                 state.heldTagId = held ? held.id : null;
                 updateHeldBanner();
                 renderMapMarkers();
-            }, (err) => console.error('Tags snapshot error:', err));
+            }
 
             // SOS
-            onSnapshot(pubCol('sos'), (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
-                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                state.sosList = list;
+            const { data: sosData } = await supabase.from('sos').select('*').order('created_at', { ascending: false });
+            if (sosData) {
+                state.sosList = sosData;
                 renderSosList();
                 renderSosMarkers();
-            }, (err) => console.error('SOS snapshot error:', err));
+            }
 
-            // Профили / Рейтинг
-            onSnapshot(pubCol('players'), (snap) => {
-                const list = [];
-                snap.forEach(d => {
-                    const data = d.data();
-                    list.push({
-                        uid: d.id,
-                        nick: data.nick || 'Экипаж',
-                        cls: data.carClass || 'Стандарт',
-                        takenS: data.taken || 0,
-                        placedS: data.placed || 0,
-                        ptsS: data.pointsSeason || 0,
-                        takenA: data.taken || 0,
-                        placedA: data.placed || 0,
-                        ptsA: data.pointsAll || 0,
-                        isMe: d.id === state.user.uid
-                    });
-                    if (d.id === state.user.uid) {
-                        state.user.nick = data.nick || state.user.nick;
-                        state.user.car = data.car || state.user.car;
-                        state.user.plate = data.plate || '';
-                        state.user.carClass = data.carClass || state.user.carClass;
-                        state.user.pointsSeason = data.pointsSeason || 0;
-                        state.user.pointsAll = data.pointsAll || 0;
-                        state.user.taken = data.taken || 0;
-                        state.user.placed = data.placed || 0;
-                        updateUserUI();
-                    }
-                });
-                state.leaderboard = list;
+            // Игроки / Рейтинг
+            const { data: playersData } = await supabase.from('players').select('*');
+            if (playersData) {
+                state.leaderboard = playersData.map(d => ({
+                    uid: d.uid,
+                    nick: d.nick || 'Экипаж',
+                    cls: d.car_class || 'Стандарт',
+                    takenS: d.taken || 0,
+                    placedS: d.placed || 0,
+                    ptsS: d.points_season || 0,
+                    takenA: d.taken || 0,
+                    placedA: d.placed || 0,
+                    ptsA: d.points_all || 0,
+                    isMe: d.uid === state.user.uid
+                }));
+                const me = playersData.find(d => d.uid === state.user.uid);
+                if (me) {
+                    state.user.nick = me.nick || state.user.nick;
+                    state.user.car = me.car || state.user.car;
+                    state.user.plate = me.plate || '';
+                    state.user.carClass = me.car_class || state.user.carClass;
+                    state.user.pointsSeason = me.points_season || 0;
+                    state.user.pointsAll = me.points_all || 0;
+                    state.user.taken = me.taken || 0;
+                    state.user.placed = me.placed || 0;
+                    updateUserUI();
+                }
                 renderRating();
-            }, (err) => console.error('Players snapshot error:', err));
+            }
 
             // Чат
-            onSnapshot(pubCol('chat'), (snap) => {
+            const { data: chatData } = await supabase.from('chat').select('*').order('created_at', { ascending: true });
+            if (chatData) {
                 const city = [];
                 const general = [];
-                const all = [];
-                snap.forEach(d => all.push(d.data()));
-                all.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                all.forEach(m => {
+                chatData.forEach(m => {
                     const item = { ...m, me: m.uid === state.user.uid };
                     if (m.room === 'general') general.push(item);
                     else city.push(item);
@@ -1111,7 +1094,21 @@
                 state.chat.city = city;
                 state.chat.general = general;
                 renderChat();
-            }, (err) => console.error('Chat snapshot error:', err));
+            }
+        }
+
+        function subscribeRealtime() {
+            if (!supabaseReady) return;
+            try {
+                supabase.channel('student-offroad-live')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'tags' }, () => fetchAllData())
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'sos' }, () => fetchAllData())
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'chat' }, () => fetchAllData())
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, () => fetchAllData())
+                    .subscribe();
+            } catch (e) {
+                console.warn('Realtime subscribe error:', e);
+            }
         }
 
         function updateHeldBanner() {
@@ -1128,29 +1125,31 @@
             }
         }
 
-        // Вход экипажа (синхронизация с Firebase после мгновенного скрытия окна)
-        window._syncCrewToFirebase = async function(nick, car, plate) {
+        // Синхронизация профиля с Supabase
+        window._syncCrewToSupabase = async function(nick, car, plate) {
             state.user.nick = nick;
             state.user.car = car;
             state.user.plate = plate;
             updateUserUI();
 
-            if (firebaseReady && currentUser) {
+            if (supabaseReady) {
                 try {
-                    await setDoc(pubDoc('players', currentUser.uid), {
+                    await supabase.from('players').upsert({
+                        uid: state.user.uid,
                         nick: state.user.nick,
                         car: state.user.car,
                         plate: state.user.plate,
-                        carClass: state.user.carClass,
-                        pointsSeason: state.user.pointsSeason,
-                        pointsAll: state.user.pointsAll,
+                        car_class: state.user.carClass,
+                        points_season: state.user.pointsSeason,
+                        points_all: state.user.pointsAll,
                         taken: state.user.taken,
                         placed: state.user.placed
-                    }, { merge: true });
+                    });
+                    await fetchAllData();
                     showToast(`Добро пожаловать, ${nick}! База синхронизирована.`, 'success');
                 } catch (err) {
-                    console.warn('Firebase save error:', err);
-                    showToast(`Добро пожаловать, ${nick}! (локальный режим)`, 'success');
+                    console.warn('Supabase save error:', err);
+                    showToast(`Добро пожаловать, ${nick}!`, 'success');
                 }
             } else {
                 showToast(`Добро пожаловать, ${nick}!`, 'success');
@@ -1516,17 +1515,18 @@
                 state.user.pointsAll += 1;
                 state.user.taken += 1;
 
-                if (firebaseReady && currentUser) {
-                    await updateDoc(pubDoc('tags', tag.id), {
+                if (supabaseReady) {
+                    await supabase.from('tags').update({
                         status: 'taken',
-                        heldBy: currentUser.uid,
+                        held_by: state.user.uid,
                         history: newHistory
+                    }).eq('id', tag.id);
+                    await supabase.from('players').upsert({
+                        uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
+                        car_class: state.user.carClass, points_season: state.user.pointsSeason,
+                        points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
                     });
-                    await setDoc(pubDoc('players', currentUser.uid), {
-                        nick: state.user.nick, car: state.user.car, plate: state.user.plate, carClass: state.user.carClass,
-                        pointsSeason: state.user.pointsSeason, pointsAll: state.user.pointsAll,
-                        taken: state.user.taken, placed: state.user.placed
-                    }, { merge: true });
+                    await fetchAllData();
                 } else {
                     tag.status = 'taken';
                     tag.heldBy = state.user.uid;
@@ -1544,19 +1544,20 @@
                 state.user.pointsAll += 2;
                 state.user.placed += 1;
 
-                if (firebaseReady && currentUser) {
-                    await updateDoc(pubDoc('tags', tag.id), {
+                if (supabaseReady) {
+                    await supabase.from('tags').update({
                         status: 'free',
-                        heldBy: null,
+                        held_by: null,
                         lat: newLat,
                         lng: newLng,
                         history: newHistory
+                    }).eq('id', tag.id);
+                    await supabase.from('players').upsert({
+                        uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
+                        car_class: state.user.carClass, points_season: state.user.pointsSeason,
+                        points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
                     });
-                    await setDoc(pubDoc('players', currentUser.uid), {
-                        nick: state.user.nick, car: state.user.car, plate: state.user.plate, carClass: state.user.carClass,
-                        pointsSeason: state.user.pointsSeason, pointsAll: state.user.pointsAll,
-                        taken: state.user.taken, placed: state.user.placed
-                    }, { merge: true });
+                    await fetchAllData();
                 } else {
                     tag.status = 'free';
                     tag.heldBy = null;
@@ -1648,11 +1649,12 @@
                 status: 'Активна',
                 time: 'Только что',
                 comments: [],
-                createdAt: Date.now()
+                created_at: Date.now()
             };
 
-            if (firebaseReady && currentUser) {
-                await addDoc(pubCol('sos'), newSos);
+            if (supabaseReady) {
+                await supabase.from('sos').insert([newSos]);
+                await fetchAllData();
             } else {
                 state.sosList.unshift(newSos);
                 renderSosList();
@@ -1748,12 +1750,13 @@
                 nick: state.user.nick,
                 time,
                 text,
-                createdAt: Date.now()
+                created_at: Date.now()
             };
             input.value = '';
 
-            if (firebaseReady && currentUser) {
-                await addDoc(pubCol('chat'), msg);
+            if (supabaseReady) {
+                await supabase.from('chat').insert([msg]);
+                await fetchAllData();
             } else {
                 state.chat[state.chatRoom].push({ ...msg, me: true });
                 renderChat();
@@ -1788,10 +1791,18 @@
         window.applyCalculatedClass = async function() {
             state.user.carClass = calculatedClass;
             updateUserUI();
-            if (firebaseReady && currentUser) {
-                await setDoc(pubDoc('players', currentUser.uid), {
-                    carClass: calculatedClass
-                }, { merge: true });
+            if (supabaseReady) {
+                await supabase.from('players').upsert({
+                    uid: state.user.uid,
+                    nick: state.user.nick,
+                    car: state.user.car,
+                    plate: state.user.plate,
+                    car_class: calculatedClass,
+                    points_season: state.user.pointsSeason,
+                    points_all: state.user.pointsAll,
+                    taken: state.user.taken,
+                    placed: state.user.placed
+                });
             }
             showToast(`Класс обновлён: ${calculatedClass}`, 'success');
         };
