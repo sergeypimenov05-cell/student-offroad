@@ -91,11 +91,8 @@
             background-color: #1a3329 !important;
         }
         .leaflet-control-attribution {
-            background: rgba(9, 18, 14, 0.7) !important;
-            color: #6ee7b7 !important;
-            font-size: 10px !important;
+            display: none !important;
         }
-        .leaflet-control-attribution a { color: #34d399 !important; }
 
         /* Кастомный маркер метки */
         .trophy-pin {
@@ -738,6 +735,44 @@
     </div>
 
     <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (FIREBASE REALTIME) ======================= -->
+    <!-- Мгновенный обработчик входа (работает сразу, даже если Firebase долго грузится или заблокирован) -->
+    <script>
+        (function() {
+            window.submitCrewLogin = function(e) {
+                if (e && e.preventDefault) e.preventDefault();
+                var nickEl = document.getElementById('auth-nick-input');
+                var carEl = document.getElementById('auth-car-input');
+                var plateEl = document.getElementById('auth-plate-input');
+                var nick = (nickEl && nickEl.value ? nickEl.value.trim() : '') || 'Экипаж52';
+                var car = (carEl && carEl.value ? carEl.value.trim() : '') || 'Внедорожник 4x4';
+                var plate = (plateEl && plateEl.value ? plateEl.value.trim() : '') || '';
+
+                try {
+                    localStorage.setItem('student_offroad_crew', JSON.stringify({ nick: nick, car: car, plate: plate }));
+                } catch (err) {}
+
+                var modal = document.getElementById('auth-modal');
+                if (modal) modal.classList.add('hidden');
+
+                if (typeof window._syncCrewToFirebase === 'function') {
+                    window._syncCrewToFirebase(nick, car, plate);
+                }
+                return false;
+            };
+
+            // Если экипаж уже сохранён в браузере — сразу скрываем окно входа при загрузке
+            try {
+                var raw = localStorage.getItem('student_offroad_crew');
+                if (raw) {
+                    var saved = JSON.parse(raw);
+                    if (saved && saved.nick) {
+                        var modal = document.getElementById('auth-modal');
+                        if (modal) modal.classList.add('hidden');
+                    }
+                }
+            } catch (err) {}
+        })();
+    </script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -1093,24 +1128,11 @@
             }
         }
 
-        // Вход экипажа
-        window.submitCrewLogin = async function(e) {
-            if (e && e.preventDefault) e.preventDefault();
-            const nick = (document.getElementById('auth-nick-input')?.value || '').trim() || 'Экипаж52';
-            const car = (document.getElementById('auth-car-input')?.value || '').trim() || 'Внедорожник 4x4';
-            const plate = (document.getElementById('auth-plate-input')?.value || '').trim() || '';
+        // Вход экипажа (синхронизация с Firebase после мгновенного скрытия окна)
+        window._syncCrewToFirebase = async function(nick, car, plate) {
             state.user.nick = nick;
             state.user.car = car;
             state.user.plate = plate;
-
-            try {
-                localStorage.setItem('student_offroad_crew', JSON.stringify({ nick, car, plate }));
-            } catch (err) {
-                console.warn('localStorage unavailable:', err);
-            }
-
-            const modal = document.getElementById('auth-modal');
-            if (modal) modal.classList.add('hidden');
             updateUserUI();
 
             if (firebaseReady && currentUser) {
@@ -1133,7 +1155,6 @@
             } else {
                 showToast(`Добро пожаловать, ${nick}!`, 'success');
             }
-            return false;
         };
 
         // Выход / смена экипажа
@@ -1168,6 +1189,7 @@
 
             map = L.map('map', {
                 zoomControl: false,
+                attributionControl: false,
                 crs: crsYandex
             }).setView(REGION.center, REGION.zoom);
 
