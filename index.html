@@ -20,6 +20,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
     <!-- Supabase JS SDK (Realtime синхронизация вместо Firebase) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -295,17 +296,17 @@
             <div id="map" class="w-full h-full flex-1"></div>
 
             <!-- Подсказка про долгое нажатие для SOS -->
-            <div class="absolute bottom-32 md:bottom-16 left-3 z-[400] bg-forest-900/90 backdrop-blur-md border border-red-500/30 rounded-xl px-3 py-1.5 shadow-lg text-[10px] font-medium text-red-200/90 pointer-events-none flex items-center gap-1.5">
-                <i data-lucide="hand" class="w-3 h-3 text-red-400"></i>
+            <div class="absolute bottom-32 md:bottom-16 left-3 z-[400] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-lg text-[10px] font-medium text-slate-100 pointer-events-none flex items-center gap-1.5">
+                <i data-lucide="hand" class="w-3 h-3 text-amber-400"></i>
                 <span>Удерживайте на карте (или ПКМ), чтобы поставить точку SOS</span>
             </div>
 
             <!-- Легенда внизу карты -->
-            <div class="absolute bottom-20 md:bottom-5 left-3 z-[400] bg-forest-900/90 backdrop-blur-md border border-forest-700/70 rounded-2xl px-3 py-2 shadow-xl flex items-center gap-3 text-[11px] font-medium text-emerald-100">
+            <div class="absolute bottom-20 md:bottom-5 left-3 z-[400] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3 py-2 shadow-xl flex items-center gap-3 text-[11px] font-medium text-slate-100">
                 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Свободна</span>
                 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>На руках</span>
                 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Проверка</span>
-                <span class="hidden sm:flex items-center gap-1.5 border-l border-forest-700 pl-3"><span class="w-4 border-t-2 border-dashed border-amber-400"></span>Игровая зона</span>
+                <span class="hidden sm:flex items-center gap-1.5 border-l border-slate-700 pl-3"><span class="w-4 border-t-2 border-dashed border-amber-400"></span>Игровая зона</span>
             </div>
         </section>
 
@@ -734,15 +735,8 @@
         </form>
     </div>
 
-    <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (FIREBASE REALTIME) ======================= -->
-    <!-- Мгновенный обработчик входа (работает сразу, даже если Firebase долго грузится или заблокирован) -->
-    <script>
-        (function() {
-            window.submitCrewLogin = function(e) {
-                if (e && e.preventDefault) e.preventDefault();
-                var nickEl = document.getElementById('auth-nick-input');
-                var carEl = document.getElementById('auth-car-input');
     <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (SUPABASE REALTIME) ======================= -->
+    <!-- Мгновенный обработчик входа (работает сразу, даже если Supabase долго грузится) -->
     <script>
         (function() {
             window.submitCrewLogin = function(e) {
