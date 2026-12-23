@@ -1509,27 +1509,35 @@
                 state.user.pointsAll += 1;
                 state.user.taken += 1;
 
-                if (supabaseReady) {
-                    await supabase.from('tags').update({
-                        status: 'taken',
-                        held_by: state.user.uid,
-                        history: newHistory
-                    }).eq('id', tag.id);
-                    await supabase.from('players').upsert({
-                        uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
-                        car_class: state.user.carClass, points_season: state.user.pointsSeason,
-                        points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
-                    });
-                    await fetchAllData();
-                } else {
-                    tag.status = 'taken';
-                    tag.heldBy = state.user.uid;
-                    tag.history = newHistory;
-                    state.heldTagId = tag.id;
-                    updateHeldBanner();
-                    renderMapMarkers();
-                }
+                // Мгновенно обновляем интерфейс (optimistic UI)
+                tag.status = 'taken';
+                tag.heldBy = state.user.uid;
+                tag.history = newHistory;
+                state.heldTagId = tag.id;
+                updateHeldBanner();
+                renderMapMarkers();
                 showToast(`Метка #${tag.number} на руках! (+1 очко)`, 'success');
+
+                if (supabaseReady && supabase) {
+                    try {
+                        const { error: tagErr } = await supabase.from('tags').update({
+                            status: 'taken',
+                            held_by: state.user.uid,
+                            history: newHistory
+                        }).eq('id', tag.id);
+                        if (tagErr) console.warn('Supabase tag update error:', tagErr);
+
+                        const { error: plErr } = await supabase.from('players').upsert({
+                            uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
+                            car_class: state.user.carClass, points_season: state.user.pointsSeason,
+                            points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
+                        });
+                        if (plErr) console.warn('Supabase player upsert error:', plErr);
+                        await fetchAllData();
+                    } catch (err) {
+                        console.warn('Supabase take error:', err);
+                    }
+                }
             } else {
                 const newLat = (coords.length === 2 && !isNaN(coords[0])) ? coords[0] : tag.lat;
                 const newLng = (coords.length === 2 && !isNaN(coords[1])) ? coords[1] : tag.lng;
@@ -1538,32 +1546,40 @@
                 state.user.pointsAll += 2;
                 state.user.placed += 1;
 
-                if (supabaseReady) {
-                    await supabase.from('tags').update({
-                        status: 'free',
-                        held_by: null,
-                        lat: newLat,
-                        lng: newLng,
-                        history: newHistory
-                    }).eq('id', tag.id);
-                    await supabase.from('players').upsert({
-                        uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
-                        car_class: state.user.carClass, points_season: state.user.pointsSeason,
-                        points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
-                    });
-                    await fetchAllData();
-                } else {
-                    tag.status = 'free';
-                    tag.heldBy = null;
-                    tag.lat = newLat;
-                    tag.lng = newLng;
-                    tag.history = newHistory;
-                    state.heldTagId = null;
-                    updateHeldBanner();
-                    renderMapMarkers();
-                }
-                map.setView([newLat, newLng], 12);
+                // Мгновенно обновляем интерфейс (optimistic UI)
+                tag.status = 'free';
+                tag.heldBy = null;
+                tag.lat = newLat;
+                tag.lng = newLng;
+                tag.history = newHistory;
+                state.heldTagId = null;
+                updateHeldBanner();
+                renderMapMarkers();
+                if (map) map.setView([newLat, newLng], 12);
                 showToast(`Метка #${tag.number} установлена! (+2 очка)`, 'success');
+
+                if (supabaseReady && supabase) {
+                    try {
+                        const { error: tagErr } = await supabase.from('tags').update({
+                            status: 'free',
+                            held_by: null,
+                            lat: newLat,
+                            lng: newLng,
+                            history: newHistory
+                        }).eq('id', tag.id);
+                        if (tagErr) console.warn('Supabase tag place error:', tagErr);
+
+                        const { error: plErr } = await supabase.from('players').upsert({
+                            uid: state.user.uid, nick: state.user.nick, car: state.user.car, plate: state.user.plate,
+                            car_class: state.user.carClass, points_season: state.user.pointsSeason,
+                            points_all: state.user.pointsAll, taken: state.user.taken, placed: state.user.placed
+                        });
+                        if (plErr) console.warn('Supabase player upsert error:', plErr);
+                        await fetchAllData();
+                    } catch (err) {
+                        console.warn('Supabase place error:', err);
+                    }
+                }
             }
 
             updateUserUI();
@@ -1748,12 +1764,23 @@
             };
             input.value = '';
 
-            if (supabaseReady) {
-                await supabase.from('chat').insert([msg]);
-                await fetchAllData();
-            } else {
-                state.chat[state.chatRoom].push({ ...msg, me: true });
-                renderChat();
+            // Мгновенно показываем сообщение в чате
+            if (!state.chat[state.chatRoom]) state.chat[state.chatRoom] = [];
+            state.chat[state.chatRoom].push({ ...msg, me: true });
+            renderChat();
+
+            if (supabaseReady && supabase) {
+                try {
+                    const { error } = await supabase.from('chat').insert([msg]);
+                    if (error) {
+                        console.warn('Supabase chat insert error:', error);
+                        showToast('Ошибка отправки в базу: ' + error.message, 'error');
+                    } else {
+                        await fetchAllData();
+                    }
+                } catch (err) {
+                    console.warn('Chat send exception:', err);
+                }
             }
         };
 
