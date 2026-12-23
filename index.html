@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Student Offroad — Нижний Новгород</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Proj4 & Proj4Leaflet для поддержки проекции EPSG:3395 (Яндекс Карты) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        forest: {
+                            950: '#09120e',
+                            900: '#0f1d17',
+                            850: '#13261e',
+                            800: '#1a3329',
+                            700: '#244739',
+                            600: '#2f5e4b',
+                        },
+                        mud: '#7c5333',
+                        amberaccent: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09120e;
+            color: #ecfdf5;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f1d17; }
+        ::-webkit-scrollbar-thumb { background: #244739; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2f5e4b; }
+
+        /* Скрытие скроллбара для фильтров */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Стилизация Leaflet под тёмно-лесную тему */
+        #map {
+            background:
+                radial-gradient(circle at 20% 30%, rgba(22, 54, 40, 0.7) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(18, 44, 34, 0.8) 0%, transparent 50%),
+                repeating-linear-gradient(45deg, #0d1a14 0px, #0d1a14 2px, #0f1f18 2px, #0f1f18 24px),
+                #0d1a14;
+            z-index: 1;
+        }
+        .leaflet-tile-pane {
+            filter: brightness(0.75) contrast(1.08) hue-rotate(8deg) saturate(0.85);
+        }
+        .leaflet-control-zoom {
+            border: 1px solid #244739 !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4) !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: #13261e !important;
+            color: #d1fae5 !important;
+            border-bottom: 1px solid #244739 !important;
+            width: 36px !important;
+            height: 36px !important;
+            line-height: 36px !important;
+        }
+        .leaflet-control-zoom a:hover {
+            background-color: #1a3329 !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(9, 18, 14, 0.7) !important;
+            color: #6ee7b7 !important;
+            font-size: 10px !important;
+        }
+        .leaflet-control-attribution a { color: #34d399 !important; }
+
+        /* Кастомный маркер метки */
+        .trophy-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 9999px;
+            border: 3px solid #fff;
+            font-weight: 800;
+            font-size: 12px;
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            position: relative;
+        }
+        .trophy-pin:hover {
+            transform: scale(1.12);
+            z-index: 999 !important;
+        }
+        .trophy-pin::after {
+            content: '';
+            position: absolute;
+            bottom: -7px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 7px solid #fff;
+        }
+        .pin-free { background: linear-gradient(135deg, #10b981, #047857); }
+        .pin-taken { background: linear-gradient(135deg, #f59e0b, #b45309); }
+        .pin-review { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .pin-sos {
+            background: linear-gradient(135deg, #ef4444, #991b1b);
+            animation: pulse-sos 1.8s infinite;
+        }
+        @keyframes pulse-sos {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Анимации шторок и модалок */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0.7; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.97); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+        /* Эффект закрашивания госномера */
+        .plate-blur-badge {
+            backdrop-filter: blur(8px);
+            background: rgba(15, 29, 23, 0.85);
+            border: 1px dashed #34d399;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col md:flex-row bg-forest-950 text-emerald-50">
+
+    <!-- ======================= ДЕСКТОПНАЯ БОКОВАЯ ПАНЕЛЬ ======================= -->
+    <aside class="hidden md:flex flex-col w-64 shrink-0 bg-forest-900 border-r border-forest-700/60 h-full z-20">
+        <!-- Логотип -->
+        <div class="p-5 border-b border-forest-700/50 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-800 flex items-center justify-center shadow-lg shadow-emerald-950/60 border border-emerald-400/30">
+                <i data-lucide="compass" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-lg tracking-tight leading-none text-white">STUDENT OFFROAD</h1>
+                <p id="desktop-city-label" class="text-xs text-amber-400/90 mt-1 font-medium">Нижний Новгород и область</p>
+            </div>
+        </div>
+
+        <!-- Навигация -->
+        <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">
+            <button data-tab="map" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                <i data-lucide="map" class="w-5 h-5"></i>
+                <span>Карта меток</span>
+            </button>
+            <button data-tab="help" class="nav-btn-desktop w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                <span class="flex items-center gap-3">
+                    <i data-lucide="life-buoy" class="w-5 h-5"></i>
+                    <span>Помощь SOS</span>
+                </span>
+                <span id="sos-badge-desktop" class="px-2 py-0.5 text-[11px] rounded-full bg-red-500/20 text-red-400 border border-red-500/30 font-bold">2</span>
+            </button>
+            <button data-tab="rating" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+                <span>Рейтинг</span>
+            </button>
+            <button data-tab="chat" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                <i data-lucide="message-square" class="w-5 h-5"></i>
+                <span>Чат клуба</span>
+            </button>
+            <button data-tab="profile" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                <i data-lucide="user-circle" class="w-5 h-5"></i>
+                <span>Профиль и авто</span>
+            </button>
+        </nav>
+
+        <!-- Мини-карточка игрока внизу сайдбара -->
+        <div class="p-4 border-t border-forest-700/50 bg-forest-950/50">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-forest-800 border border-emerald-500/40 flex items-center justify-center font-bold text-emerald-300">
+                    4x4
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div id="sidebar-user-nick" class="text-sm font-bold text-white truncate">Нижегородец4x4</div>
+                    <div class="text-xs text-emerald-400 font-medium"><span id="sidebar-user-points">0</span> очков • <span id="sidebar-user-class">Стандарт +</span></div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ======================= ОСНОВНАЯ ОБЛАСТЬ КОНТЕНТА ======================= -->
+    <main class="flex-1 relative h-full overflow-hidden flex flex-col">
+
+        <!-- Плашка активной метки на руках (глобальная) -->
+        <div id="held-tag-banner" class="hidden absolute top-3 left-3 right-3 md:left-4 md:right-4 z-[500] max-w-2xl mx-auto">
+            <div class="bg-amber-600/95 backdrop-blur-md border border-amber-300/50 text-white rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 shrink-0 rounded-xl bg-amber-900/40 flex items-center justify-center">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-amber-200"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs uppercase tracking-wider font-bold text-amber-100">Активный заезд</div>
+                        <div class="text-sm font-bold truncate">Метка <span id="held-tag-number">#00</span> на руках — спрячьте её и установите (+2 очка)</div>
+                    </div>
+                </div>
+                <button onclick="openActionModal('place')" class="shrink-0 bg-white text-amber-900 hover:bg-amber-50 font-bold text-xs px-3.5 py-2 rounded-xl shadow transition">
+                    Установить
+                </button>
+            </div>
+        </div>
+
+        <!-- ======================= ВКЛАДКА 1: КАРТА ======================= -->
+        <section id="tab-map" class="tab-content relative w-full h-full flex flex-col">
+            <!-- Верхняя панель фильтров поверх карты -->
+            <div id="map-top-controls" class="absolute top-3 left-3 right-3 z-[400] flex flex-col gap-2 pointer-events-none transition-all duration-200">
+                <div class="flex items-center justify-between gap-2">
+                    <!-- Мобильный логотип/город -->
+                    <div class="md:hidden pointer-events-auto flex items-center gap-2 bg-forest-900/90 backdrop-blur-md border border-forest-700/70 rounded-2xl px-3 py-2 shadow-lg">
+                        <i data-lucide="compass" class="w-5 h-5 text-amber-400"></i>
+                        <span id="mobile-city-label" class="text-xs font-bold text-white">Student Offroad • НН</span>
+                    </div>
+
+                    <!-- Кнопка оффлайн-карты -->
+                    <button id="btn-offline-map" onclick="startOfflineDownload()" class="pointer-events-auto ml-auto flex items-center gap-2 bg-forest-900/90 hover:bg-forest-800 backdrop-blur-md border border-forest-700/80 text-emerald-100 text-xs font-semibold px-3.5 py-2 rounded-2xl shadow-lg transition">
+                        <i data-lucide="download-cloud" class="w-4 h-4 text-emerald-400"></i>
+                        <span id="offline-btn-text">Скачать оффлайн-карту</span>
+                    </button>
+                </div>
+
+                <!-- Прогресс загрузки оффлайн-карты (скрыт по умолчанию) -->
+                <div id="offline-progress-box" class="hidden pointer-events-auto bg-forest-900/95 backdrop-blur-md border border-emerald-500/40 rounded-2xl p-3 shadow-xl max-w-sm ml-auto w-full">
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="font-semibold text-emerald-200 flex items-center gap-1.5">
+                            <i data-lucide="hard-drive-download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            Кэширование тайлов и просек...
+                        </span>
+                        <span id="offline-progress-pct" class="font-bold text-emerald-400">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-forest-950 rounded-full overflow-hidden">
+                        <div id="offline-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 rounded-full transition-all duration-200" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Фильтры: слои, статус и класс -->
+                <div class="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <!-- Переключатель слоёв карты: Яндекс Схема / Спутник / OSM -->
+                    <div class="flex items-center gap-1 bg-forest-900/92 backdrop-blur-md border border-amber-500/40 rounded-xl p-1 shadow-lg shrink-0">
+                        <button data-layer="yandex-map" onclick="switchMapLayer('yandex-map')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap">Яндекс Схема</button>
+                        <button data-layer="yandex-sat" onclick="switchMapLayer('yandex-sat')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Яндекс Спутник</button>
+                        <button data-layer="osm" onclick="switchMapLayer('osm')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">OSM</button>
+                    </div>
+                    <select id="filter-status" onchange="renderMapMarkers()" class="bg-forest-900/92 backdrop-blur-md border border-forest-700/80 text-xs font-semibold text-emerald-50 rounded-xl px-3 py-2 shadow-lg outline-none focus:border-emerald-400 shrink-0">
+                        <option value="all">Все статусы</option>
+                        <option value="free">🟢 Свободна</option>
+                        <option value="taken">🟠 На руках</option>
+                        <option value="review">🔵 На проверке</option>
+                    </select>
+                    <div class="flex items-center gap-1.5 bg-forest-900/85 backdrop-blur-md border border-forest-700/70 rounded-xl p-1 shadow-lg">
+                        <button data-class-filter="all" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap">Все классы</button>
+                        <button data-class-filter="Стандарт" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт</button>
+                        <button data-class-filter="Стандарт +" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт +</button>
+                        <button data-class-filter="Модернизированный" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Модернизированный</button>
+                        <button data-class-filter="Абсолютный" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Абсолютный</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Контейнер карты Leaflet -->
+            <div id="map" class="w-full h-full flex-1"></div>
+
+            <!-- Легенда внизу карты -->
+            <div class="absolute bottom-20 md:bottom-5 left-3 z-[400] bg-forest-900/90 backdrop-blur-md border border-forest-700/70 rounded-2xl px-3 py-2 shadow-xl flex items-center gap-3 text-[11px] font-medium text-emerald-100">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Свободна</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>На руках</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Проверка</span>
+                <span class="hidden sm:flex items-center gap-1.5 border-l border-forest-700 pl-3"><span class="w-4 border-t-2 border-dashed border-amber-400"></span>Игровая зона</span>
+            </div>
+        </section>
+
+        <!-- ======================= ВКЛАДКА 2: ПОМОЩЬ (SOS) ======================= -->
+        <section id="tab-help" class="tab-content hidden w-full h-full overflow-y-auto bg-forest-950 p-4 md:p-8 pb-24 md:pb-8">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-white flex items-center gap-2.5">
+                            <span class="p-2 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30">
+                                <i data-lucide="life-buoy" class="w-6 h-6"></i>
+                            </span>
+                            Помощь на дороге (SOS)
+                        </h2>
+                        <p class="text-sm text-emerald-200/70 mt-1">Взаимовыручка внедорожного клуба: выдернуть из колеи, подвезти запчасти или топливо.</p>
+                    </div>
+                    <button onclick="openSosModal()" class="shrink-0 bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-3 rounded-2xl shadow-lg shadow-red-950/50 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Попросить помощи
+                    </button>
+                </div>
+
+                <!-- Список заявок SOS -->
+                <div id="sos-list" class="space-y-4">
+                    <!-- Заполняется через JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================= ВКЛАДКА 3: РЕЙТИНГ ======================= -->
+        <section id="tab-rating" class="tab-content hidden w-full h-full overflow-y-auto bg-forest-950 p-4 md:p-8 pb-24 md:pb-8">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-white flex items-center gap-2.5">
+                            <span class="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                <i data-lucide="trophy" class="w-6 h-6"></i>
+                            </span>
+                            Рейтинг игроков
+                        </h2>
+                        <p class="text-sm text-emerald-200/70 mt-1">Очки начисляются за взятие (+1) и новую установку (+2) физических меток.</p>
+                    </div>
+                    <button onclick="openRulesModal()" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-100 font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
+                        <i data-lucide="book-open" class="w-4 h-4 text-emerald-400"></i>
+                        Правила игры
+                    </button>
+                </div>
+
+                <!-- Переключатель Сезон / За всё время -->
+                <div class="inline-flex bg-forest-900 border border-forest-700/70 p-1 rounded-2xl">
+                    <button id="rating-tab-season" onclick="switchRatingPeriod('season')" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white transition">Сезон 2026</button>
+                    <button id="rating-tab-alltime" onclick="switchRatingPeriod('alltime')" class="px-5 py-2 rounded-xl text-xs font-bold text-emerald-200/70 hover:text-white transition">За всё время</button>
+                </div>
+
+                <!-- Таблица лидеров -->
+                <div class="bg-forest-900 border border-forest-700/60 rounded-3xl overflow-hidden shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-forest-850/80 text-[11px] uppercase tracking-wider text-emerald-400/80 border-b border-forest-700/60">
+                                    <th class="py-3.5 px-4 font-bold w-14 text-center">#</th>
+                                    <th class="py-3.5 px-4 font-bold">Игрок и класс</th>
+                                    <th class="py-3.5 px-3 font-bold text-center">Взято</th>
+                                    <th class="py-3.5 px-3 font-bold text-center">Установлено</th>
+                                    <th class="py-3.5 px-4 font-bold text-right">Очки</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rating-tbody" class="divide-y divide-forest-800/80 text-sm">
+                                <!-- Заполняется через JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================= ВКЛАДКА 4: ЧАТ ======================= -->
+        <section id="tab-chat" class="tab-content hidden w-full h-full flex flex-col bg-forest-950 pb-16 md:pb-0">
+            <div class="p-4 border-b border-forest-800 bg-forest-900/90 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="message-square" class="w-5 h-5 text-emerald-400"></i>
+                    <h2 class="text-lg font-extrabold text-white">Чат клуба</h2>
+                </div>
+                <div class="inline-flex bg-forest-950 border border-forest-700/70 p-1 rounded-xl self-start sm:self-auto">
+                    <button id="chat-tab-city" onclick="switchChatRoom('city')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">Чат города</button>
+                    <button id="chat-tab-general" onclick="switchChatRoom('general')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-emerald-200/70 hover:text-white transition">Общий чат</button>
+                </div>
+            </div>
+
+            <!-- Лента сообщений -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 max-w-3xl w-full mx-auto">
+                <!-- Заполняется через JS -->
+            </div>
+
+            <!-- Поле ввода -->
+            <form id="chat-form" onsubmit="sendChatMessage(event)" class="p-3 md:p-4 border-t border-forest-800 bg-forest-900/90">
+                <div class="max-w-3xl mx-auto flex items-center gap-2">
+                    <input id="chat-input" type="text" placeholder="Написать сообщение..." class="flex-1 bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm text-white placeholder-emerald-200/40 outline-none transition">
+                    <button type="submit" class="w-11 h-11 shrink-0 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ======================= ВКЛАДКА 5: ПРОФИЛЬ ======================= -->
+        <section id="tab-profile" class="tab-content hidden w-full h-full overflow-y-auto bg-forest-950 p-4 md:p-8 pb-24 md:pb-8">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <!-- Карточка профиля -->
+                <div class="bg-gradient-to-br from-forest-850 to-forest-900 border border-forest-700/70 rounded-3xl p-6 shadow-xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+                        <div class="w-20 h-20 rounded-3xl bg-forest-800 border-2 border-emerald-500/60 flex items-center justify-center text-2xl font-extrabold text-emerald-300 shadow-lg">
+                            4x4
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 id="profile-nick" class="text-2xl font-extrabold text-white">Нижегородец4x4</h2>
+                                <span id="profile-class-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Стандарт +</span>
+                            </div>
+                            <p id="profile-car" class="text-sm text-emerald-200/80 mt-1">УАЗ Патриот • 33" М/Т</p>
+                            <p class="text-xs text-emerald-300/70 mt-0.5">Госномер: <span id="profile-plate" class="font-mono text-emerald-200/90">Не указан</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Статистика -->
+                    <div class="grid grid-cols-3 gap-3 mt-6">
+                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
+                            <div id="profile-points" class="text-2xl font-extrabold text-emerald-400">0</div>
+                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Очков в сезоне</div>
+                        </div>
+                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
+                            <div id="profile-taken" class="text-2xl font-extrabold text-amber-400">0</div>
+                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Взято меток</div>
+                        </div>
+                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
+                            <div id="profile-placed" class="text-2xl font-extrabold text-blue-400">0</div>
+                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Установлено</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Игровой регион (фиксирован: Нижний Новгород) -->
+                <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-5 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                            <i data-lucide="map-pinned" class="w-5 h-5 text-amber-400"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-white">Нижний Новгород и Нижегородская область</h3>
+                            <p class="text-xs text-emerald-200/70 mt-0.5">Единая игровая зона: Бор, Кстово, Богородск, Балахна, Дзержинск</p>
+                        </div>
+                    </div>
+                    <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Активный регион</span>
+                </div>
+
+                <!-- Калькулятор класса машины -->
+                <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-5 md:p-6 space-y-5">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="calculator" class="w-5 h-5 text-emerald-400"></i>
+                            Калькулятор класса автомобиля
+                        </h3>
+                        <p class="text-xs text-emerald-200/70 mt-1">Отметьте доработки внедорожника — класс пересчитается автоматически и сохранится в профиль.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="block space-y-1.5">
+                            <span class="text-xs font-bold text-emerald-200">Размер колёс</span>
+                            <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
+                                <option value="0">До 31" (сток / АТ)</option>
+                                <option value="1" selected>31" – 33" (М/Т)</option>
+                                <option value="2">33" – 35" (экстрим / грязевая)</option>
+                                <option value="3">Более 35" (тракторная / боггер)</option>
+                            </select>
+                        </label>
+
+                        <label class="block space-y-1.5">
+                            <span class="text-xs font-bold text-emerald-200">Лифт подвески / кузова</span>
+                            <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
+                                <option value="0">Без лифта</option>
+                                <option value="1" selected>До 50 мм (2")</option>
+                                <option value="2">Более 50 мм / портальные мосты</option>
+                            </select>
+                        </label>
+
+                        <label class="flex items-center justify-between gap-3 bg-forest-950 border border-forest-700 rounded-xl px-4 py-3 cursor-pointer hover:border-emerald-500/60 transition">
+                            <div>
+                                <div class="text-sm font-bold text-white">Наличие лебёдки</div>
+                                <div class="text-[11px] text-emerald-200/60">Электрическая или механическая</div>
+                            </div>
+                            <input id="calc-winch" type="checkbox" onchange="calculateCarClass()" class="w-5 h-5 accent-emerald-500 rounded">
+                        </label>
+
+                        <label class="flex items-center justify-between gap-3 bg-forest-950 border border-forest-700 rounded-xl px-4 py-3 cursor-pointer hover:border-emerald-500/60 transition">
+                            <div>
+                                <div class="text-sm font-bold text-white">Межкол. блокировки</div>
+                                <div class="text-[11px] text-emerald-200/60">Принудительные / самоблоки в мостах</div>
+                            </div>
+                            <input id="calc-lockers" type="checkbox" checked onchange="calculateCarClass()" class="w-5 h-5 accent-emerald-500 rounded">
+                        </label>
+                    </div>
+
+                    <div class="bg-forest-950/90 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between">
+                        <div>
+                            <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Рекомендуемый класс</div>
+                            <div id="calc-result-name" class="text-xl font-extrabold text-white mt-0.5">Стандарт +</div>
+                        </div>
+                        <button onclick="applyCalculatedClass()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+                            Сохранить класс
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ======================= МОБИЛЬНЫЙ BOTTOM NAVIGATION BAR ======================= -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-[600] bg-forest-900/95 backdrop-blur-lg border-t border-forest-700/70 px-2 pb-[env(safe-area-inset-bottom)]">
+        <div class="grid grid-cols-5 h-16">
+            <button data-tab="map" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+                <i data-lucide="map" class="w-5 h-5"></i>
+                <span>Карта</span>
+            </button>
+            <button data-tab="help" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+                <i data-lucide="life-buoy" class="w-5 h-5"></i>
+                <span>Помощь</span>
+                <span id="sos-badge-mobile" class="absolute top-2 right-4 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-extrabold">2</span>
+            </button>
+            <button data-tab="rating" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+                <span>Рейтинг</span>
+            </button>
+            <button data-tab="chat" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+                <i data-lucide="message-square" class="w-5 h-5"></i>
+                <span>Чат</span>
+            </button>
+            <button data-tab="profile" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+                <i data-lucide="user-circle" class="w-5 h-5"></i>
+                <span>Профиль</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: КАРТОЧКА МЕТКИ ======================= -->
+    <div id="tag-modal" class="hidden fixed inset-0 z-[700] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeTagModal()">
+        <div class="bg-forest-900 border border-forest-700 w-full md:max-w-lg rounded-t-3xl md:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+            <!-- Шапка -->
+            <div class="relative h-44 bg-forest-850 shrink-0">
+                <img id="tag-modal-img" src="" alt="Фото места" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x300/13261e/6ee7b7?text=Трофи+точка'">
+                <div class="absolute inset-0 bg-gradient-to-t from-forest-900 via-forest-900/30 to-transparent"></div>
+                <button onclick="closeTagModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-md transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span id="tag-modal-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white">Свободна</span>
+                            <span id="tag-modal-class" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-forest-950/80 text-emerald-300 border border-emerald-500/30">Стандарт</span>
+                        </div>
+                        <h3 id="tag-modal-title" class="text-2xl font-extrabold text-white">Метка #12</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Контент -->
+            <div class="p-4 md:p-5 overflow-y-auto space-y-4 flex-1">
+                <!-- Координаты -->
+                <div class="bg-forest-950 border border-forest-800 rounded-2xl p-3 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-emerald-400/80 font-bold">Координаты (WGS-84)</div>
+                        <div id="tag-modal-coords" class="text-sm font-mono font-bold text-white mt-0.5">56.3269, 44.0075</div>
+                    </div>
+                    <button onclick="copyCoords()" class="shrink-0 bg-forest-800 hover:bg-forest-700 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        Копировать
+                    </button>
+                </div>
+
+                <!-- Описание -->
+                <p id="tag-modal-desc" class="text-sm text-emerald-100/85 leading-relaxed"></p>
+
+                <!-- История ходов -->
+                <div>
+                    <h4 class="text-xs uppercase tracking-wider text-emerald-400 font-bold mb-2.5 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                        История перемещений
+                    </h4>
+                    <div id="tag-modal-history" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Футер с действием -->
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60 shrink-0">
+                <button id="tag-modal-action-btn" onclick="openActionModal('take')" class="w-full py-3.5 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2">
+                    <i data-lucide="hand" class="w-4 h-4"></i>
+                    Взять метку (+1 очко)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ФОРМА ВЗЯТИЯ / УСТАНОВКИ ======================= -->
+    <div id="action-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeActionModal()">
+        <form onsubmit="submitTagAction(event)" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
+                <h3 id="action-modal-title" class="text-lg font-extrabold text-white">Взятие метки</h3>
+                <button type="button" onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-4 overflow-y-auto">
+                <!-- Подсказка про правило рука-рука -->
+                <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3 text-xs text-emerald-200 flex gap-2.5">
+                    <i data-lucide="camera" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+                    <div>
+                        <span class="font-bold text-white">Правило «рука-рука»:</span> сделайте фото, где видна ваша рука с меткой на фоне автомобиля или пейзажа. Госномер будет скрыт автоматически.
+                    </div>
+                </div>
+
+                <!-- Загрузка фото -->
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Фотоподтверждение *</label>
+                    <label class="flex flex-col items-center justify-center border-2 border-dashed border-forest-600 hover:border-emerald-400 rounded-2xl p-4 cursor-pointer bg-forest-950/60 transition relative overflow-hidden">
+                        <input id="action-photo-input" type="file" accept="image/*" class="hidden" onchange="previewActionPhoto(event)">
+                        <div id="action-photo-placeholder" class="text-center space-y-1">
+                            <i data-lucide="image-plus" class="w-7 h-7 text-emerald-400 mx-auto"></i>
+                            <div class="text-xs font-semibold text-emerald-100">Нажмите, чтобы прикрепить фото</div>
+                            <div class="text-[10px] text-emerald-200/50">JPG/PNG • авторазмытие госномера</div>
+                        </div>
+                        <div id="action-photo-preview-wrap" class="hidden w-full relative">
+                            <img id="action-photo-preview" class="w-full h-36 object-cover rounded-xl" alt="Превью">
+                            <div class="plate-blur-badge absolute bottom-2 left-2 px-2.5 py-1 rounded-lg text-[10px] font-bold text-emerald-300 flex items-center gap-1">
+                                <i data-lucide="shield-check" class="w-3 h-3"></i>
+                                Госномер автоматически скрыт
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Координаты -->
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Координаты</label>
+                    <input id="action-coords-input" type="text" required class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
+                </div>
+
+                <!-- Комментарий -->
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Комментарий / подсказка</label>
+                    <textarea id="action-comment-input" rows="2" placeholder="Например: просека сухая, заход со стороны старого карьера..." class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none resize-none"></textarea>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60">
+                <button id="action-submit-btn" type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">
+                    Подтвердить ход
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: НОВАЯ ЗАЯВКА SOS ======================= -->
+    <div id="sos-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeSosModal()">
+        <form onsubmit="submitSosForm(event)" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400"></i>
+                    Создать заявку SOS
+                </h3>
+                <button type="button" onclick="closeSosModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Что случилось? *</label>
+                    <textarea id="sos-problem" required rows="3" placeholder="Сел на мосты в колее, лебёдка отказала. Нужен рывковый трос..." class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Координаты *</label>
+                    <input id="sos-coords" type="text" required value="56.2580, 43.9140" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Контакты / связь *</label>
+                    <input id="sos-contact" type="text" required placeholder="+7 (900) 000-00-00 или Telegram" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg transition">
+                    Опубликовать заявку на карте
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ПРАВИЛА ======================= -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeRulesModal()">
+        <div class="bg-forest-900 border border-forest-700 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-fade-in">
+            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Памятка участника</h3>
+                <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 text-sm text-emerald-100/90">
+                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">1.</span><p><strong>Одна метка на руках.</strong> Нельзя забрать вторую точку, пока не спрячете и не отметите первую.</p></div>
+                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">2.</span><p><strong>Правило «рука-рука».</strong> На фото взятия и установки должна быть рука участника с меткой и часть автомобиля/местности.</p></div>
+                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">3.</span><p><strong>Очки:</strong> +1 очко за взятие свободной метки и +2 очка за новую установку внутри игровой зоны.</p></div>
+                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">4.</span><p><strong>Игровая зона.</strong> Прятать метки разрешено только внутри пунктирной границы Нижнего Новгорода и области в соответствии с классом авто.</p></div>
+                <button onclick="closeRulesModal()" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= TOAST-УВЕДОМЛЕНИЯ ======================= -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[900] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ВХОД ЭКИПАЖА ======================= -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-[950] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <form onsubmit="submitCrewLogin(event)" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg">
+                    <i data-lucide="compass" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-extrabold text-white">Вход в Student Offroad</h3>
+                    <p class="text-xs text-amber-300/80">Представьтесь для синхронизации ходов</p>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-emerald-200 mb-1">Позывной / Никнейм экипажа *</label>
+                <input id="auth-nick-input" type="text" required placeholder="Например: БорскийУАЗ" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-emerald-200 mb-1">Автомобиль и колёса *</label>
+                <input id="auth-car-input" type="text" required value="УАЗ Патриот • 33&quot; М/Т" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-emerald-200 mb-1">Госномер / номер авто <span class="text-emerald-200/50 font-normal">(необязательно)</span></label>
+                <input id="auth-plate-input" type="text" placeholder="Например: А123ВС 152 (необязательно)" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm font-mono text-white placeholder-emerald-200/40 outline-none">
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-2xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition">
+                Выехать на карту
+            </button>
+        </form>
+    </div>
+
+    <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (FIREBASE REALTIME) ======================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, doc, setDoc, updateDoc, addDoc,
+            collection, onSnapshot, getDocs
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Глобальные переменные окружения Firebase
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'trophy-map-nn';
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : { apiKey: "demo", authDomain: "demo.firebaseapp.com", projectId: "demo-project" };
+
+        let app, db, auth;
+        let currentUser = null;
+        let firebaseReady = false;
+
+        // Конфигурация игрового региона (Нижний Новгород и область)
+        const REGION = {
+            name: 'Нижний Новгород',
+            label: 'Нижний Новгород и область',
+            center: [56.3269, 44.0075],
+            zoom: 10,
+            zone: [
+                [56.52, 43.52], // Балахнинский лес / север-запад
+                [56.48, 44.18], // Борские луга / север-восток
+                [56.26, 44.32], // Кстовская пойма / восток
+                [56.08, 44.08], // Зелёный город / юг
+                [56.06, 43.48], // Богородск / юго-запад
+                [56.26, 43.36]  // Дзержинские карьеры / запад
+            ]
+        };
+
+        // Стартовые 8 меток Нижегородской области
+        const SEED_TAGS = [
+            {
+                id: 'tag-04', number: '04', lat: 56.2718, lng: 43.9986,
+                status: 'free', cls: 'Стандарт', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=70',
+                desc: 'Щёлоковский хутор: грунтовая лесная петля рядом с озером. Проезжается на стоковом внедорожнике.',
+                history: [
+                    { date: '18.12.2026', nick: 'НиваТрофи52', comment: 'Спрятал за поваленной сосной у поворота к роднику', dist: '8.4 км' },
+                    { date: '10.12.2026', nick: 'Горький66', comment: 'Взял без лебёдки, грунт подмёрз', dist: '6.2 км' }
+                ]
+            },
+            {
+                id: 'tag-12', number: '12', lat: 56.3785, lng: 44.0721,
+                status: 'free', cls: 'Стандарт +', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=70',
+                desc: 'Борские луга: пойменные грунтовки вдоль Волги. В распутицу нужна АТ/МТ резина и трос.',
+                history: [
+                    { date: '20.12.2026', nick: 'БорскийЭкипаж', comment: 'Заложил под старой ветлой на берегу ерика', dist: '19.7 км' }
+                ]
+            },
+            {
+                id: 'tag-19', number: '19', lat: 56.2124, lng: 43.8290,
+                status: 'taken', cls: 'Модернизированный', heldBy: 'other-user-demo',
+                img: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=70',
+                desc: 'Стригинский бор: глубокая песчано-грязевая колея.',
+                history: [
+                    { date: '22.12.2026', nick: 'ДикийДжимни52', comment: 'Спрятана у просеки ЛЭП в сторону Оки', dist: '15.0 км' }
+                ]
+            },
+            {
+                id: 'tag-27', number: '27', lat: 56.1180, lng: 43.5410,
+                status: 'free', cls: 'Абсолютный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=70',
+                desc: 'Окский берег (Богородск): крутой спуск, низина с кочкарником. Обязательна лебёдка и колёса от 35".',
+                history: [
+                    { date: '15.12.2026', nick: 'ШтурманНН', comment: 'Вышел только на лебёдке с корозащитой, удачи!', dist: '41.5 км' }
+                ]
+            },
+            {
+                id: 'tag-31', number: '31', lat: 56.1575, lng: 44.0762,
+                status: 'review', cls: 'Стандарт', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=800&q=70',
+                desc: 'Зелёный город: поляна в сосновом массиве недалеко от Кудьмы.',
+                history: [
+                    { date: '23.12.2026', nick: 'УАЗовод52', comment: 'Установил у старого пня, фото «рука-рука» загрузил', dist: '21.3 км' }
+                ]
+            },
+            {
+                id: 'tag-38', number: '38', lat: 56.1690, lng: 44.2345,
+                status: 'free', cls: 'Стандарт +', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=70',
+                desc: 'Кстовская пойма: заливные луга и небольшой брод с песчаным дном.',
+                history: [
+                    { date: '19.12.2026', nick: 'Кстово4x4', comment: 'Брод неглубокий, но на выходе скользкая глина', dist: '27.1 км' }
+                ]
+            },
+            {
+                id: 'tag-45', number: '45', lat: 56.4620, lng: 43.5880,
+                status: 'free', cls: 'Модернизированный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=800&q=70',
+                desc: 'Балахнинский лес: торфяная просека, рекомендуется защита картера и динамический трос.',
+                history: [
+                    { date: '16.12.2026', nick: 'Колея52', comment: 'Закатил вечером, ориентир — берёза с лентой', dist: '34.8 км' }
+                ]
+            },
+            {
+                id: 'tag-52', number: '52', lat: 56.2450, lng: 43.4420,
+                status: 'free', cls: 'Абсолютный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=70',
+                desc: 'Дзержинские карьеры: глубокий песок, крутые подъёмы и техногенный рельеф.',
+                history: [
+                    { date: '21.12.2026', nick: 'ШтурманНН', comment: 'Стравливайте колёса до 0.8 атм перед въездом', dist: '38.2 км' }
+                ]
+            }
+        ];
+
+        const SEED_SOS = [
+            {
+                nick: 'ПаджероНН', car: 'Mitsubishi Pajero Sport 32"',
+                problem: 'Спустил оба правых колеса о скрытый камень в Стригинском бору. Нужен жгут/компрессор или докатка.',
+                coords: '56.2190, 43.8410', lat: 56.2190, lng: 43.8410,
+                contact: '+7 (910) 555-52-42', status: 'Активна', time: '25 мин назад',
+                comments: ['НиваТрофи52: Выезжаю с Автозавода с ремкомплектом, буду через 35 минут.'],
+                createdAt: Date.now() - 1500000
+            },
+            {
+                nick: 'БорНива', car: 'Lada Niva Legend 29"',
+                problem: 'Сел на брюхо в перемёте на Борских лугах. Рывковый трос есть, нужна вторая машина.',
+                coords: '56.3640, 44.0950', lat: 56.3640, lng: 44.0950,
+                contact: 'Telegram @borniva52', status: 'Активна', time: '1 час назад',
+                comments: [],
+                createdAt: Date.now() - 3600000
+            }
+        ];
+
+        // Состояние приложения
+        let state = {
+            currentTab: 'map',
+            currentLayer: 'yandex-map',
+            classFilter: 'all',
+            ratingPeriod: 'season',
+            chatRoom: 'city',
+            selectedTagId: null,
+            actionMode: 'take',
+            heldTagId: null,
+            user: {
+                uid: null,
+                nick: 'Нижегородец4x4',
+                car: 'УАЗ Патриот • 33" М/Т',
+                plate: '',
+                carClass: 'Стандарт +',
+                pointsSeason: 0,
+                pointsAll: 0,
+                taken: 0,
+                placed: 0
+            },
+            tags: [...SEED_TAGS],
+            sosList: [...SEED_SOS],
+            leaderboard: [],
+            chat: { city: [], general: [] }
+        };
+
+        let map, zonePolygon, markersLayer, sosLayer;
+        let baseLayers = {};
+        let actionPhotoPreviewData = null;
+
+        // Хелперы для путей публичных коллекций Firestore
+        const pubCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
+        const pubDoc = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
+
+        // Инициализация при загрузке страницы
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (window.lucide) lucide.createIcons();
+            initMap();
+            switchTab('map');
+            calculateCarClass();
+            await initFirebase();
+        });
+
+        // ===================== ИНИЦИАЛИЗАЦИЯ FIREBASE =====================
+        async function initFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+                state.user.uid = currentUser.uid;
+                firebaseReady = true;
+
+                await seedDatabaseIfEmpty();
+                subscribeToData();
+
+                document.getElementById('auth-modal').classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            } catch (err) {
+                console.warn('Firebase init fallback:', err);
+                firebaseReady = false;
+                showToast('Работа в локальном режиме (Firebase недоступен)', 'error');
+                renderMapMarkers();
+                renderSosList();
+                renderRating();
+                renderChat();
+                updateUserUI();
+            }
+        }
+
+        async function seedDatabaseIfEmpty() {
+            if (!currentUser) return;
+            const tagsSnap = await getDocs(pubCol('tags'));
+            if (tagsSnap.empty) {
+                for (const t of SEED_TAGS) {
+                    await setDoc(pubDoc('tags', t.id), t);
+                }
+            }
+            const sosSnap = await getDocs(pubCol('sos'));
+            if (sosSnap.empty) {
+                for (let i = 0; i < SEED_SOS.length; i++) {
+                    await setDoc(pubDoc('sos', `seed-sos-${i}`), SEED_SOS[i]);
+                }
+            }
+            const chatSnap = await getDocs(pubCol('chat'));
+            if (chatSnap.empty) {
+                await addDoc(pubCol('chat'), {
+                    room: 'city', nick: 'БорскийЭкипаж', time: '16:12',
+                    text: 'Кто-нибудь ездил сегодня на Борские луга к #12? Как дорога?', createdAt: Date.now() - 200000
+                });
+                await addDoc(pubCol('chat'), {
+                    room: 'general', nick: 'ШтурманНН', time: '14:05',
+                    text: 'Всем привет! Общий сбор нижегородского клуба в субботу в 10:00.', createdAt: Date.now() - 400000
+                });
+            }
+        }
+
+        function subscribeToData() {
+            if (!currentUser) return;
+
+            // Метки
+            onSnapshot(pubCol('tags'), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                list.sort((a, b) => a.number.localeCompare(b.number));
+                state.tags = list;
+
+                const held = list.find(t => t.status === 'taken' && t.heldBy === state.user.uid);
+                state.heldTagId = held ? held.id : null;
+                updateHeldBanner();
+                renderMapMarkers();
+            }, (err) => console.error('Tags snapshot error:', err));
+
+            // SOS
+            onSnapshot(pubCol('sos'), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                state.sosList = list;
+                renderSosList();
+                renderSosMarkers();
+            }, (err) => console.error('SOS snapshot error:', err));
+
+            // Профили / Рейтинг
+            onSnapshot(pubCol('players'), (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    list.push({
+                        uid: d.id,
+                        nick: data.nick || 'Экипаж',
+                        cls: data.carClass || 'Стандарт',
+                        takenS: data.taken || 0,
+                        placedS: data.placed || 0,
+                        ptsS: data.pointsSeason || 0,
+                        takenA: data.taken || 0,
+                        placedA: data.placed || 0,
+                        ptsA: data.pointsAll || 0,
+                        isMe: d.id === state.user.uid
+                    });
+                    if (d.id === state.user.uid) {
+                        state.user.nick = data.nick || state.user.nick;
+                        state.user.car = data.car || state.user.car;
+                        state.user.plate = data.plate || '';
+                        state.user.carClass = data.carClass || state.user.carClass;
+                        state.user.pointsSeason = data.pointsSeason || 0;
+                        state.user.pointsAll = data.pointsAll || 0;
+                        state.user.taken = data.taken || 0;
+                        state.user.placed = data.placed || 0;
+                        updateUserUI();
+                    }
+                });
+                state.leaderboard = list;
+                renderRating();
+            }, (err) => console.error('Players snapshot error:', err));
+
+            // Чат
+            onSnapshot(pubCol('chat'), (snap) => {
+                const city = [];
+                const general = [];
+                const all = [];
+                snap.forEach(d => all.push(d.data()));
+                all.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                all.forEach(m => {
+                    const item = { ...m, me: m.uid === state.user.uid };
+                    if (m.room === 'general') general.push(item);
+                    else city.push(item);
+                });
+                state.chat.city = city;
+                state.chat.general = general;
+                renderChat();
+            }, (err) => console.error('Chat snapshot error:', err));
+        }
+
+        function updateHeldBanner() {
+            const banner = document.getElementById('held-tag-banner');
+            const controls = document.getElementById('map-top-controls');
+            if (state.heldTagId) {
+                const tag = state.tags.find(t => t.id === state.heldTagId);
+                document.getElementById('held-tag-number').textContent = tag ? `#${tag.number}` : '';
+                banner.classList.remove('hidden');
+                controls.classList.add('top-20');
+            } else {
+                banner.classList.add('hidden');
+                controls.classList.remove('top-20');
+            }
+        }
+
+        // Вход экипажа
+        window.submitCrewLogin = async function(e) {
+            e.preventDefault();
+            const nick = document.getElementById('auth-nick-input').value.trim() || 'Экипаж52';
+            const car = document.getElementById('auth-car-input').value.trim() || 'Внедорожник 4x4';
+            const plate = document.getElementById('auth-plate-input').value.trim() || '';
+            state.user.nick = nick;
+            state.user.car = car;
+            state.user.plate = plate;
+            document.getElementById('auth-modal').classList.add('hidden');
+            updateUserUI();
+
+            if (firebaseReady && currentUser) {
+                await setDoc(pubDoc('players', currentUser.uid), {
+                    nick: state.user.nick,
+                    car: state.user.car,
+                    plate: state.user.plate,
+                    carClass: state.user.carClass,
+                    pointsSeason: state.user.pointsSeason,
+                    pointsAll: state.user.pointsAll,
+                    taken: state.user.taken,
+                    placed: state.user.placed
+                }, { merge: true });
+                showToast(`Добро пожаловать, ${nick}! База синхронизирована.`, 'success');
+            } else {
+                showToast(`Добро пожаловать, ${nick}!`, 'success');
+            }
+        };
+
+        // ===================== КАРТА LEAFLET + ЯНДЕКС ТАЙЛЫ (EPSG:3395) =====================
+        function initMap() {
+            const crsYandex = (L.Proj && L.Proj.CRS)
+                ? new L.Proj.CRS('EPSG:3395', '+proj=merc +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs', {
+                    resolutions: [
+                        156543.03392804097, 78271.51696402048, 39135.75848201024, 19567.87924100512,
+                        9783.93962050256, 4891.96981025128, 2445.98490512564, 1222.99245256282,
+                        611.49622628141, 305.748113140705, 152.8740565703525, 76.43702828517625,
+                        38.21851414258813, 19.109257071294063, 9.554628535647032, 4.777314267823516,
+                        2.388657133911758, 1.194328566955879, 0.5971642834779395
+                    ],
+                    origin: [-20037508.342789244, 20037508.342789244],
+                    bounds: L.bounds([-20037508.342789244, -20037508.342789244], [20037508.342789244, 20037508.342789244])
+                })
+                : L.CRS.EPSG3395;
+
+            window._crsYandex = crsYandex;
+
+            map = L.map('map', {
+                zoomControl: true,
+                crs: crsYandex
+            }).setView(REGION.center, REGION.zoom);
+
+            baseLayers = {
+                'yandex-map': L.tileLayer('https://core-renderer-tiles.maps.yandex.net/tiles?l=map&v=21.11.15-0&x={x}&y={y}&z={z}&scale=1&lang=ru_RU', {
+                    maxZoom: 18,
+                    attribution: '© Яндекс Карты'
+                }),
+                'yandex-sat': L.tileLayer('https://core-sat.maps.yandex.net/tiles?l=sat&v=3.1066.0&x={x}&y={y}&z={z}&lang=ru_RU', {
+                    maxZoom: 18,
+                    attribution: '© Яндекс Спутник'
+                }),
+                'osm': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '© OpenStreetMap'
+                })
+            };
+
+            baseLayers['yandex-map'].addTo(map);
+            markersLayer = L.layerGroup().addTo(map);
+            sosLayer = L.layerGroup().addTo(map);
+
+            drawGameZone();
+            renderMapMarkers();
+            renderSosMarkers();
+        }
+
+        window.switchMapLayer = function(layerKey) {
+            if (!baseLayers[layerKey] || state.currentLayer === layerKey) return;
+            const center = map.getCenter();
+            const zoom = map.getZoom();
+
+            map.removeLayer(baseLayers[state.currentLayer]);
+            const targetCrs = (layerKey === 'osm') ? L.CRS.EPSG3857 : (window._crsYandex || L.CRS.EPSG3395);
+            if (map.options.crs !== targetCrs) {
+                map.options.crs = targetCrs;
+                map._resetView(center, zoom, true);
+            }
+
+            baseLayers[layerKey].addTo(map);
+            state.currentLayer = layerKey;
+
+            document.querySelectorAll('.layer-btn').forEach(btn => {
+                btn.className = btn.dataset.layer === layerKey
+                    ? 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap'
+                    : 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap';
+            });
+
+            const tilePane = document.querySelector('.leaflet-tile-pane');
+            if (tilePane) {
+                tilePane.style.filter = (layerKey === 'yandex-sat')
+                    ? 'brightness(0.92) contrast(1.05)'
+                    : 'brightness(0.75) contrast(1.08) hue-rotate(8deg) saturate(0.85)';
+            }
+
+            const names = { 'yandex-map': 'Яндекс Схема', 'yandex-sat': 'Яндекс Спутник', 'osm': 'OpenStreetMap (резервный)' };
+            showToast('Слой карты: ' + names[layerKey], 'success');
+        };
+
+        function drawGameZone() {
+            if (zonePolygon) map.removeLayer(zonePolygon);
+            zonePolygon = L.polygon(REGION.zone, {
+                color: '#f59e0b',
+                weight: 2.5,
+                dashArray: '8, 8',
+                fillColor: '#f59e0b',
+                fillOpacity: 0.06
+            }).addTo(map);
+        }
+
+        window.renderMapMarkers = function() {
+            if (!markersLayer) return;
+            markersLayer.clearLayers();
+            const statusFilter = document.getElementById('filter-status').value;
+
+            state.tags.forEach(tag => {
+                if (statusFilter !== 'all' && tag.status !== statusFilter) return;
+                if (state.classFilter !== 'all' && tag.cls !== state.classFilter) return;
+
+                const pinClass = tag.status === 'free' ? 'pin-free' : tag.status === 'taken' ? 'pin-taken' : 'pin-review';
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="trophy-pin ${pinClass}">#${tag.number}</div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 46]
+                });
+
+                const marker = L.marker([tag.lat, tag.lng], { icon }).addTo(markersLayer);
+                marker.on('click', () => openTagModal(tag.id));
+            });
+        };
+
+        function renderSosMarkers() {
+            if (!sosLayer) return;
+            sosLayer.clearLayers();
+            state.sosList.forEach(sos => {
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="trophy-pin pin-sos">SOS</div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 46]
+                });
+                const m = L.marker([sos.lat, sos.lng], { icon }).addTo(sosLayer);
+                m.bindPopup(`<div style="color:#09120e;font-family:Inter,sans-serif;"><b>SOS: ${sos.nick}</b><br>${sos.problem}</div>`);
+            });
+        }
+
+        document.querySelectorAll('.class-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.classFilter = btn.dataset.classFilter;
+                document.querySelectorAll('.class-filter-btn').forEach(b => {
+                    b.className = 'class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap';
+                });
+                btn.className = 'class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap';
+                renderMapMarkers();
+            });
+        });
+
+        window.startOfflineDownload = function() {
+            const box = document.getElementById('offline-progress-box');
+            const bar = document.getElementById('offline-progress-bar');
+            const pct = document.getElementById('offline-progress-pct');
+            const btnText = document.getElementById('offline-btn-text');
+
+            box.classList.remove('hidden');
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 18) + 12;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    bar.style.width = '100%';
+                    pct.textContent = '100%';
+                    btnText.textContent = 'Оффлайн-карта готова';
+                    showToast('Оффлайн-участок Нижегородской области сохранён (58 МБ)', 'success');
+                    setTimeout(() => box.classList.add('hidden'), 1800);
+                } else {
+                    bar.style.width = progress + '%';
+                    pct.textContent = progress + '%';
+                }
+            }, 220);
+        };
+
+        // ===================== НАВИГАЦИЯ ПО ВКЛАДКАМ =====================
+        document.querySelectorAll('[data-tab]').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        function switchTab(tab) {
+            state.currentTab = tab;
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+                btn.className = btn.dataset.tab === tab
+                    ? 'nav-btn-desktop w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 transition-all'
+                    : 'nav-btn-desktop w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-emerald-100/65 hover:bg-forest-800/70 hover:text-white transition-all';
+            });
+
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if (btn.dataset.tab === tab) {
+                    btn.classList.add('text-emerald-400');
+                    btn.classList.remove('text-emerald-200/50');
+                } else {
+                    btn.classList.remove('text-emerald-400');
+                    btn.classList.add('text-emerald-200/50');
+                }
+            });
+
+            if (tab === 'map' && map) setTimeout(() => map.invalidateSize(), 120);
+        }
+
+        // ===================== КАРТОЧКА МЕТКИ И ХОДЫ =====================
+        window.openTagModal = function(id) {
+            const tag = state.tags.find(t => t.id === id);
+            if (!tag) return;
+            state.selectedTagId = id;
+
+            document.getElementById('tag-modal-img').src = tag.img || 'https://placehold.co/600x300/13261e/6ee7b7?text=Трофи+точка';
+            document.getElementById('tag-modal-title').textContent = `Метка #${tag.number}`;
+            document.getElementById('tag-modal-class').textContent = tag.cls;
+            document.getElementById('tag-modal-coords').textContent = `${tag.lat.toFixed(4)}, ${tag.lng.toFixed(4)}`;
+            document.getElementById('tag-modal-desc').textContent = tag.desc;
+
+            const statusBadge = document.getElementById('tag-modal-status');
+            if (tag.status === 'free') {
+                statusBadge.textContent = 'Свободна';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white';
+            } else if (tag.status === 'taken') {
+                statusBadge.textContent = 'На руках';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white';
+            } else {
+                statusBadge.textContent = 'На проверке';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500 text-white';
+            }
+
+            const histEl = document.getElementById('tag-modal-history');
+            histEl.innerHTML = (tag.history || []).map(h => `
+                <div class="bg-forest-950/80 border border-forest-800 rounded-2xl p-3 text-xs">
+                    <div class="flex items-center justify-between text-emerald-400 font-bold mb-1">
+                        <span>${h.nick}</span>
+                        <span class="text-emerald-200/50 font-medium">${h.date} • ${h.dist || ''}</span>
+                    </div>
+                    <p class="text-emerald-100/80">${h.comment}</p>
+                </div>
+            `).join('');
+
+            const actionBtn = document.getElementById('tag-modal-action-btn');
+            if (state.heldTagId === tag.id) {
+                actionBtn.disabled = false;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition flex items-center justify-center gap-2';
+                actionBtn.innerHTML = `<i data-lucide="map-pin" class="w-4 h-4"></i> Спрятать и установить (+2 очка)`;
+                actionBtn.onclick = () => openActionModal('place');
+            } else if (tag.status === 'free' && state.heldTagId === null) {
+                actionBtn.disabled = false;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2';
+                actionBtn.innerHTML = `<i data-lucide="hand" class="w-4 h-4"></i> Взять метку (+1 очко)`;
+                actionBtn.onclick = () => openActionModal('take');
+            } else if (state.heldTagId !== null) {
+                actionBtn.disabled = true;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-forest-800 text-emerald-200/50 cursor-not-allowed flex items-center justify-center gap-2';
+                actionBtn.innerHTML = `У вас уже есть активная метка на руках`;
+            } else {
+                actionBtn.disabled = true;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-forest-800 text-emerald-200/50 cursor-not-allowed flex items-center justify-center gap-2';
+                actionBtn.innerHTML = tag.status === 'taken' ? 'Метка сейчас у другого игрока' : 'Метка на проверке у модератора';
+            }
+
+            document.getElementById('tag-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeTagModal = function() {
+            document.getElementById('tag-modal').classList.add('hidden');
+        };
+
+        window.copyCoords = function() {
+            const text = document.getElementById('tag-modal-coords').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Координаты скопированы: ' + text, 'success');
+        };
+
+        window.openActionModal = function(mode) {
+            state.actionMode = mode;
+            const tag = state.tags.find(t => t.id === (mode === 'place' ? state.heldTagId : state.selectedTagId));
+            if (!tag) return;
+            state.selectedTagId = tag.id;
+            actionPhotoPreviewData = null;
+
+            closeTagModal();
+            document.getElementById('action-modal-title').textContent = mode === 'take'
+                ? `Взятие метки #${tag.number} (+1 очко)`
+                : `Установка метки #${tag.number} (+2 очка)`;
+            document.getElementById('action-submit-btn').textContent = mode === 'take' ? 'Подтвердить взятие' : 'Установить на новых координатах';
+
+            const offsetLat = mode === 'place' ? tag.lat + 0.032 : tag.lat;
+            const offsetLng = mode === 'place' ? tag.lng + 0.041 : tag.lng;
+            document.getElementById('action-coords-input').value = `${offsetLat.toFixed(4)}, ${offsetLng.toFixed(4)}`;
+            document.getElementById('action-comment-input').value = '';
+            document.getElementById('action-photo-placeholder').classList.remove('hidden');
+            document.getElementById('action-photo-preview-wrap').classList.add('hidden');
+            document.getElementById('action-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeActionModal = function() {
+            document.getElementById('action-modal').classList.add('hidden');
+        };
+
+        window.previewActionPhoto = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                actionPhotoPreviewData = ev.target.result;
+                document.getElementById('action-photo-preview').src = ev.target.result;
+                document.getElementById('action-photo-placeholder').classList.add('hidden');
+                document.getElementById('action-photo-preview-wrap').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.submitTagAction = async function(e) {
+            e.preventDefault();
+            const tag = state.tags.find(t => t.id === state.selectedTagId);
+            if (!tag) return;
+
+            const comment = document.getElementById('action-comment-input').value.trim() || (state.actionMode === 'take' ? 'Метка взята по правилу рука-рука.' : 'Спрятана в новой точке.');
+            const coords = document.getElementById('action-coords-input').value.split(',').map(n => parseFloat(n.trim()));
+            const today = new Date().toLocaleDateString('ru-RU');
+            const newHistory = [...(tag.history || [])];
+
+            if (state.actionMode === 'take') {
+                newHistory.unshift({ date: today, nick: state.user.nick, comment: 'Взятие: ' + comment, dist: '12.4 км' });
+                state.user.pointsSeason += 1;
+                state.user.pointsAll += 1;
+                state.user.taken += 1;
+
+                if (firebaseReady && currentUser) {
+                    await updateDoc(pubDoc('tags', tag.id), {
+                        status: 'taken',
+                        heldBy: currentUser.uid,
+                        history: newHistory
+                    });
+                    await setDoc(pubDoc('players', currentUser.uid), {
+                        nick: state.user.nick, car: state.user.car, plate: state.user.plate, carClass: state.user.carClass,
+                        pointsSeason: state.user.pointsSeason, pointsAll: state.user.pointsAll,
+                        taken: state.user.taken, placed: state.user.placed
+                    }, { merge: true });
+                } else {
+                    tag.status = 'taken';
+                    tag.heldBy = state.user.uid;
+                    tag.history = newHistory;
+                    state.heldTagId = tag.id;
+                    updateHeldBanner();
+                    renderMapMarkers();
+                }
+                showToast(`Метка #${tag.number} на руках! (+1 очко)`, 'success');
+            } else {
+                const newLat = (coords.length === 2 && !isNaN(coords[0])) ? coords[0] : tag.lat;
+                const newLng = (coords.length === 2 && !isNaN(coords[1])) ? coords[1] : tag.lng;
+                newHistory.unshift({ date: today, nick: state.user.nick, comment: 'Установка: ' + comment, dist: '19.8 км' });
+                state.user.pointsSeason += 2;
+                state.user.pointsAll += 2;
+                state.user.placed += 1;
+
+                if (firebaseReady && currentUser) {
+                    await updateDoc(pubDoc('tags', tag.id), {
+                        status: 'free',
+                        heldBy: null,
+                        lat: newLat,
+                        lng: newLng,
+                        history: newHistory
+                    });
+                    await setDoc(pubDoc('players', currentUser.uid), {
+                        nick: state.user.nick, car: state.user.car, plate: state.user.plate, carClass: state.user.carClass,
+                        pointsSeason: state.user.pointsSeason, pointsAll: state.user.pointsAll,
+                        taken: state.user.taken, placed: state.user.placed
+                    }, { merge: true });
+                } else {
+                    tag.status = 'free';
+                    tag.heldBy = null;
+                    tag.lat = newLat;
+                    tag.lng = newLng;
+                    tag.history = newHistory;
+                    state.heldTagId = null;
+                    updateHeldBanner();
+                    renderMapMarkers();
+                }
+                map.setView([newLat, newLng], 12);
+                showToast(`Метка #${tag.number} установлена! (+2 очка)`, 'success');
+            }
+
+            updateUserUI();
+            closeActionModal();
+        };
+
+        // ===================== ПОМОЩЬ (SOS) =====================
+        function renderSosList() {
+            const container = document.getElementById('sos-list');
+            document.getElementById('sos-badge-desktop').textContent = state.sosList.length;
+            document.getElementById('sos-badge-mobile').textContent = state.sosList.length;
+
+            container.innerHTML = state.sosList.map(sos => `
+                <div class="bg-forest-900 border border-forest-700/70 rounded-3xl p-5 shadow-lg space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 uppercase">${sos.status}</span>
+                                <span class="text-xs text-emerald-200/50">${sos.time}</span>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white mt-1.5">${sos.nick} <span class="text-xs font-medium text-emerald-300/80">• ${sos.car}</span></h3>
+                        </div>
+                        <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400"></i>
+                            На карте
+                        </button>
+                    </div>
+                    <p class="text-sm text-emerald-50/90 leading-relaxed">${sos.problem}</p>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-emerald-300/90 bg-forest-950/60 border border-forest-800 rounded-xl px-3.5 py-2">
+                        <span class="font-mono"><i data-lucide="crosshair" class="w-3.5 h-3.5 inline mr-1"></i>${sos.coords}</span>
+                        <span><i data-lucide="phone" class="w-3.5 h-3.5 inline mr-1"></i>${sos.contact}</span>
+                    </div>
+                    ${(sos.comments && sos.comments.length) ? `
+                        <div class="pt-1 space-y-1">
+                            ${sos.comments.map(c => `<div class="text-xs text-emerald-200/75 bg-forest-950/40 rounded-lg px-3 py-1.5">${c}</div>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.showSosOnMap = function(lat, lng) {
+            switchTab('map');
+            setTimeout(() => map.setView([lat, lng], 13), 180);
+        };
+
+        window.openSosModal = function() { document.getElementById('sos-modal').classList.remove('hidden'); };
+        window.closeSosModal = function() { document.getElementById('sos-modal').classList.add('hidden'); };
+
+        window.submitSosForm = async function(e) {
+            e.preventDefault();
+            const problem = document.getElementById('sos-problem').value.trim();
+            const coordsStr = document.getElementById('sos-coords').value.trim();
+            const contact = document.getElementById('sos-contact').value.trim();
+            const parts = coordsStr.split(',').map(n => parseFloat(n.trim()));
+            const lat = (parts.length === 2 && !isNaN(parts[0])) ? parts[0] : REGION.center[0];
+            const lng = (parts.length === 2 && !isNaN(parts[1])) ? parts[1] : REGION.center[1];
+
+            const newSos = {
+                nick: state.user.nick,
+                car: state.user.car,
+                problem,
+                coords: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+                lat, lng, contact,
+                status: 'Активна',
+                time: 'Только что',
+                comments: [],
+                createdAt: Date.now()
+            };
+
+            if (firebaseReady && currentUser) {
+                await addDoc(pubCol('sos'), newSos);
+            } else {
+                state.sosList.unshift(newSos);
+                renderSosList();
+                renderSosMarkers();
+            }
+
+            closeSosModal();
+            showToast('Заявка SOS опубликована и отмечена на карте', 'error');
+        };
+
+        // ===================== РЕЙТИНГ =====================
+        window.switchRatingPeriod = function(period) {
+            state.ratingPeriod = period;
+            document.getElementById('rating-tab-season').className = period === 'season'
+                ? 'px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white transition'
+                : 'px-5 py-2 rounded-xl text-xs font-bold text-emerald-200/70 hover:text-white transition';
+            document.getElementById('rating-tab-alltime').className = period === 'alltime'
+                ? 'px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white transition'
+                : 'px-5 py-2 rounded-xl text-xs font-bold text-emerald-200/70 hover:text-white transition';
+            renderRating();
+        };
+
+        function renderRating() {
+            const isSeason = state.ratingPeriod === 'season';
+            const sorted = [...state.leaderboard].sort((a, b) => isSeason ? b.ptsS - a.ptsS : b.ptsA - a.ptsA);
+            const tbody = document.getElementById('rating-tbody');
+
+            if (sorted.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-emerald-200/60 text-xs">Пока нет участников. Войдите в клуб и возьмите первую метку!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = sorted.map((p, i) => `
+                <tr class="${p.isMe ? 'bg-emerald-600/15 border-l-4 border-l-emerald-400' : 'hover:bg-forest-850/60'} transition">
+                    <td class="py-3.5 px-4 text-center font-extrabold ${i < 3 ? 'text-amber-400' : 'text-emerald-200/60'}">${i + 1}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-bold text-white flex items-center gap-2">
+                            ${p.nick}
+                            ${p.isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300 font-bold">ВЫ</span>' : ''}
+                        </div>
+                        <div class="text-xs text-emerald-300/70">${p.cls}</div>
+                    </td>
+                    <td class="py-3.5 px-3 text-center text-emerald-100/85">${isSeason ? p.takenS : p.takenA}</td>
+                    <td class="py-3.5 px-3 text-center text-emerald-100/85">${isSeason ? p.placedS : p.placedA}</td>
+                    <td class="py-3.5 px-4 text-right font-extrabold text-emerald-400">${isSeason ? p.ptsS : p.ptsA}</td>
+                </tr>
+            `).join('');
+        }
+
+        window.openRulesModal = function() { document.getElementById('rules-modal').classList.remove('hidden'); };
+        window.closeRulesModal = function() { document.getElementById('rules-modal').classList.add('hidden'); };
+
+        // ===================== ЧАТ =====================
+        window.switchChatRoom = function(room) {
+            state.chatRoom = room;
+            document.getElementById('chat-tab-city').className = room === 'city'
+                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition'
+                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-emerald-200/70 hover:text-white transition';
+            document.getElementById('chat-tab-general').className = room === 'general'
+                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition'
+                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-emerald-200/70 hover:text-white transition';
+            renderChat();
+        };
+
+        function renderChat() {
+            const list = state.chat[state.chatRoom] || [];
+            const el = document.getElementById('chat-messages');
+            el.innerHTML = list.map(m => `
+                <div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-700 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
+                        <div class="flex items-center gap-2 text-[10px] mb-1 ${m.me ? 'text-emerald-200/80' : 'text-emerald-400 font-bold'}">
+                            <span>${m.nick}</span>
+                            <span class="opacity-60">${m.time}</span>
+                        </div>
+                        <p class="text-sm leading-snug">${m.text}</p>
+                    </div>
+                </div>
+            `).join('');
+            el.scrollTop = el.scrollHeight;
+        }
+
+        window.sendChatMessage = async function(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const now = new Date();
+            const time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+            const msg = {
+                room: state.chatRoom,
+                uid: state.user.uid,
+                nick: state.user.nick,
+                time,
+                text,
+                createdAt: Date.now()
+            };
+            input.value = '';
+
+            if (firebaseReady && currentUser) {
+                await addDoc(pubCol('chat'), msg);
+            } else {
+                state.chat[state.chatRoom].push({ ...msg, me: true });
+                renderChat();
+            }
+        };
+
+        // ===================== ПРОФИЛЬ И КАЛЬКУЛЯТОР =====================
+        let calculatedClass = 'Стандарт +';
+
+        window.calculateCarClass = function() {
+            const wheels = parseInt(document.getElementById('calc-wheels').value, 10);
+            const lift = parseInt(document.getElementById('calc-lift').value, 10);
+            const winch = document.getElementById('calc-winch').checked ? 2 : 0;
+            const lockers = document.getElementById('calc-lockers').checked ? 1 : 0;
+
+            const score = wheels + lift + winch + lockers;
+            if (score <= 1) calculatedClass = 'Стандарт';
+            else if (score <= 3) calculatedClass = 'Стандарт +';
+            else if (score <= 5) calculatedClass = 'Модернизированный';
+            else calculatedClass = 'Абсолютный';
+
+            document.getElementById('calc-result-name').textContent = calculatedClass;
+        };
+
+        window.applyCalculatedClass = async function() {
+            state.user.carClass = calculatedClass;
+            updateUserUI();
+            if (firebaseReady && currentUser) {
+                await setDoc(pubDoc('players', currentUser.uid), {
+                    carClass: calculatedClass
+                }, { merge: true });
+            }
+            showToast(`Класс обновлён: ${calculatedClass}`, 'success');
+        };
+
+        function updateUserUI() {
+            document.getElementById('sidebar-user-nick').textContent = state.user.nick;
+            document.getElementById('sidebar-user-points').textContent = state.user.pointsSeason;
+            document.getElementById('sidebar-user-class').textContent = state.user.carClass;
+            document.getElementById('profile-nick').textContent = state.user.nick;
+            document.getElementById('profile-car').textContent = state.user.car;
+            document.getElementById('profile-plate').textContent = state.user.plate || 'Не указан';
+            document.getElementById('profile-class-badge').textContent = state.user.carClass;
+            document.getElementById('profile-points').textContent = state.user.pointsSeason;
+            document.getElementById('profile-taken').textContent = state.user.taken;
+            document.getElementById('profile-placed').textContent = state.user.placed;
+        }
+
+        // ===================== TOAST-УВЕДОМЛЕНИЯ =====================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = type === 'error'
+                ? 'bg-red-900/95 border-red-500/60 text-red-50'
+                : 'bg-forest-850/95 border-emerald-500/60 text-emerald-50';
+            const toast = document.createElement('div');
+            toast.className = `${colors} backdrop-blur-md border rounded-2xl px-4 py-3 text-xs font-bold shadow-2xl animate-fade-in pointer-events-auto flex items-center gap-2`;
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-red-400' : 'bg-emerald-400'}"></span><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 260);
+            }, 2800);
+        }
+    </script>
+</body>
+</html>
