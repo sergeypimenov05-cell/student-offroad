@@ -709,7 +709,7 @@
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ОБЯЗАТЕЛЬНЫЙ ВХОД ЭКИПАЖА ======================= -->
     <div id="auth-modal" class="fixed inset-0 z-[950] bg-forest-950/95 backdrop-blur-lg flex items-center justify-center p-4">
-        <form onsubmit="submitCrewLogin(event)" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
+        <form id="auth-form" onsubmit="if(window.submitCrewLogin){window.submitCrewLogin(event);}else{event.preventDefault();} return false;" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg">
                     <i data-lucide="compass" class="w-6 h-6 text-white"></i>
@@ -906,6 +906,10 @@
         // Инициализация при загрузке страницы
         window.addEventListener('DOMContentLoaded', async () => {
             if (window.lucide) lucide.createIcons();
+            const authForm = document.getElementById('auth-form');
+            if (authForm) {
+                authForm.addEventListener('submit', (e) => window.submitCrewLogin(e));
+            }
             initMap();
             switchTab('map');
             calculateCarClass();
@@ -1091,36 +1095,45 @@
 
         // Вход экипажа
         window.submitCrewLogin = async function(e) {
-            e.preventDefault();
-            const nick = document.getElementById('auth-nick-input').value.trim() || 'Экипаж52';
-            const car = document.getElementById('auth-car-input').value.trim() || 'Внедорожник 4x4';
-            const plate = document.getElementById('auth-plate-input').value.trim() || '';
+            if (e && e.preventDefault) e.preventDefault();
+            const nick = (document.getElementById('auth-nick-input')?.value || '').trim() || 'Экипаж52';
+            const car = (document.getElementById('auth-car-input')?.value || '').trim() || 'Внедорожник 4x4';
+            const plate = (document.getElementById('auth-plate-input')?.value || '').trim() || '';
             state.user.nick = nick;
             state.user.car = car;
             state.user.plate = plate;
 
             try {
                 localStorage.setItem('student_offroad_crew', JSON.stringify({ nick, car, plate }));
-            } catch (err) {}
+            } catch (err) {
+                console.warn('localStorage unavailable:', err);
+            }
 
-            document.getElementById('auth-modal').classList.add('hidden');
+            const modal = document.getElementById('auth-modal');
+            if (modal) modal.classList.add('hidden');
             updateUserUI();
 
             if (firebaseReady && currentUser) {
-                await setDoc(pubDoc('players', currentUser.uid), {
-                    nick: state.user.nick,
-                    car: state.user.car,
-                    plate: state.user.plate,
-                    carClass: state.user.carClass,
-                    pointsSeason: state.user.pointsSeason,
-                    pointsAll: state.user.pointsAll,
-                    taken: state.user.taken,
-                    placed: state.user.placed
-                }, { merge: true });
-                showToast(`Добро пожаловать, ${nick}! База синхронизирована.`, 'success');
+                try {
+                    await setDoc(pubDoc('players', currentUser.uid), {
+                        nick: state.user.nick,
+                        car: state.user.car,
+                        plate: state.user.plate,
+                        carClass: state.user.carClass,
+                        pointsSeason: state.user.pointsSeason,
+                        pointsAll: state.user.pointsAll,
+                        taken: state.user.taken,
+                        placed: state.user.placed
+                    }, { merge: true });
+                    showToast(`Добро пожаловать, ${nick}! База синхронизирована.`, 'success');
+                } catch (err) {
+                    console.warn('Firebase save error:', err);
+                    showToast(`Добро пожаловать, ${nick}! (локальный режим)`, 'success');
+                }
             } else {
                 showToast(`Добро пожаловать, ${nick}!`, 'success');
             }
+            return false;
         };
 
         // Выход / смена экипажа
@@ -1776,21 +1789,6 @@
             setText('profile-points', state.user.pointsSeason);
             setText('profile-taken', state.user.taken);
             setText('profile-placed', state.user.placed);
-        }
-            showToast(`Класс обновлён: ${calculatedClass}`, 'success');
-        };
-
-        function updateUserUI() {
-            document.getElementById('sidebar-user-nick').textContent = state.user.nick;
-            document.getElementById('sidebar-user-points').textContent = state.user.pointsSeason;
-            document.getElementById('sidebar-user-class').textContent = state.user.carClass;
-            document.getElementById('profile-nick').textContent = state.user.nick;
-            document.getElementById('profile-car').textContent = state.user.car;
-            document.getElementById('profile-plate').textContent = state.user.plate || 'Не указан';
-            document.getElementById('profile-class-badge').textContent = state.user.carClass;
-            document.getElementById('profile-points').textContent = state.user.pointsSeason;
-            document.getElementById('profile-taken').textContent = state.user.taken;
-            document.getElementById('profile-placed').textContent = state.user.placed;
         }
 
         // ===================== TOAST-УВЕДОМЛЕНИЯ =====================
