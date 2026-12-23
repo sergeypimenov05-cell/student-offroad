@@ -297,6 +297,12 @@
             <!-- Контейнер карты Leaflet -->
             <div id="map" class="w-full h-full flex-1"></div>
 
+            <!-- Подсказка про долгое нажатие для SOS -->
+            <div class="absolute bottom-32 md:bottom-16 left-3 z-[400] bg-forest-900/90 backdrop-blur-md border border-red-500/30 rounded-xl px-3 py-1.5 shadow-lg text-[10px] font-medium text-red-200/90 pointer-events-none flex items-center gap-1.5">
+                <i data-lucide="hand" class="w-3 h-3 text-red-400"></i>
+                <span>Удерживайте на карте (или ПКМ), чтобы поставить точку SOS</span>
+            </div>
+
             <!-- Легенда внизу карты -->
             <div class="absolute bottom-20 md:bottom-5 left-3 z-[400] bg-forest-900/90 backdrop-blur-md border border-forest-700/70 rounded-2xl px-3 py-2 shadow-xl flex items-center gap-3 text-[11px] font-medium text-emerald-100">
                 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Свободна</span>
@@ -425,95 +431,78 @@
                             <p id="profile-car" class="text-sm text-emerald-200/80 mt-1">УАЗ Патриот • 33" М/Т</p>
                             <p class="text-xs text-emerald-300/70 mt-0.5">Госномер: <span id="profile-plate" class="font-mono text-emerald-200/90">Не указан</span></p>
                         </div>
+                        <button onclick="logoutCrew()" class="shrink-0 bg-red-950/80 hover:bg-red-900/80 border border-red-500/40 text-red-200 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition self-start sm:self-center">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                            Выйти / сменить экипаж
+                        </button>
                     </div>
-
                     <!-- Статистика -->
-                    <div class="grid grid-cols-3 gap-3 mt-6">
-                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
-                            <div id="profile-points" class="text-2xl font-extrabold text-emerald-400">0</div>
-                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Очков в сезоне</div>
+                    <div class="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-forest-700/60 text-center">
+                        <div class="bg-forest-950/60 rounded-2xl p-3">
+                            <div id="profile-points" class="text-xl font-extrabold text-amber-400">0</div>
+                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Очки сезона</div>
                         </div>
-                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
-                            <div id="profile-taken" class="text-2xl font-extrabold text-amber-400">0</div>
-                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Взято меток</div>
+                        <div class="bg-forest-950/60 rounded-2xl p-3">
+                            <div id="profile-taken" class="text-xl font-extrabold text-emerald-400">0</div>
+                            <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Взято</div>
                         </div>
-                        <div class="bg-forest-950/60 border border-forest-800 rounded-2xl p-3.5 text-center">
-                            <div id="profile-placed" class="text-2xl font-extrabold text-blue-400">0</div>
+                        <div class="bg-forest-950/60 rounded-2xl p-3">
+                            <div id="profile-placed" class="text-xl font-extrabold text-blue-400">0</div>
                             <div class="text-[11px] text-emerald-200/60 font-medium mt-0.5">Установлено</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Игровой регион (фиксирован: Нижний Новгород) -->
-                <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-5 flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                            <i data-lucide="map-pinned" class="w-5 h-5 text-amber-400"></i>
+                <!-- Калькулятор класса автомобиля -->
+                <div class="bg-forest-900 border border-forest-700/70 rounded-3xl p-6 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                                <i data-lucide="sliders" class="w-5 h-5 text-emerald-400"></i>
+                                Калькулятор класса авто
+                            </h3>
+                            <p class="text-xs text-emerald-200/65 mt-0.5">Определите игровой класс вашего внедорожника</p>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] uppercase tracking-wider text-emerald-400/80 font-bold">Итоговый класс</div>
+                            <div id="calc-result-name" class="text-sm font-extrabold text-amber-400">Стандарт +</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Размер колёс</label>
+                            <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                                <option value="0">До 31" (сток / АТ)</option>
+                                <option value="1" selected>31" – 33" (АТ / МТ)</option>
+                                <option value="2">33" – 35" (МТ / ХТ)</option>
+                                <option value="3">Более 35" (экстрим)</option>
+                            </select>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-white">Нижний Новгород и Нижегородская область</h3>
-                            <p class="text-xs text-emerald-200/70 mt-0.5">Единая игровая зона: Бор, Кстово, Богородск, Балахна, Дзержинск</p>
-                        </div>
-                    </div>
-                    <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Активный регион</span>
-                </div>
-
-                <!-- Калькулятор класса машины -->
-                <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-5 md:p-6 space-y-5">
-                    <div>
-                        <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
-                            <i data-lucide="calculator" class="w-5 h-5 text-emerald-400"></i>
-                            Калькулятор класса автомобиля
-                        </h3>
-                        <p class="text-xs text-emerald-200/70 mt-1">Отметьте доработки внедорожника — класс пересчитается автоматически и сохранится в профиль.</p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <label class="block space-y-1.5">
-                            <span class="text-xs font-bold text-emerald-200">Размер колёс</span>
-                            <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
-                                <option value="0">До 31" (сток / АТ)</option>
-                                <option value="1" selected>31" – 33" (М/Т)</option>
-                                <option value="2">33" – 35" (экстрим / грязевая)</option>
-                                <option value="3">Более 35" (тракторная / боггер)</option>
-                            </select>
-                        </label>
-
-                        <label class="block space-y-1.5">
-                            <span class="text-xs font-bold text-emerald-200">Лифт подвески / кузова</span>
-                            <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400">
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Лифт подвески / кузова</label>
+                            <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
                                 <option value="0">Без лифта</option>
                                 <option value="1" selected>До 50 мм (2")</option>
-                                <option value="2">Более 50 мм / портальные мосты</option>
+                                <option value="2">Более 50 мм</option>
                             </select>
-                        </label>
-
-                        <label class="flex items-center justify-between gap-3 bg-forest-950 border border-forest-700 rounded-xl px-4 py-3 cursor-pointer hover:border-emerald-500/60 transition">
-                            <div>
-                                <div class="text-sm font-bold text-white">Наличие лебёдки</div>
-                                <div class="text-[11px] text-emerald-200/60">Электрическая или механическая</div>
-                            </div>
-                            <input id="calc-winch" type="checkbox" onchange="calculateCarClass()" class="w-5 h-5 accent-emerald-500 rounded">
-                        </label>
-
-                        <label class="flex items-center justify-between gap-3 bg-forest-950 border border-forest-700 rounded-xl px-4 py-3 cursor-pointer hover:border-emerald-500/60 transition">
-                            <div>
-                                <div class="text-sm font-bold text-white">Межкол. блокировки</div>
-                                <div class="text-[11px] text-emerald-200/60">Принудительные / самоблоки в мостах</div>
-                            </div>
-                            <input id="calc-lockers" type="checkbox" checked onchange="calculateCarClass()" class="w-5 h-5 accent-emerald-500 rounded">
-                        </label>
-                    </div>
-
-                    <div class="bg-forest-950/90 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between">
-                        <div>
-                            <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Рекомендуемый класс</div>
-                            <div id="calc-result-name" class="text-xl font-extrabold text-white mt-0.5">Стандарт +</div>
                         </div>
-                        <button onclick="applyCalculatedClass()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
-                            Сохранить класс
-                        </button>
                     </div>
+
+                    <div class="flex flex-wrap gap-4 pt-1">
+                        <label class="flex items-center gap-2 text-sm text-emerald-100 cursor-pointer">
+                            <input id="calc-winch" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
+                            <span>Электрическая лебёдка</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-emerald-100 cursor-pointer">
+                            <input id="calc-lockers" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
+                            <span>Жёсткие блокировки</span>
+                        </label>
+                    </div>
+
+                    <button onclick="applyCalculatedClass()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+                        Сохранить класс в профиль
+                    </button>
                 </div>
             </div>
         </section>
@@ -686,8 +675,8 @@
                     <input id="sos-coords" type="text" required value="56.2580, 43.9140" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-emerald-200 mb-1">Контакты / связь *</label>
-                    <input id="sos-contact" type="text" required placeholder="+7 (900) 000-00-00 или Telegram" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none">
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Телефон / Telegram <span class="text-emerald-200/50 font-normal">(необязательно)</span></label>
+                    <input id="sos-contact" type="text" placeholder="+7 (900) 000-00-00 или @nick (необязательно)" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none">
                 </div>
                 <button type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg transition">
                     Опубликовать заявку на карте
@@ -718,8 +707,8 @@
     <!-- ======================= TOAST-УВЕДОМЛЕНИЯ ======================= -->
     <div id="toast-container" class="fixed top-4 right-4 z-[900] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
-    <!-- ======================= МОДАЛЬНОЕ ОКНО: ВХОД ЭКИПАЖА ======================= -->
-    <div id="auth-modal" class="hidden fixed inset-0 z-[950] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ОБЯЗАТЕЛЬНЫЙ ВХОД ЭКИПАЖА ======================= -->
+    <div id="auth-modal" class="fixed inset-0 z-[950] bg-forest-950/95 backdrop-blur-lg flex items-center justify-center p-4">
         <form onsubmit="submitCrewLogin(event)" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg">
@@ -925,6 +914,13 @@
 
         // ===================== ИНИЦИАЛИЗАЦИЯ FIREBASE =====================
         async function initFirebase() {
+            // Проверка сохранённой сессии экипажа
+            let savedCrew = null;
+            try {
+                const raw = localStorage.getItem('student_offroad_crew');
+                if (raw) savedCrew = JSON.parse(raw);
+            } catch (e) {}
+
             try {
                 app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
@@ -945,12 +941,28 @@
                 await seedDatabaseIfEmpty();
                 subscribeToData();
 
-                document.getElementById('auth-modal').classList.remove('hidden');
+                if (savedCrew && savedCrew.nick) {
+                    state.user.nick = savedCrew.nick;
+                    state.user.car = savedCrew.car || 'Внедорожник 4x4';
+                    state.user.plate = savedCrew.plate || '';
+                    document.getElementById('auth-modal').classList.add('hidden');
+                    updateUserUI();
+                } else {
+                    document.getElementById('auth-modal').classList.remove('hidden');
+                }
                 if (window.lucide) lucide.createIcons();
             } catch (err) {
                 console.warn('Firebase init fallback:', err);
                 firebaseReady = false;
-                showToast('Работа в локальном режиме (Firebase недоступен)', 'error');
+                if (savedCrew && savedCrew.nick) {
+                    state.user.nick = savedCrew.nick;
+                    state.user.car = savedCrew.car || 'Внедорожник 4x4';
+                    state.user.plate = savedCrew.plate || '';
+                    document.getElementById('auth-modal').classList.add('hidden');
+                    showToast('Работа в локальном режиме (Firebase недоступен)', 'error');
+                } else {
+                    document.getElementById('auth-modal').classList.remove('hidden');
+                }
                 renderMapMarkers();
                 renderSosList();
                 renderRating();
@@ -1086,6 +1098,11 @@
             state.user.nick = nick;
             state.user.car = car;
             state.user.plate = plate;
+
+            try {
+                localStorage.setItem('student_offroad_crew', JSON.stringify({ nick, car, plate }));
+            } catch (err) {}
+
             document.getElementById('auth-modal').classList.add('hidden');
             updateUserUI();
 
@@ -1104,6 +1121,18 @@
             } else {
                 showToast(`Добро пожаловать, ${nick}!`, 'success');
             }
+        };
+
+        // Выход / смена экипажа
+        window.logoutCrew = function() {
+            try {
+                localStorage.removeItem('student_offroad_crew');
+            } catch (err) {}
+            document.getElementById('auth-nick-input').value = '';
+            document.getElementById('auth-car-input').value = state.user.car || 'УАЗ Патриот • 33" М/Т';
+            document.getElementById('auth-plate-input').value = '';
+            document.getElementById('auth-modal').classList.remove('hidden');
+            showToast('Вы вышли из профиля экипажа', 'success');
         };
 
         // ===================== КАРТА LEAFLET + ЯНДЕКС ТАЙЛЫ (EPSG:3395) =====================
@@ -1125,7 +1154,7 @@
             window._crsYandex = crsYandex;
 
             map = L.map('map', {
-                zoomControl: true,
+                zoomControl: false,
                 crs: crsYandex
             }).setView(REGION.center, REGION.zoom);
 
@@ -1147,6 +1176,28 @@
             baseLayers['yandex-map'].addTo(map);
             markersLayer = L.layerGroup().addTo(map);
             sosLayer = L.layerGroup().addTo(map);
+
+            // Правый клик (ПК) — открыть создание SOS с координатами точки
+            map.on('contextmenu', (e) => {
+                openSosModalAt(e.latlng.lat, e.latlng.lng);
+            });
+
+            // Долгое нажатие на мобильных (~600 мс) — открыть создание SOS с координатами точки
+            const mapEl = map.getContainer();
+            let pressTimer = null;
+            mapEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                pressTimer = setTimeout(() => {
+                    const rect = mapEl.getBoundingClientRect();
+                    const pt = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+                    const latlng = map.containerPointToLatLng(pt);
+                    openSosModalAt(latlng.lat, latlng.lng);
+                }, 600);
+            }, { passive: true });
+            mapEl.addEventListener('touchmove', () => clearTimeout(pressTimer), { passive: true });
+            mapEl.addEventListener('touchend', () => clearTimeout(pressTimer), { passive: true });
+            mapEl.addEventListener('touchcancel', () => clearTimeout(pressTimer), { passive: true });
 
             drawGameZone();
             renderMapMarkers();
@@ -1228,8 +1279,9 @@
                     iconSize: [40, 40],
                     iconAnchor: [20, 46]
                 });
+                const contactText = sos.contact || 'Не указан';
                 const m = L.marker([sos.lat, sos.lng], { icon }).addTo(sosLayer);
-                m.bindPopup(`<div style="color:#09120e;font-family:Inter,sans-serif;"><b>SOS: ${sos.nick}</b><br>${sos.problem}</div>`);
+                m.bindPopup(`<div style="color:#09120e;font-family:Inter,sans-serif;"><b>SOS: ${sos.nick}</b><br>${sos.problem}<br><span style="font-size:11px;color:#475569;">Связь: ${contactText}</span></div>`);
             });
         }
 
@@ -1512,7 +1564,7 @@
                     <p class="text-sm text-emerald-50/90 leading-relaxed">${sos.problem}</p>
                     <div class="flex flex-wrap items-center gap-3 text-xs text-emerald-300/90 bg-forest-950/60 border border-forest-800 rounded-xl px-3.5 py-2">
                         <span class="font-mono"><i data-lucide="crosshair" class="w-3.5 h-3.5 inline mr-1"></i>${sos.coords}</span>
-                        <span><i data-lucide="phone" class="w-3.5 h-3.5 inline mr-1"></i>${sos.contact}</span>
+                        <span><i data-lucide="phone" class="w-3.5 h-3.5 inline mr-1"></i>${sos.contact || 'Не указан'}</span>
                     </div>
                     ${(sos.comments && sos.comments.length) ? `
                         <div class="pt-1 space-y-1">
@@ -1526,17 +1578,28 @@
 
         window.showSosOnMap = function(lat, lng) {
             switchTab('map');
-            setTimeout(() => map.setView([lat, lng], 13), 180);
+            setTimeout(() => {
+                if (map) map.setView([lat, lng], 13);
+            }, 150);
         };
 
-        window.openSosModal = function() { document.getElementById('sos-modal').classList.remove('hidden'); };
+        window.openSosModal = function() {
+            document.getElementById('sos-modal').classList.remove('hidden');
+        };
+        window.openSosModalAt = function(lat, lng) {
+            document.getElementById('sos-coords').value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            document.getElementById('sos-problem').value = '';
+            document.getElementById('sos-contact').value = '';
+            document.getElementById('sos-modal').classList.remove('hidden');
+            showToast(`Выбрана точка SOS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`, 'error');
+        };
         window.closeSosModal = function() { document.getElementById('sos-modal').classList.add('hidden'); };
 
         window.submitSosForm = async function(e) {
             e.preventDefault();
             const problem = document.getElementById('sos-problem').value.trim();
             const coordsStr = document.getElementById('sos-coords').value.trim();
-            const contact = document.getElementById('sos-contact').value.trim();
+            const contact = document.getElementById('sos-contact').value.trim() || 'Не указан';
             const parts = coordsStr.split(',').map(n => parseFloat(n.trim()));
             const lat = (parts.length === 2 && !isNaN(parts[0])) ? parts[0] : REGION.center[0];
             const lng = (parts.length === 2 && !isNaN(parts[1])) ? parts[1] : REGION.center[1];
@@ -1666,10 +1729,17 @@
         let calculatedClass = 'Стандарт +';
 
         window.calculateCarClass = function() {
-            const wheels = parseInt(document.getElementById('calc-wheels').value, 10);
-            const lift = parseInt(document.getElementById('calc-lift').value, 10);
-            const winch = document.getElementById('calc-winch').checked ? 2 : 0;
-            const lockers = document.getElementById('calc-lockers').checked ? 1 : 0;
+            const wheelsEl = document.getElementById('calc-wheels');
+            const liftEl = document.getElementById('calc-lift');
+            const winchEl = document.getElementById('calc-winch');
+            const lockersEl = document.getElementById('calc-lockers');
+            const resultEl = document.getElementById('calc-result-name');
+            if (!wheelsEl || !liftEl || !winchEl || !lockersEl || !resultEl) return;
+
+            const wheels = parseInt(wheelsEl.value, 10) || 0;
+            const lift = parseInt(liftEl.value, 10) || 0;
+            const winch = winchEl.checked ? 2 : 0;
+            const lockers = lockersEl.checked ? 1 : 0;
 
             const score = wheels + lift + winch + lockers;
             if (score <= 1) calculatedClass = 'Стандарт';
@@ -1677,7 +1747,7 @@
             else if (score <= 5) calculatedClass = 'Модернизированный';
             else calculatedClass = 'Абсолютный';
 
-            document.getElementById('calc-result-name').textContent = calculatedClass;
+            resultEl.textContent = calculatedClass;
         };
 
         window.applyCalculatedClass = async function() {
@@ -1688,6 +1758,25 @@
                     carClass: calculatedClass
                 }, { merge: true });
             }
+            showToast(`Класс обновлён: ${calculatedClass}`, 'success');
+        };
+
+        function updateUserUI() {
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setText('sidebar-user-nick', state.user.nick);
+            setText('sidebar-user-points', state.user.pointsSeason);
+            setText('sidebar-user-class', state.user.carClass);
+            setText('profile-nick', state.user.nick);
+            setText('profile-car', state.user.car);
+            setText('profile-plate', state.user.plate || 'Не указан');
+            setText('profile-class-badge', state.user.carClass);
+            setText('profile-points', state.user.pointsSeason);
+            setText('profile-taken', state.user.taken);
+            setText('profile-placed', state.user.placed);
+        }
             showToast(`Класс обновлён: ${calculatedClass}`, 'success');
         };
 
