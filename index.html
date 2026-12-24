@@ -55,6 +55,7 @@
             padding: 0;
             width: 100%;
             height: 100%;
+            height: 100dvh;
             overflow: hidden;
             background-color: #07110b;
             color: #ecfdf5;
@@ -151,7 +152,7 @@
         }
     </style>
 </head>
-<body class="bg-forest-950 text-emerald-50 flex flex-col md:flex-row h-screen w-screen overflow-hidden select-none">
+<body class="bg-forest-950 text-emerald-50 flex flex-col md:flex-row h-[100dvh] w-screen overflow-hidden select-none">
 
     <!-- ==================== БОКОВОЕ МЕНЮ (ПК) ==================== -->
     <aside class="hidden md:flex md:flex-col w-64 shrink-0 bg-forest-900 border-r border-forest-700/60 h-full z-20">
@@ -704,7 +705,7 @@
 
     <!-- ==================== МОДАЛЬНОЕ ОКНО: АВТОРИЗАЦИЯ ==================== -->
     <div id="auth-modal" class="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-forest-900 border border-emerald-500/30 rounded-3xl p-6 shadow-2xl space-y-4">
+        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scroll bg-forest-900 border border-emerald-500/30 rounded-3xl p-6 shadow-2xl space-y-4">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg">
                     <i data-lucide="compass" class="w-7 h-7 text-white"></i>
@@ -1157,6 +1158,97 @@
         ];
 
         // ===================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =====================
+        function getOrCreateUid() {
+            try {
+                let uid = localStorage.getItem('student_offroad_uid');
+                if (!uid) {
+                    uid = 'u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+                    localStorage.setItem('student_offroad_uid', uid);
+                }
+                return uid;
+            } catch (e) {
+                return 'u-' + Date.now().toString(36);
+            }
+        }
+
+        function parseCoord(val) {
+            if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+            if (val == null) return NaN;
+            const n = parseFloat(String(val).trim().replace(',', '.'));
+            return Number.isFinite(n) ? n : NaN;
+        }
+
+        function parseTs(val) {
+            if (val == null || val === '') return 0;
+            if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+            const asNum = Number(val);
+            if (Number.isFinite(asNum) && asNum > 0) return asNum;
+            const parsed = Date.parse(val);
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
+        function generateNumericId() {
+            return Math.floor(100000000 + Math.random() * 1900000000);
+        }
+
+        async function safeSupabaseWrite(table, mode, payload, conflictCol = 'id') {
+            if (!supabaseReady || !supabaseClient) return { data: null, error: null };
+            const clean = { ...payload };
+
+            for (let attempt = 0; attempt < 8; attempt++) {
+                try {
+                    let q = supabaseClient.from(table);
+                    if (mode === 'upsert') {
+                        q = q.upsert(clean, { onConflict: conflictCol }).select();
+                    } else {
+                        q = q.insert(clean).select();
+                    }
+                    const res = await q;
+                    if (!res.error) return res;
+
+                    const msg = String(res.error.message || '');
+                    // 1. Отсутствующая колонка в схеме таблицы
+                    const colMatch = msg.match(/Could not find the '([^']+)' column/i)
+                        || msg.match(/column "([^"]+)" of relation/i);
+                    if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(clean, colMatch[1])) {
+                        delete clean[colMatch[1]];
+                        continue;
+                    }
+                    // 2. Автоинкрементный id (identity)
+                    if (/non-DEFAULT value into column "id"/i.test(msg) && Object.prototype.hasOwnProperty.call(clean, 'id')) {
+                        delete clean.id;
+                        continue;
+                    }
+                    // 3. Ошибка формата timestamp/timestamptz
+                    if (/invalid input syntax for type timestamp/i.test(msg)) {
+                        if (typeof clean.created_at === 'number') clean.created_at = new Date(clean.created_at).toISOString();
+                        if (typeof clean.updated_at === 'number') clean.updated_at = new Date(clean.updated_at).toISOString();
+                        continue;
+                    }
+                    // 4. Ошибка типа integer/bigint или переполнение
+                    if (/out of range for type integer|invalid input syntax for type (bigint|integer)/i.test(msg)) {
+                        if (Object.prototype.hasOwnProperty.call(clean, 'id')) {
+                            delete clean.id;
+                            continue;
+                        }
+                    }
+                    return res;
+                } catch (err) {
+                    return { data: null, error: err };
+                }
+            }
+            return { data: null, error: { message: 'Не удалось сохранить запись' } };
+        }
+
+        async function safeSupabaseDelete(table, id) {
+            if (!supabaseReady || !supabaseClient) return { error: null };
+            try {
+                return await supabaseClient.from(table).delete().eq('id', id);
+            } catch (err) {
+                return { error: err };
+            }
+        }
+
         function escapeHtml(str) {
             return String(str == null ? '' : str)
                 .replace(/&/g, '&amp;')
