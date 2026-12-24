@@ -715,36 +715,46 @@
                 </div>
             </div>
 
+            <!-- Переключатель Вход / Регистрация -->
+            <div class="grid grid-cols-2 gap-1 bg-forest-950 p-1 rounded-xl border border-forest-700/70">
+                <button type="button" id="auth-tab-login" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white">Вход по почте</button>
+                <button type="button" id="auth-tab-register" onclick="setAuthMode('register')" class="py-2 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white">Регистрация</button>
+            </div>
+
             <form onsubmit="return submitCrewLogin(event)" class="space-y-3">
                 <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Email (необязательно; нужен для прав админа)</label>
-                    <input id="login-email" type="email" placeholder="name@gmail.com" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Электронная почта (Email) *</label>
+                    <input id="login-email" type="email" required placeholder="name@gmail.com" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Позывной экипажа *</label>
-                    <input id="login-nick" type="text" required placeholder="Например: Лесник52" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                <div id="auth-register-fields" class="hidden space-y-3">
                     <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Автомобиль</label>
-                        <input id="login-car" type="text" placeholder="УАЗ / Нива / Джимни" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Позывной экипажа *</label>
+                        <input id="login-nick" type="text" placeholder="Например: Лесник52" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Автомобиль</label>
+                            <input id="login-car" type="text" placeholder="УАЗ / Нива / Джимни" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Госномер / Борт</label>
+                            <input id="login-plate" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Госномер / Борт</label>
-                        <input id="login-plate" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Класс подготовки</label>
+                        <select id="login-class" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+                            <option value="Стандарт">Стандарт</option>
+                            <option value="Стандарт +" selected>Стандарт +</option>
+                            <option value="Модернизированный">Модернизированный</option>
+                            <option value="Абсолютный">Абсолютный</option>
+                        </select>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Класс подготовки</label>
-                    <select id="login-class" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                        <option value="Стандарт">Стандарт</option>
-                        <option value="Стандарт +" selected>Стандарт +</option>
-                        <option value="Модернизированный">Модернизированный</option>
-                        <option value="Абсолютный">Абсолютный</option>
-                    </select>
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/60 transition">
-                    Войти в клуб
+
+                <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/60 transition">
+                    Войти по почте
                 </button>
             </form>
         </div>
@@ -1094,6 +1104,7 @@
         window.state = state;
 
         let isCrewAuthenticated = false;
+        let authMode = 'login';
         let pendingMapCoords = null;
         let actionPhotoPreviewData = null;
         let confirmCallback = null;
@@ -1159,128 +1170,37 @@
             return ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
         }
 
-        function generateNumericId() {
-            return Date.now() * 100 + Math.floor(Math.random() * 100);
-        }
-
-        function parseCoord(val) {
-            if (typeof val === 'number') return val;
-            return parseFloat(String(val == null ? '' : val).trim().replace(',', '.'));
-        }
-
-        function parseTs(val) {
-            if (val == null || val === '') return 0;
-            if (typeof val === 'number') {
-                return val < 1e12 ? val * 1000 : val;
+        function emailToUid(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            let hash = 2166136261;
+            for (let i = 0; i < clean.length; i++) {
+                hash ^= clean.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
             }
-            const num = Number(val);
-            if (Number.isFinite(num) && num > 0) {
-                return num < 1e12 ? num * 1000 : num;
+            return 'u-' + (hash >>> 0).toString(36) + '-' + clean.replace(/[^a-z0-9]/g, '').slice(0, 12);
+        }
+
+        function setAuthMode(mode) {
+            authMode = mode === 'register' ? 'register' : 'login';
+            const regFields = document.getElementById('auth-register-fields');
+            const tabLogin = document.getElementById('auth-tab-login');
+            const tabReg = document.getElementById('auth-tab-register');
+            const nickInp = document.getElementById('login-nick');
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            if (regFields) regFields.classList.toggle('hidden', authMode !== 'register');
+            if (nickInp) nickInp.required = (authMode === 'register');
+            if (submitBtn) submitBtn.textContent = authMode === 'register' ? 'Зарегистрироваться и войти' : 'Войти по почте';
+
+            if (tabLogin) {
+                tabLogin.className = authMode === 'login'
+                    ? 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white'
+                    : 'py-2 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white';
             }
-            const parsed = Date.parse(String(val));
-            return Number.isFinite(parsed) ? parsed : 0;
-        }
-        // Умная запись в Supabase: автоматически подстраивается под схему таблицы (колонки, типы id/timestamp, constraints)
-        async function safeSupabaseWrite(table, mode, payload, conflictCol = 'id') {
-            if (!supabaseReady || !supabaseClient) return { data: null, error: null };
-            const cleanPayload = { ...payload };
-            let currentMode = mode;
-
-            for (let attempt = 0; attempt < 15; attempt++) {
-                let res;
-                if (currentMode === 'insert') {
-                    res = await supabaseClient.from(table).insert(cleanPayload).select();
-                } else {
-                    res = await supabaseClient.from(table).upsert(cleanPayload, { onConflict: conflictCol }).select();
-                }
-                if (!res.error) return res;
-
-                const msg = res.error.message || '';
-
-                // 1. Отсутствующая колонка в схеме таблицы
-                const missingCol = msg.match(/Could not find the '([^']+)' column/i);
-                if (missingCol && missingCol[1] && Object.prototype.hasOwnProperty.call(cleanPayload, missingCol[1])) {
-                    console.warn(`Supabase [${table}]: пропускаю отсутствующую колонку "${missingCol[1]}"`);
-                    delete cleanPayload[missingCol[1]];
-                    continue;
-                }
-
-                // 2. Автоинкрементный id (identity column)
-                if (/non-DEFAULT value into column "id"/i.test(msg) && Object.prototype.hasOwnProperty.call(cleanPayload, 'id')) {
-                    delete cleanPayload.id;
-                    currentMode = 'insert';
-                    continue;
-                }
-
-                // 3. Конфликт типа bigint/integer (например, строковый id вместо числа)
-                if (/invalid input syntax for type (bigint|integer)/i.test(msg) || /out of range for type integer/i.test(msg)) {
-                    let fixed = false;
-                    if (cleanPayload.id !== undefined) {
-                        const digits = Number(cleanPayload.id);
-                        if (typeof cleanPayload.id === 'string' && Number.isFinite(digits) && digits <= 2147483647) {
-                            cleanPayload.id = digits;
-                        } else {
-                            delete cleanPayload.id;
-                            currentMode = 'insert';
-                        }
-                        fixed = true;
-                    }
-                    ['created_at', 'updated_at', 'last_seen'].forEach(col => {
-                        if (typeof cleanPayload[col] === 'number' && cleanPayload[col] > 2147483647 && /out of range for type integer/i.test(msg)) {
-                            cleanPayload[col] = Math.floor(cleanPayload[col] / 1000);
-                            fixed = true;
-                        }
-                    });
-                    if (fixed) continue;
-                }
-
-                // 4. Конфликт типа timestamp (если в БД timestamptz, а передано число мс)
-                if (/invalid input syntax for type timestamp/i.test(msg) || /out of range.*timestamp/i.test(msg)) {
-                    let converted = false;
-                    ['created_at', 'updated_at', 'last_seen'].forEach(col => {
-                        if (typeof cleanPayload[col] === 'number') {
-                            cleanPayload[col] = new Date(cleanPayload[col]).toISOString();
-                            converted = true;
-                        }
-                    });
-                    if (converted) continue;
-                }
-
-                // 5. Нет UNIQUE constraint на conflictCol — делаем update или insert вручную
-                if (/no unique or exclusion constraint matching the ON CONFLICT/i.test(msg) && currentMode === 'upsert') {
-                    if (conflictCol && cleanPayload[conflictCol] !== undefined) {
-                        const check = await supabaseClient.from(table).select('*').eq(conflictCol, cleanPayload[conflictCol]).limit(1);
-                        if (!check.error && Array.isArray(check.data) && check.data.length > 0) {
-                            const upd = await supabaseClient.from(table).update(cleanPayload).eq(conflictCol, cleanPayload[conflictCol]).select();
-                            if (!upd.error) return upd;
-                        }
-                    }
-                    currentMode = 'insert';
-                    continue;
-                }
-
-                return res;
-            }
-            return { data: null, error: { message: 'Не удалось сохранить запись в таблицу ' + table } };
-        }
-
-        async function safeSupabaseDelete(table, id) {
-            if (!supabaseReady || !supabaseClient || id == null) return { error: null };
-            const numeric = Number(id);
-            const matchVal = (typeof id === 'string' && /^\d+$/.test(id) && Number.isSafeInteger(numeric)) ? numeric : id;
-            return await supabaseClient.from(table).delete().eq('id', matchVal);
-        }
-
-        function getOrCreateUid() {
-            try {
-                let uid = localStorage.getItem('student_offroad_uid');
-                if (!uid) {
-                    uid = 'crew-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-                    localStorage.setItem('student_offroad_uid', uid);
-                }
-                return uid;
-            } catch (e) {
-                return 'crew-' + Math.random().toString(36).slice(2, 10);
+            if (tabReg) {
+                tabReg.className = authMode === 'register'
+                    ? 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white'
+                    : 'py-2 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white';
             }
         }
 
@@ -1480,23 +1400,60 @@
             if (e && e.preventDefault) e.preventDefault();
             try {
                 const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
-                const nick = (document.getElementById('login-nick')?.value || '').trim();
-                const car = (document.getElementById('login-car')?.value || '').trim();
-                const plate = (document.getElementById('login-plate')?.value || '').trim();
-                const cls = document.getElementById('login-class')?.value || 'Стандарт +';
+                const nickInput = (document.getElementById('login-nick')?.value || '').trim();
+                const carInput = (document.getElementById('login-car')?.value || '').trim();
+                const plateInput = (document.getElementById('login-plate')?.value || '').trim();
+                const clsInput = document.getElementById('login-class')?.value || 'Стандарт +';
 
-                if (!nick) {
+                if (!email || !email.includes('@')) {
+                    showToast('Введите корректный адрес электронной почты', 'warning');
+                    return false;
+                }
+
+                // Ищем существующий профиль по почте в базе или кэше
+                let existingPlayer = state.players.find(p => String(p.email || '').trim().toLowerCase() === email) || null;
+                if (!existingPlayer && supabaseReady && supabaseClient) {
+                    try {
+                        const { data } = await supabaseClient
+                            .from('players')
+                            .select('*')
+                            .ilike('email', email)
+                            .limit(1);
+                        if (Array.isArray(data) && data.length > 0) {
+                            existingPlayer = data[0];
+                        }
+                    } catch (lookupErr) {
+                        console.warn('Email lookup warning:', lookupErr);
+                    }
+                }
+
+                if (authMode === 'login' && !existingPlayer) {
+                    setAuthMode('register');
+                    showToast('Эта почта ещё не зарегистрирована — укажите позывной и авто', 'info');
+                    document.getElementById('login-nick')?.focus();
+                    return false;
+                }
+
+                if (authMode === 'register' && !nickInput && !existingPlayer) {
                     showToast('Укажите позывной экипажа', 'warning');
                     return false;
                 }
 
-                state.user.uid = state.user.uid || getOrCreateUid();
-                state.user.email = email;
-                state.user.nick = nick;
-                state.user.car = car || 'Внедорожник 4x4';
-                state.user.plate = plate;
-                state.user.cls = cls;
-                state.user.isAdmin = isAdminEmail(email);
+                const resolvedUid = (existingPlayer && existingPlayer.uid) ? existingPlayer.uid : emailToUid(email);
+                try { localStorage.setItem('student_offroad_uid', resolvedUid); } catch (err) {}
+
+                state.user = {
+                    uid: resolvedUid,
+                    email,
+                    nick: nickInput || existingPlayer?.nick || email.split('@')[0],
+                    car: carInput || existingPlayer?.car || 'Внедорожник 4x4',
+                    plate: plateInput || existingPlayer?.plate || '',
+                    cls: (authMode === 'register' ? clsInput : (existingPlayer?.cls || clsInput)),
+                    points: Number(existingPlayer?.points || 0),
+                    tags_taken: Number(existingPlayer?.tags_taken || 0),
+                    avatar: existingPlayer?.avatar || '',
+                    isAdmin: isAdminEmail(email)
+                };
                 isCrewAuthenticated = true;
 
                 saveCrewLocal();
@@ -1505,18 +1462,17 @@
                 renderMapMarkers(true);
                 renderSosMarkers(true);
 
-                await syncPlayerToSupabase();
-                await fetchAllData();
+                syncPlayerToSupabase().then(() => fetchAllData()).catch(() => {});
 
                 showToast(
                     state.user.isAdmin
-                        ? `Добро пожаловать, ${nick}! Включён режим администратора.`
-                        : `Добро пожаловать в клуб, ${nick}!`,
+                        ? `С возвращением, ${state.user.nick}! Включён режим администратора.`
+                        : `Добро пожаловать, ${state.user.nick}!`,
                     'success'
                 );
             } catch (err) {
                 console.error('Login error:', err);
-                showToast('Ошибка при входе', 'error');
+                showToast('Ошибка при входе: ' + (err?.message || 'попробуйте снова'), 'error');
             }
             return false;
         }
@@ -1526,6 +1482,7 @@
             try {
                 localStorage.removeItem('student_offroad_crew');
             } catch (e) {}
+            setAuthMode('login');
             document.getElementById('auth-modal')?.classList.remove('hidden');
             showToast('Вы вышли из аккаунта экипажа', 'info');
         }
@@ -3618,6 +3575,7 @@
         // ===================== ЗАПУСК ПРИЛОЖЕНИЯ =====================
         window.addEventListener('DOMContentLoaded', () => {
             if (window.lucide) lucide.createIcons();
+            setAuthMode('login');
             restoreSavedCrew();
             loadLocalTracks();
             loadLocalFriendsState();
