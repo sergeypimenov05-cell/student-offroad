@@ -1155,6 +1155,10 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function isAdminEmail(email) {
+            return ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
+        }
+
         function generateNumericId() {
             return Date.now() * 100 + Math.floor(Math.random() * 100);
         }
@@ -1209,11 +1213,11 @@
                 }
 
                 // 3. Конфликт типа bigint/integer (например, строковый id вместо числа)
-                if (/invalid input syntax for type (bigint|integer)/i.test(msg)) {
+                if (/invalid input syntax for type (bigint|integer)/i.test(msg) || /out of range for type integer/i.test(msg)) {
                     let fixed = false;
-                    if (cleanPayload.id !== undefined && typeof cleanPayload.id === 'string') {
+                    if (cleanPayload.id !== undefined) {
                         const digits = Number(cleanPayload.id);
-                        if (Number.isFinite(digits)) {
+                        if (typeof cleanPayload.id === 'string' && Number.isFinite(digits) && digits <= 2147483647) {
                             cleanPayload.id = digits;
                         } else {
                             delete cleanPayload.id;
@@ -1221,6 +1225,12 @@
                         }
                         fixed = true;
                     }
+                    ['created_at', 'updated_at', 'last_seen'].forEach(col => {
+                        if (typeof cleanPayload[col] === 'number' && cleanPayload[col] > 2147483647 && /out of range for type integer/i.test(msg)) {
+                            cleanPayload[col] = Math.floor(cleanPayload[col] / 1000);
+                            fixed = true;
+                        }
+                    });
                     if (fixed) continue;
                 }
 
@@ -1319,30 +1329,6 @@
             } catch (e) {
                 return false;
             }
-        }
-
-        // Умная запись в Supabase: автоматически исключает колонки, которых ещё нет в схеме таблицы
-        async function safeSupabaseWrite(table, mode, payload, conflictCol = 'id') {
-            if (!supabaseReady || !supabaseClient) return { error: null };
-            const cleanPayload = { ...payload };
-            for (let attempt = 0; attempt < 10; attempt++) {
-                let res;
-                if (mode === 'insert') {
-                    res = await supabaseClient.from(table).insert(cleanPayload);
-                } else {
-                    res = await supabaseClient.from(table).upsert(cleanPayload, { onConflict: conflictCol });
-                }
-                if (!res.error) return res;
-                const msg = res.error.message || '';
-                const match = msg.match(/Could not find the '([^']+)' column/i);
-                if (match && match[1] && Object.prototype.hasOwnProperty.call(cleanPayload, match[1])) {
-                    console.warn(`Supabase [${table}]: пропускаю отсутствующую колонку "${match[1]}"`);
-                    delete cleanPayload[match[1]];
-                    continue;
-                }
-                return res;
-            }
-            return { error: { message: 'Слишком много несовпадающих колонок в таблице ' + table } };
         }
 
         // ===================== TOAST И ПЛАШКИ УВЕДОМЛЕНИЙ =====================
@@ -2525,55 +2511,6 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        function renderSosList() {
-            const box = document.getElementById('sos-list-container');
-            if (!box) return;
-            const active = filterActiveSos(state.sosList);
-
-            if (active.length === 0) {
-                box.innerHTML = `
-                    <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-8 text-center space-y-2">
-                        <i data-lucide="shield-check" class="w-10 h-10 text-emerald-400 mx-auto"></i>
-                        <h3 class="text-sm font-bold text-white">Активных заявок SOS нет</h3>
-                        <p class="text-xs text-emerald-200/60">Все экипажи на ходу. Если нужна помощь — нажмите кнопку выше или удерживайте точку на карте.</p>
-                    </div>
-                `;
-                if (window.lucide) lucide.createIcons();
-                return;
-            }
-
-            box.innerHTML = active.map(item => {
-                const removable = canRemoveSos(item);
-                const hrsLeft = Math.max(1, Math.ceil((SOS_TTL_MS - (Date.now() - Number(item.created_at || Date.now()))) / 3600000));
-                return `
-                    <div class="bg-forest-900 border border-red-500/35 rounded-2xl p-4 space-y-2.5 shadow-lg">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-black">SOS</span>
-                                    <span class="font-extrabold text-sm text-white">${escapeHtml(item.nick || 'Экипаж')}</span>
-                                </div>
-                                <div class="text-xs text-emerald-200/70 mt-0.5">${escapeHtml(item.car || '4x4')}</div>
-                            </div>
-                            <span class="text-[11px] text-emerald-200/60">ещё ~${hrsLeft} ч</span>
-                        </div>
-
-                        <p class="text-xs text-emerald-50 bg-forest-950 rounded-xl p-3 border border-forest-800 leading-relaxed">${escapeHtml(item.problem)}</p>
-
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span class="text-amber-300 font-semibold">Контакт: ${escapeHtml(item.contact || '—')}</span>
-                            <span class="font-mono text-emerald-300/75 text-[11px]">${escapeHtml(item.coords || `${Number(item.lat).toFixed(5)}, ${Number(item.lng).toFixed(5)}`)}</span>
-                        </div>
-
-                        <div class="flex items-center gap-2 pt-1">
-                            <button onclick="showSosOnMap('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">Показать на карте</button>
-                            ${removable ? `<button onclick="removeSos('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Решено / Убрать</button>` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
         // ===================== ЗАПИСЬ GPS-ТРЕКОВ И ВКЛАДКА ТРЕКОВ =====================
         function loadLocalTracks() {
             try {
@@ -3206,19 +3143,6 @@
             }
         }
 
-        async function deleteFriendship(frId) {
-            state.friendships = state.friendships.filter(f => f.id !== frId);
-            renderFriendsTab();
-            renderFriendMarkers(true);
-            showToast('Удалено из друзей / заявок', 'info');
-
-            if (supabaseReady && supabaseClient) {
-                try {
-                    await supabaseClient.from('friendships').delete().eq('id', frId);
-                } catch (e) {}
-            }
-        }
-
         function renderFriendsTab() {
             const box = document.getElementById('friends-content-container');
             updateFriendsBadges();
@@ -3499,26 +3423,27 @@
 
             try {
                 const [tagsRes, sosRes, chatRes, playersRes, tracksRes, friendsRes] = await Promise.all([
-                    supabaseClient.from('tags').select('*').order('number', { ascending: true }),
-                    supabaseClient.from('sos').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('tags').select('*'),
+                    supabaseClient.from('sos').select('*'),
                     supabaseClient.from('chat').select('*').order('created_at', { ascending: true }).limit(250),
                     supabaseClient.from('players').select('*'),
-                    supabaseClient.from('tracks').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('tracks').select('*'),
                     supabaseClient.from('friendships').select('*')
                 ]);
 
                 // 1. Метки
                 if (!tagsRes.error && Array.isArray(tagsRes.data)) {
+                    const statusMap = { 'Свободна': 'free', 'На руках': 'taken', 'Проверка': 'check' };
                     const normalizedTags = tagsRes.data.map(t => ({
                         ...t,
                         number: t.number ?? t.num ?? t.id,
                         cls: t.cls || t.class || 'Стандарт',
-                        status: t.status || 'free',
+                        status: statusMap[t.status] || t.status || 'free',
                         lat: parseCoord(t.lat),
                         lng: parseCoord(t.lng),
                         holder: t.holder || t.taken_by || '',
                         description: t.description || t.desc || ''
-                    }));
+                    })).sort((a, b) => Number(a.number || 0) - Number(b.number || 0));
                     state.tags = normalizedTags.length > 0 ? normalizedTags : (state.tags.length > 0 ? state.tags : [...SEED_TAGS]);
                 } else if (state.tags.length === 0) {
                     state.tags = [...SEED_TAGS];
@@ -3543,7 +3468,7 @@
                             valid.push(norm);
                         }
                     });
-                    state.sosList = valid;
+                    state.sosList = valid.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
                     if (expiredIds.length > 0) {
                         supabaseClient.from('sos').delete().in('id', expiredIds).then(() => {});
                     }
