@@ -285,17 +285,17 @@
                 <!-- Фильтры: слои, статус и класс -->
                 <div class="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                     <!-- Переключатель слоёв карты: Яндекс Схема / Спутник / Topo / OSM -->
-                    <div class="flex items-center gap-1 bg-forest-900/92 backdrop-blur-md border border-amber-500/40 rounded-xl p-1 shadow-lg shrink-0">
+                    <div class="flex items-center gap-1 bg-forest-900/95 backdrop-blur-md border border-amber-500/40 rounded-xl p-1 shadow-lg shrink-0">
                         <button data-layer="yandex-map" onclick="switchMapLayer('yandex-map')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap">Яндекс Схема</button>
                         <button data-layer="yandex-sat" onclick="switchMapLayer('yandex-sat')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Яндекс Спутник</button>
                         <button data-layer="topo" onclick="switchMapLayer('topo')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Topo (AlpineQuest)</button>
                         <button data-layer="osm" onclick="switchMapLayer('osm')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">OSM</button>
                     </div>
-                    <select id="filter-status" onchange="renderMapMarkers()" class="bg-forest-900/92 backdrop-blur-md border border-forest-700/80 text-xs font-semibold text-emerald-50 rounded-xl px-3 py-2 shadow-lg outline-none focus:border-emerald-400 shrink-0">
-                        <option value="all">Все статусы</option>
-                        <option value="free">🟢 Свободна</option>
-                        <option value="taken">🟠 На руках</option>
-                        <option value="review">🔵 На проверке</option>
+                    <select id="filter-status" onchange="renderMapMarkers()" class="bg-forest-900/95 backdrop-blur-md border border-forest-700/80 text-xs font-semibold text-emerald-50 rounded-xl px-3 py-2 shadow-lg outline-none focus:border-emerald-400 shrink-0">
+                        <option value="all" class="bg-forest-900 text-emerald-50">Все статусы</option>
+                        <option value="free" class="bg-forest-900 text-emerald-50">🟢 Свободна</option>
+                        <option value="taken" class="bg-forest-900 text-emerald-50">🟠 На руках</option>
+                        <option value="review" class="bg-forest-900 text-emerald-50">🔵 На проверке</option>
                     </select>
                     <div class="flex items-center gap-1.5 bg-forest-900/85 backdrop-blur-md border border-forest-700/70 rounded-xl p-1 shadow-lg">
                         <button data-class-filter="all" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap">Все классы</button>
@@ -752,6 +752,46 @@
                     </div>
                     <input id="sos-coords" type="text" required value="56.2580, 43.9140" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
                 </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Телефон / Telegram <span class="text-emerald-200/50 font-normal">(необязательно)</span></label>
+                    <input id="sos-contact" type="text" placeholder="+7 (999) 000-00-00 или @username" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none">
+                </div>
+            </div>
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60">
+                <button type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg transition">
+                    Отправить сигнал SOS
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ПРАВИЛА ИГРЫ ======================= -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-[820] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeRulesModal()">
+        <div class="bg-forest-900 border border-forest-700 w-full md:max-w-lg rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up max-h-[85vh] flex flex-col">
+            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-5 h-5 text-emerald-400"></i>
+                    Правила игры Student Offroad
+                </h3>
+                <button type="button" onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-sm text-emerald-100/85 leading-relaxed">
+                <p><strong class="text-emerald-300">1. Взятие метки (+1 очко):</strong> найдите физическую метку по координатам, сделайте фото по правилу «рука-рука» (рука с меткой на фоне авто/пейзажа) и отметьте взятие в приложении.</p>
+                <p><strong class="text-amber-300">2. Установка метки (+2 очка):</strong> перевезите метку в новую интересную точку внутри игровой зоны, спрячьте и отметьте новые координаты (можно долгим нажатием на карте или по GPS).</p>
+                <p><strong class="text-blue-300">3. Безопасность и SOS:</strong> если застряли, удерживайте палец на карте (или ПКМ на ПК), чтобы поставить точку SOS. Заявки автоматически скрываются через 24 часа или кнопкой «Решено».</p>
+                <p><strong class="text-emerald-300">4. Уважение к природе:</strong> не оставляйте мусор и используйте корозащитную стропу при работе с лебёдкой.</p>
+            </div>
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60">
+                <button onclick="closeRulesModal()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Контейнер для всплывающих уведомлений (Toast) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ВЫБОР ДЕЙСТВИЯ ПО ДОЛГОМУ НАЖАТИЮ ======================= -->
     <div id="map-action-modal" class="hidden fixed inset-0 z-[850] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) this.classList.add('hidden')">
         <div class="bg-forest-900 border border-forest-700 w-full md:max-w-xs rounded-t-3xl md:rounded-3xl p-4 space-y-2.5 shadow-2xl animate-slide-up">
@@ -909,6 +949,10 @@
         let gpsMarker = null;
         let userCoords = null;
         let pendingMapCoords = null;
+
+        function getOrCreateUid() {
+            try {
+                let uid = localStorage.getItem('student_offroad_uid');
                 if (!uid) {
                     uid = 'crew-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
                     localStorage.setItem('student_offroad_uid', uid);
@@ -1302,6 +1346,7 @@
                 localStorage.removeItem('student_offroad_crew');
             } catch (err) {}
             document.getElementById('auth-nick-input').value = '';
+            document.getElementById('auth-email-input').value = '';
             document.getElementById('auth-car-input').value = state.user.car || 'УАЗ Патриот • 33" М/Т';
             document.getElementById('auth-plate-input').value = '';
             document.getElementById('auth-modal').classList.remove('hidden');
@@ -1853,6 +1898,26 @@
                     }
                 }
             }
+
+            updateUserUI();
+            renderRating();
+            closeActionModal();
+        };
+
+        // ===================== ПОМОЩЬ (SOS) =====================
+        function renderSosList() {
+            const container = document.getElementById('sos-list');
+            const badgeD = document.getElementById('sos-badge-desktop');
+            const badgeM = document.getElementById('sos-badge-mobile');
+            if (badgeD) badgeD.textContent = state.sosList.length;
+            if (badgeM) badgeM.textContent = state.sosList.length;
+            if (!container) return;
+
+            if (state.sosList.length === 0) {
+                container.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-sm text-emerald-200/60">Активных заявок SOS сейчас нет. Все экипажи на ходу!</div>`;
+                return;
+            }
+
             container.innerHTML = state.sosList.map(sos => {
                 const canDelete = state.user.isAdmin || sos.nick === state.user.nick;
                 return `
@@ -1873,13 +1938,6 @@
                             </button>
                         </div>
                     </div>
-                            <h3 class="text-base font-extrabold text-white mt-1.5">${sos.nick} <span class="text-xs font-medium text-emerald-300/80">• ${sos.car}</span></h3>
-                        </div>
-                        <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400"></i>
-                            На карте
-                        </button>
-                    </div>
                     <p class="text-sm text-emerald-50/90 leading-relaxed">${sos.problem}</p>
                     <div class="flex flex-wrap items-center gap-3 text-xs text-emerald-300/90 bg-forest-950/60 border border-forest-800 rounded-xl px-3.5 py-2">
                         <span class="font-mono"><i data-lucide="crosshair" class="w-3.5 h-3.5 inline mr-1"></i>${sos.coords}</span>
@@ -1896,170 +1954,10 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        window.removeSos = async function(sosId) {
-            if (supabaseReady && sosId) {
-                await supabase.from('sos').delete().eq('id', sosId);
-                await fetchAllData();
-            } else {
-                state.sosList = state.sosList.filter(s => s.id !== sosId);
-                renderSosList();
-                renderSosMarkers();
-            }
-            showToast('Заявка SOS закрыта и убрана с карты', 'success');
-        };
-
-        window.openSosModal = function() {
-            document.getElementById('sos-modal').classList.remove('hidden');
-        };
-        window.openSosModalAt = function(lat, lng) {
-            document.getElementById('sos-coords').value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-            document.getElementById('sos-problem').value = '';
-            document.getElementById('sos-contact').value = '';
-            document.getElementById('sos-modal').classList.remove('hidden');
-            showToast(`Выбрана точка SOS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`, 'error');
-        };
-        window.closeSosModal = function() { document.getElementById('sos-modal').classList.add('hidden'); };
-
-        window.submitSosForm = async function(e) {
-            e.preventDefault();
-            const problem = document.getElementById('sos-problem').value.trim();
-            const coordsStr = document.getElementById('sos-coords').value.trim();
-            const contact = document.getElementById('sos-contact').value.trim() || 'Не указан';
-            const parts = coordsStr.split(',').map(n => parseFloat(n.trim()));
-            const lat = (parts.length === 2 && !isNaN(parts[0])) ? parts[0] : REGION.center[0];
-            const lng = (parts.length === 2 && !isNaN(parts[1])) ? parts[1] : REGION.center[1];
-
-            const newSos = {
-                nick: state.user.nick,
-                car: state.user.car,
-                problem,
-                coords: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-                lat, lng, contact,
-                status: 'Активна',
-                time: 'Только что',
-                comments: [],
-                created_at: Date.now()
-            };
-
-            if (supabaseReady) {
-                await supabase.from('sos').insert([newSos]);
-                await fetchAllData();
-            } else {
-                state.sosList.unshift(newSos);
-                renderSosList();
-                renderSosMarkers();
-            }
-
-            closeSosModal();
-            showToast('Заявка SOS опубликована и отмечена на карте', 'error');
-        };
-
-        // ===================== РЕЙТИНГ =====================
-        window.switchRatingPeriod = function(period) {
-            state.ratingPeriod = period;
-            document.getElementById('rating-tab-season').className = period === 'season'
-                ? 'px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white transition'
-                : 'px-5 py-2 rounded-xl text-xs font-bold text-emerald-200/70 hover:text-white transition';
-            document.getElementById('rating-tab-alltime').className = period === 'alltime'
-                ? 'px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white transition'
-                : 'px-5 py-2 rounded-xl text-xs font-bold text-emerald-200/70 hover:text-white transition';
-            renderRating();
-        };
-
-        function renderRating() {
-            const isSeason = state.ratingPeriod === 'season';
-            const sorted = [...state.leaderboard].sort((a, b) => isSeason ? b.ptsS - a.ptsS : b.ptsA - a.ptsA);
-            const tbody = document.getElementById('rating-tbody');
-
-            if (sorted.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-emerald-200/60 text-xs">Пока нет участников. Войдите в клуб и возьмите первую метку!</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = sorted.map((p, i) => `
-                <tr class="${p.isMe ? 'bg-emerald-600/15 border-l-4 border-l-emerald-400' : 'hover:bg-forest-850/60'} transition">
-                    <td class="py-3.5 px-4 text-center font-extrabold ${i < 3 ? 'text-amber-400' : 'text-emerald-200/60'}">${i + 1}</td>
-                    <td class="py-3.5 px-4">
-                        <div class="font-bold text-white flex items-center gap-2">
-                            ${p.nick}
-                            ${p.isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300 font-bold">ВЫ</span>' : ''}
-                        </div>
-                        <div class="text-xs text-emerald-300/70">${p.cls}</div>
-                    </td>
-                    <td class="py-3.5 px-3 text-center text-emerald-100/85">${isSeason ? p.takenS : p.takenA}</td>
-                    <td class="py-3.5 px-3 text-center text-emerald-100/85">${isSeason ? p.placedS : p.placedA}</td>
-                    <td class="py-3.5 px-4 text-right font-extrabold text-emerald-400">${isSeason ? p.ptsS : p.ptsA}</td>
-                </tr>
-            `).join('');
-        }
-
-        window.openRulesModal = function() { document.getElementById('rules-modal').classList.remove('hidden'); };
-        window.closeRulesModal = function() { document.getElementById('rules-modal').classList.add('hidden'); };
-
-        // ===================== ЧАТ =====================
-        window.switchChatRoom = function(room) {
-            state.chatRoom = room;
-            document.getElementById('chat-tab-city').className = room === 'city'
-                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition'
-                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-emerald-200/70 hover:text-white transition';
-            document.getElementById('chat-tab-general').className = room === 'general'
-                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition'
-                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-emerald-200/70 hover:text-white transition';
-            renderChat();
-        };
-
-        function renderChat() {
-            const list = state.chat[state.chatRoom] || [];
-            const el = document.getElementById('chat-messages');
-            el.innerHTML = list.map(m => `
-                <div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
-                    <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-700 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
-                        <div class="flex items-center gap-2 text-[10px] mb-1 ${m.me ? 'text-emerald-200/80' : 'text-emerald-400 font-bold'}">
-                            <span>${m.nick}</span>
-                            <span class="opacity-60">${m.time}</span>
-                        </div>
-                        <p class="text-sm leading-snug">${m.text}</p>
-                    </div>
-                </div>
-            `).join('');
-            el.scrollTop = el.scrollHeight;
-        }
-
-        window.sendChatMessage = async function(e) {
-            e.preventDefault();
-            const input = document.getElementById('chat-input');
-            const text = input.value.trim();
-            if (!text) return;
-
-            const now = new Date();
-            const time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
-            const msg = {
-                room: state.chatRoom,
-                uid: state.user.uid,
-                nick: state.user.nick,
-                time,
-                text,
-                created_at: Date.now()
-            };
-            input.value = '';
-
-            // Мгновенно показываем сообщение в чате
-            if (!state.chat[state.chatRoom]) state.chat[state.chatRoom] = [];
-            state.chat[state.chatRoom].push({ ...msg, me: true });
-            renderChat();
-
-            if (supabaseReady && supabase) {
-                try {
-                    const { error } = await supabase.from('chat').insert([msg]);
-                    if (error) {
-                        console.warn('Supabase chat insert error:', error);
-                        showToast('Ошибка отправки в базу: ' + error.message, 'error');
-                    } else {
-                        await fetchAllData();
-                    }
-                } catch (err) {
-                    console.warn('Chat send exception:', err);
-                }
+        window.showSosOnMap = function(lat, lng) {
+            switchTab('map');
+            if (map) {
+                setTimeout(() => map.setView([lat, lng], 13), 160);
             }
         };
 
@@ -2087,6 +1985,34 @@
             resultEl.textContent = calculatedClass;
         };
 
+        window.applyCalculatedClass = async function() {
+            state.user.carClass = calculatedClass;
+            updateUserUI();
+            if (supabaseReady && supabase) {
+                try {
+                    await supabase.from('players').upsert({
+                        uid: state.user.uid,
+                        nick: state.user.nick,
+                        email: state.user.email,
+                        is_admin: state.user.isAdmin,
+                        avatar: state.user.avatar || null,
+                        car: state.user.car,
+                        plate: state.user.plate,
+                        car_class: state.user.carClass,
+                        points_season: state.user.pointsSeason,
+                        points_all: state.user.pointsAll,
+                        taken: state.user.taken,
+                        placed: state.user.placed
+                    });
+                    await fetchAllData();
+                } catch (err) {
+                    console.warn('Class update error:', err);
+                }
+            }
+            renderRating();
+            showToast(`Класс обновлён: ${calculatedClass}`, 'success');
+        };
+
         window.uploadAvatar = function(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -2109,7 +2035,7 @@
                         localStorage.setItem('student_offroad_crew', JSON.stringify(obj));
                     } catch (err) {}
                     updateUserUI();
-                    if (supabaseReady) {
+                    if (supabaseReady && supabase) {
                         await supabase.from('players').update({ avatar: dataUrl }).eq('uid', state.user.uid);
                     }
                     showToast('Аватарка обновлена', 'success');
@@ -2148,25 +2074,6 @@
             const profAv = document.getElementById('profile-avatar-wrap');
             if (sideAv) sideAv.innerHTML = avHtml;
             if (profAv) profAv.innerHTML = avHtml;
-        }
-            showToast(`Класс обновлён: ${calculatedClass}`, 'success');
-        };
-
-        function updateUserUI() {
-            const setText = (id, val) => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = val;
-            };
-            setText('sidebar-user-nick', state.user.nick);
-            setText('sidebar-user-points', state.user.pointsSeason);
-            setText('sidebar-user-class', state.user.carClass);
-            setText('profile-nick', state.user.nick);
-            setText('profile-car', state.user.car);
-            setText('profile-plate', state.user.plate || 'Не указан');
-            setText('profile-class-badge', state.user.carClass);
-            setText('profile-points', state.user.pointsSeason);
-            setText('profile-taken', state.user.taken);
-            setText('profile-placed', state.user.placed);
         }
 
         // ===================== TOAST-УВЕДОМЛЕНИЯ =====================
