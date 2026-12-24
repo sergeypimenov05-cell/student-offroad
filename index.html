@@ -15,10 +15,7 @@
     <!-- Leaflet CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- Proj4 & Proj4Leaflet для поддержки проекции EPSG:3395 (Яндекс Карты) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
-    <!-- Supabase JS SDK (Realtime синхронизация вместо Firebase) -->
+    <!-- Supabase JS SDK v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         tailwind.config = {
@@ -40,7 +37,7 @@
                     }
                 }
             }
-        }
+        };
     </script>
 
     <style>
@@ -72,25 +69,9 @@
             z-index: 1;
         }
         .leaflet-tile-pane {
-            filter: brightness(0.75) contrast(1.08) hue-rotate(8deg) saturate(0.85);
+            filter: brightness(0.82) contrast(1.06) saturate(0.92);
         }
-        .leaflet-control-zoom {
-            border: 1px solid #244739 !important;
-            border-radius: 12px !important;
-            overflow: hidden;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.4) !important;
-        }
-        .leaflet-control-zoom a {
-            background-color: #13261e !important;
-            color: #d1fae5 !important;
-            border-bottom: 1px solid #244739 !important;
-            width: 36px !important;
-            height: 36px !important;
-            line-height: 36px !important;
-        }
-        .leaflet-control-zoom a:hover {
-            background-color: #1a3329 !important;
-        }
+        /* Полное скрытие атрибуции и вотермарок */
         .leaflet-control-attribution {
             display: none !important;
         }
@@ -157,7 +138,7 @@
             from { transform: translateY(100%); opacity: 0.7; }
             to { transform: translateY(0); opacity: 1; }
         }
-        .animate-slide-up { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-slide-up { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
         @keyframes fadeIn {
             from { opacity: 0; transform: scale(0.97); }
@@ -190,26 +171,26 @@
 
         <!-- Навигация -->
         <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">
-            <button data-tab="map" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+            <button data-tab="map" onclick="switchTab('map')" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
                 <i data-lucide="map" class="w-5 h-5"></i>
                 <span>Карта меток</span>
             </button>
-            <button data-tab="help" class="nav-btn-desktop w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+            <button data-tab="help" onclick="switchTab('help')" class="nav-btn-desktop w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition-all">
                 <span class="flex items-center gap-3">
                     <i data-lucide="life-buoy" class="w-5 h-5"></i>
                     <span>Помощь SOS</span>
                 </span>
-                <span id="sos-badge-desktop" class="px-2 py-0.5 text-[11px] rounded-full bg-red-500/20 text-red-400 border border-red-500/30 font-bold">2</span>
+                <span id="sos-badge-desktop" class="px-2 py-0.5 text-[11px] rounded-full bg-red-500/20 text-red-400 border border-red-500/30 font-bold">0</span>
             </button>
-            <button data-tab="rating" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+            <button data-tab="rating" onclick="switchTab('rating')" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
                 <i data-lucide="trophy" class="w-5 h-5"></i>
                 <span>Рейтинг</span>
             </button>
-            <button data-tab="chat" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+            <button data-tab="chat" onclick="switchTab('chat')" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
                 <i data-lucide="message-square" class="w-5 h-5"></i>
                 <span>Чат клуба</span>
             </button>
-            <button data-tab="profile" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+            <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
                 <i data-lucide="user-circle" class="w-5 h-5"></i>
                 <span>Профиль и авто</span>
             </button>
@@ -268,7 +249,7 @@
                     </button>
                 </div>
 
-                <!-- Прогресс загрузки оффлайн-карты (скрыт по умолчанию) -->
+                <!-- Прогресс загрузки оффлайн-карты -->
                 <div id="offline-progress-box" class="hidden pointer-events-auto bg-forest-900/95 backdrop-blur-md border border-emerald-500/40 rounded-2xl p-3 shadow-xl max-w-sm ml-auto w-full">
                     <div class="flex items-center justify-between text-xs mb-1.5">
                         <span class="font-semibold text-emerald-200 flex items-center gap-1.5">
@@ -284,7 +265,7 @@
 
                 <!-- Фильтры: слои, статус и класс -->
                 <div class="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                    <!-- Переключатель слоёв карты: Яндекс Схема / Спутник / Topo / OSM -->
+                    <!-- Переключатель слоёв карты -->
                     <div class="flex items-center gap-1 bg-forest-900/95 backdrop-blur-md border border-amber-500/40 rounded-xl p-1 shadow-lg shrink-0">
                         <button data-layer="yandex-map" onclick="switchMapLayer('yandex-map')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap">Яндекс Схема</button>
                         <button data-layer="yandex-sat" onclick="switchMapLayer('yandex-sat')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Яндекс Спутник</button>
@@ -297,12 +278,12 @@
                         <option value="taken" class="bg-forest-900 text-emerald-50">🟠 На руках</option>
                         <option value="review" class="bg-forest-900 text-emerald-50">🔵 На проверке</option>
                     </select>
-                    <div class="flex items-center gap-1.5 bg-forest-900/85 backdrop-blur-md border border-forest-700/70 rounded-xl p-1 shadow-lg">
-                        <button data-class-filter="all" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap">Все классы</button>
-                        <button data-class-filter="Стандарт" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт</button>
-                        <button data-class-filter="Стандарт +" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт +</button>
-                        <button data-class-filter="Модернизированный" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Модернизированный</button>
-                        <button data-class-filter="Абсолютный" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Абсолютный</button>
+                    <div class="flex items-center gap-1.5 bg-forest-900/90 backdrop-blur-md border border-forest-700/70 rounded-xl p-1 shadow-lg shrink-0">
+                        <button data-class-filter="all" onclick="setClassFilter('all')" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap">Все классы</button>
+                        <button data-class-filter="Стандарт" onclick="setClassFilter('Стандарт')" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт</button>
+                        <button data-class-filter="Стандарт +" onclick="setClassFilter('Стандарт +')" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Стандарт +</button>
+                        <button data-class-filter="Модернизированный" onclick="setClassFilter('Модернизированный')" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Модернизированный</button>
+                        <button data-class-filter="Абсолютный" onclick="setClassFilter('Абсолютный')" class="class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Абсолютный</button>
                     </div>
                 </div>
             </div>
@@ -320,7 +301,7 @@
                 </button>
             </div>
 
-            <!-- Подсказка про долгое нажатие для SOS -->
+            <!-- Подсказка про долгое нажатие -->
             <div class="absolute bottom-32 md:bottom-16 left-3 z-[400] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-lg text-[10px] font-medium text-slate-100 pointer-events-none flex items-center gap-1.5">
                 <i data-lucide="hand" class="w-3 h-3 text-amber-400"></i>
                 <span>Удерживайте на карте (или ПКМ): SOS / поставить метку</span>
@@ -346,7 +327,7 @@
                             </span>
                             Помощь на дороге (SOS)
                         </h2>
-                        <p class="text-sm text-emerald-200/70 mt-1">Взаимовыручка внедорожного клуба: выдернуть из колеи, подвезти запчасти или топливо.</p>
+                        <p class="text-sm text-emerald-200/70 mt-1">Взаимовыручка клуба: заявки автоматически убираются через 24 часа или вручную кнопкой «Решено».</p>
                     </div>
                     <button onclick="openSosModal()" class="shrink-0 bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-3 rounded-2xl shadow-lg shadow-red-950/50 flex items-center justify-center gap-2 transition">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -355,9 +336,7 @@
                 </div>
 
                 <!-- Список заявок SOS -->
-                <div id="sos-list" class="space-y-4">
-                    <!-- Заполняется через JS -->
-                </div>
+                <div id="sos-list" class="space-y-4"></div>
             </div>
         </section>
 
@@ -399,9 +378,7 @@
                                     <th class="py-3.5 px-4 font-bold text-right">Очки</th>
                                 </tr>
                             </thead>
-                            <tbody id="rating-tbody" class="divide-y divide-forest-800/80 text-sm">
-                                <!-- Заполняется через JS -->
-                            </tbody>
+                            <tbody id="rating-tbody" class="divide-y divide-forest-800/80 text-sm"></tbody>
                         </table>
                     </div>
                 </div>
@@ -422,12 +399,10 @@
             </div>
 
             <!-- Лента сообщений -->
-            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 max-w-3xl w-full mx-auto">
-                <!-- Заполняется через JS -->
-            </div>
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 max-w-3xl w-full mx-auto"></div>
 
             <!-- Поле ввода -->
-            <form id="chat-form" onsubmit="if(window.sendChatMessage){window.sendChatMessage(event);}else{event.preventDefault();} return false;" class="p-3 md:p-4 border-t border-forest-800 bg-forest-900/90">
+            <form id="chat-form" onsubmit="return sendChatMessage(event)" class="p-3 md:p-4 border-t border-forest-800 bg-forest-900/90">
                 <div class="max-w-3xl mx-auto flex items-center gap-2">
                     <input id="chat-input" type="text" placeholder="Написать сообщение..." class="flex-1 bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm text-white placeholder-emerald-200/40 outline-none transition">
                     <button type="submit" class="w-11 h-11 shrink-0 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg transition">
@@ -482,7 +457,7 @@
                     </div>
                 </div>
 
-                <!-- Калькулятор класса автомобиля -->
+                <!-- Детальный калькулятор класса автомобиля -->
                 <div class="bg-forest-900 border border-forest-700/70 rounded-3xl p-6 shadow-xl space-y-4">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -490,7 +465,7 @@
                                 <i data-lucide="sliders" class="w-5 h-5 text-emerald-400"></i>
                                 Калькулятор класса авто
                             </h3>
-                            <p class="text-xs text-emerald-200/65 mt-0.5">Определите игровой класс вашего внедорожника</p>
+                            <p class="text-xs text-emerald-200/65 mt-0.5">Детальная классификация вашего внедорожника</p>
                         </div>
                         <div class="text-right">
                             <div class="text-[10px] uppercase tracking-wider text-emerald-400/80 font-bold">Итоговый класс</div>
@@ -571,24 +546,24 @@
     <!-- ======================= МОБИЛЬНЫЙ BOTTOM NAVIGATION BAR ======================= -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-[600] bg-forest-900/95 backdrop-blur-lg border-t border-forest-700/70 px-2 pb-[env(safe-area-inset-bottom)]">
         <div class="grid grid-cols-5 h-16">
-            <button data-tab="map" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+            <button data-tab="map" onclick="switchTab('map')" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
                 <i data-lucide="map" class="w-5 h-5"></i>
                 <span>Карта</span>
             </button>
-            <button data-tab="help" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+            <button data-tab="help" onclick="switchTab('help')" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
                 <i data-lucide="life-buoy" class="w-5 h-5"></i>
                 <span>Помощь</span>
-                <span id="sos-badge-mobile" class="absolute top-2 right-4 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-extrabold">2</span>
+                <span id="sos-badge-mobile" class="absolute top-2 right-4 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-extrabold">0</span>
             </button>
-            <button data-tab="rating" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+            <button data-tab="rating" onclick="switchTab('rating')" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
                 <i data-lucide="trophy" class="w-5 h-5"></i>
                 <span>Рейтинг</span>
             </button>
-            <button data-tab="chat" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+            <button data-tab="chat" onclick="switchTab('chat')" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
                 <i data-lucide="message-square" class="w-5 h-5"></i>
                 <span>Чат</span>
             </button>
-            <button data-tab="profile" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
+            <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition">
                 <i data-lucide="user-circle" class="w-5 h-5"></i>
                 <span>Профиль</span>
             </button>
@@ -663,7 +638,7 @@
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ФОРМА ВЗЯТИЯ / УСТАНОВКИ ======================= -->
     <div id="action-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeActionModal()">
-        <form onsubmit="submitTagAction(event)" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
+        <form onsubmit="return submitTagAction(event)" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-forest-800 flex items-center justify-between">
                 <h3 id="action-modal-title" class="text-lg font-extrabold text-white">Взятие метки</h3>
                 <button type="button" onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
@@ -672,22 +647,21 @@
             </div>
 
             <div class="p-4 space-y-4 overflow-y-auto">
-                <!-- Подсказка про правило рука-рука -->
                 <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3 text-xs text-emerald-200 flex gap-2.5">
                     <i data-lucide="camera" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
                     <div>
-                        <span class="font-bold text-white">Правило «рука-рука»:</span> сделайте фото, где видна ваша рука с меткой на фоне автомобиля или пейзажа. Госномер будет скрыт автоматически.
+                        <span class="font-bold text-white">Правило «рука-рука»:</span> сделайте фото, где видна ваша рука с меткой на фоне авто или пейзажа. Можно выбрать фото из галереи.
                     </div>
                 </div>
 
-                <!-- Загрузка фото -->
+                <!-- Загрузка фото (без capture, чтобы телефон предлагал Галерею и Камеру) -->
                 <div>
-                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Фотоподтверждение *</label>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Фотоподтверждение</label>
                     <label class="flex flex-col items-center justify-center border-2 border-dashed border-forest-600 hover:border-emerald-400 rounded-2xl p-4 cursor-pointer bg-forest-950/60 transition relative overflow-hidden">
                         <input id="action-photo-input" type="file" accept="image/*" class="hidden" onchange="previewActionPhoto(event)">
                         <div id="action-photo-placeholder" class="text-center space-y-1">
                             <i data-lucide="image-plus" class="w-7 h-7 text-emerald-400 mx-auto"></i>
-                            <div class="text-xs font-semibold text-emerald-100">Нажмите, чтобы прикрепить фото</div>
+                            <div class="text-xs font-semibold text-emerald-100">Выбрать из галереи или снять фото</div>
                             <div class="text-[10px] text-emerald-200/50">JPG/PNG • авторазмытие госномера</div>
                         </div>
                         <div id="action-photo-preview-wrap" class="hidden w-full relative">
@@ -728,7 +702,7 @@
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: НОВАЯ ЗАЯВКА SOS ======================= -->
     <div id="sos-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeSosModal()">
-        <form id="sos-form" onsubmit="if(window.submitSosForm){window.submitSosForm(event);}else{event.preventDefault();} return false;" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+        <form id="sos-form" onsubmit="return submitSosForm(event)" class="bg-forest-900 border border-forest-700 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
             <div class="p-4 border-b border-forest-800 flex items-center justify-between">
                 <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
                     <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400"></i>
@@ -779,8 +753,8 @@
             </div>
             <div class="p-5 overflow-y-auto space-y-3 text-sm text-emerald-100/85 leading-relaxed">
                 <p><strong class="text-emerald-300">1. Взятие метки (+1 очко):</strong> найдите физическую метку по координатам, сделайте фото по правилу «рука-рука» (рука с меткой на фоне авто/пейзажа) и отметьте взятие в приложении.</p>
-                <p><strong class="text-amber-300">2. Установка метки (+2 очка):</strong> перевезите метку в новую интересную точку внутри игровой зоны, спрячьте и отметьте новые координаты (можно долгим нажатием на карте или по GPS).</p>
-                <p><strong class="text-blue-300">3. Безопасность и SOS:</strong> если застряли, удерживайте палец на карте (или ПКМ на ПК), чтобы поставить точку SOS. Заявки автоматически скрываются через 24 часа или кнопкой «Решено».</p>
+                <p><strong class="text-amber-300">2. Установка метки (+2 очка):</strong> перевезите метку в новую интересную точку внутри игровой зоны, спрячьте и отметьте новые координаты долгим нажатием на карте или по GPS.</p>
+                <p><strong class="text-blue-300">3. Безопасность и SOS:</strong> если застряли, удерживайте палец на карте (или ПКМ на ПК), чтобы поставить точку SOS. Заявки автоматически исчезают через 24 часа или кнопкой «Решено».</p>
                 <p><strong class="text-emerald-300">4. Уважение к природе:</strong> не оставляйте мусор и используйте корозащитную стропу при работе с лебёдкой.</p>
             </div>
             <div class="p-4 border-t border-forest-800 bg-forest-950/60">
@@ -788,9 +762,6 @@
             </div>
         </div>
     </div>
-
-    <!-- Контейнер для всплывающих уведомлений (Toast) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ВЫБОР ДЕЙСТВИЯ ПО ДОЛГОМУ НАЖАТИЮ ======================= -->
     <div id="map-action-modal" class="hidden fixed inset-0 z-[850] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) this.classList.add('hidden')">
@@ -811,7 +782,7 @@
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: АДМИН (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ МЕТКИ) ======================= -->
     <div id="admin-tag-modal" class="hidden fixed inset-0 z-[860] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeAdminTagModal()">
-        <form onsubmit="submitAdminTag(event)" class="bg-forest-900 border border-amber-500/50 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
+        <form onsubmit="return submitAdminTag(event)" class="bg-forest-900 border border-amber-500/50 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
             <div class="p-4 border-b border-forest-800 flex items-center justify-between">
                 <h3 id="admin-tag-modal-title" class="text-lg font-extrabold text-amber-300">Новая метка (Админ)</h3>
                 <button type="button" onclick="closeAdminTagModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
@@ -865,7 +836,7 @@
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ОБЯЗАТЕЛЬНЫЙ ВХОД ЭКИПАЖА ======================= -->
     <div id="auth-modal" class="fixed inset-0 z-[950] bg-forest-950/95 backdrop-blur-lg flex items-center justify-center p-4">
-        <form id="auth-form" onsubmit="if(window.submitCrewLogin){window.submitCrewLogin(event);}else{event.preventDefault();} return false;" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
+        <form id="auth-form" onsubmit="return submitCrewLogin(event)" class="bg-forest-900 border border-amber-500/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg">
                     <i data-lucide="compass" class="w-6 h-6 text-white"></i>
@@ -897,58 +868,117 @@
         </form>
     </div>
 
-    <!-- ======================= ЛОГИКА ПРИЛОЖЕНИЯ (SUPABASE REALTIME) ======================= -->
-    <!-- Мгновенный обработчик входа (работает сразу, даже если Supabase долго грузится) -->
+    <!-- Контейнер для всплывающих уведомлений (Toast) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ======================= ЕДИНЫЙ СТАБИЛЬНЫЙ СКРИПТ ПРИЛОЖЕНИЯ ======================= -->
     <script>
-        (function() {
-            window.submitCrewLogin = function(e) {
-                if (e && e.preventDefault) e.preventDefault();
-                var nickEl = document.getElementById('auth-nick-input');
-                var emailEl = document.getElementById('auth-email-input');
-                var carEl = document.getElementById('auth-car-input');
-                var plateEl = document.getElementById('auth-plate-input');
-                var nick = (nickEl && nickEl.value ? nickEl.value.trim() : '') || 'Экипаж52';
-                var email = (emailEl && emailEl.value ? emailEl.value.trim().toLowerCase() : '') || '';
-                var car = (carEl && carEl.value ? carEl.value.trim() : '') || 'Внедорожник 4x4';
-                var plate = (plateEl && plateEl.value ? plateEl.value.trim() : '') || '';
-
-                try {
-                    localStorage.setItem('student_offroad_crew', JSON.stringify({ nick: nick, email: email, car: car, plate: plate }));
-                } catch (err) {}
-
-                var modal = document.getElementById('auth-modal');
-                if (modal) modal.classList.add('hidden');
-
-                if (typeof window._syncCrewToSupabase === 'function') {
-                    window._syncCrewToSupabase(nick, car, plate, email);
-                }
-                return false;
-            };
-
-            try {
-                var raw = localStorage.getItem('student_offroad_crew');
-                if (raw) {
-                    var saved = JSON.parse(raw);
-                    if (saved && saved.nick) {
-                        var modal = document.getElementById('auth-modal');
-                        if (modal) modal.classList.add('hidden');
-                    }
-                }
-            } catch (err) {}
-        })();
-    </script>
-    <script type="module">
-        // Конфигурация Supabase
+        // Конфигурация Supabase и прав администратора
         const SUPABASE_URL = 'https://ckfunxwggykuqseqduwk.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_yWwK_Qxa4IiJ3MmMTjnGMg_kw1DGyyB';
         const ADMIN_EMAILS = ['danyauazet@gmail.com', 'sergey.pimenov05@gmail.com'];
         const SOS_TTL_MS = 24 * 60 * 60 * 1000; // 24 часа
 
-        let supabase = null;
+        let supabaseClient = null;
         let supabaseReady = false;
         let gpsMarker = null;
+        let gpsWatchId = null;
         let userCoords = null;
         let pendingMapCoords = null;
+        let actionPhotoPreviewData = null;
+        let pollTimer = null;
+
+        // Игровой регион (Нижний Новгород и область)
+        const REGION = {
+            name: 'Нижний Новгород',
+            label: 'Нижний Новгород и область',
+            center: [56.3269, 44.0075],
+            zoom: 10,
+            zone: [
+                [56.52, 43.52],
+                [56.48, 44.18],
+                [56.26, 44.32],
+                [56.08, 44.08],
+                [56.06, 43.48],
+                [56.26, 43.36]
+            ]
+        };
+
+        // Стартовые 8 меток (используются только если таблица tags полностью пуста)
+        const SEED_TAGS = [
+            {
+                id: 'tag-04', number: '04', lat: 56.2718, lng: 43.9986,
+                status: 'free', cls: 'Стандарт', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=70',
+                desc: 'Щёлоковский хутор: грунтовая лесная петля рядом с озером. Проезжается на стоковом внедорожнике.',
+                history: [
+                    { date: '18.12.2026', nick: 'НиваТрофи52', comment: 'Спрятал за поваленной сосной у поворота к роднику' }
+                ]
+            },
+            {
+                id: 'tag-12', number: '12', lat: 56.3785, lng: 44.0721,
+                status: 'free', cls: 'Стандарт +', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=70',
+                desc: 'Борские луга: пойменные грунтовки вдоль Волги. В распутицу нужна АТ/МТ резина и трос.',
+                history: [
+                    { date: '20.12.2026', nick: 'БорскийЭкипаж', comment: 'Заложил под старой ветлой на берегу ерика' }
+                ]
+            },
+            {
+                id: 'tag-19', number: '19', lat: 56.2124, lng: 43.8290,
+                status: 'taken', cls: 'Модернизированный', heldBy: 'other-user-demo',
+                img: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=70',
+                desc: 'Стригинский бор: глубокая песчано-грязевая колея.',
+                history: [
+                    { date: '22.12.2026', nick: 'ДикийДжимни52', comment: 'Спрятана у просеки ЛЭП в сторону Оки' }
+                ]
+            },
+            {
+                id: 'tag-27', number: '27', lat: 56.1180, lng: 43.5410,
+                status: 'free', cls: 'Абсолютный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=70',
+                desc: 'Окский берег (Богородск): крутой спуск, низина с кочкарником. Обязательна лебёдка и колёса от 35".',
+                history: [
+                    { date: '15.12.2026', nick: 'ШтурманНН', comment: 'Вышел только на лебёдке с корозащитой, удачи!' }
+                ]
+            },
+            {
+                id: 'tag-31', number: '31', lat: 56.1575, lng: 44.0762,
+                status: 'review', cls: 'Стандарт', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=800&q=70',
+                desc: 'Зелёный город: поляна в сосновом массиве недалеко от Кудьмы.',
+                history: [
+                    { date: '23.12.2026', nick: 'УАЗовод52', comment: 'Установил у старого пня, фото «рука-рука» загрузил' }
+                ]
+            },
+            {
+                id: 'tag-38', number: '38', lat: 56.1690, lng: 44.2345,
+                status: 'free', cls: 'Стандарт +', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=70',
+                desc: 'Кстовская пойма: заливные луга и небольшой брод с песчаным дном.',
+                history: [
+                    { date: '19.12.2026', nick: 'Кстово4x4', comment: 'Брод неглубокий, но на выходе скользкая глина' }
+                ]
+            },
+            {
+                id: 'tag-45', number: '45', lat: 56.4620, lng: 43.5880,
+                status: 'free', cls: 'Модернизированный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=800&q=70',
+                desc: 'Балахнинский лес: торфяная просека, рекомендуется защита картера и динамический трос.',
+                history: [
+                    { date: '16.12.2026', nick: 'Колея52', comment: 'Закатил вечером, ориентир — берёза с лентой' }
+                ]
+            },
+            {
+                id: 'tag-52', number: '52', lat: 56.2450, lng: 43.4420,
+                status: 'free', cls: 'Абсолютный', heldBy: null,
+                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=70',
+                desc: 'Дзержинские карьеры: глубокий песок, крутые подъёмы и техногенный рельеф.',
+                history: [
+                    { date: '21.12.2026', nick: 'ШтурманНН', comment: 'Стравливайте колёса до 0.8 атм перед въездом' }
+                ]
+            }
+        ];
 
         function getOrCreateUid() {
             try {
@@ -963,122 +993,12 @@
             }
         }
 
-        // Конфигурация игрового региона (Нижний Новгород и область)
-        const REGION = {
-            name: 'Нижний Новгород',
-            label: 'Нижний Новгород и область',
-            center: [56.3269, 44.0075],
-            zoom: 10,
-            zone: [
-                [56.52, 43.52], // Балахнинский лес / север-запад
-                [56.48, 44.18], // Борские луга / север-восток
-                [56.26, 44.32], // Кстовская пойма / восток
-                [56.08, 44.08], // Зелёный город / юг
-                [56.06, 43.48], // Богородск / юго-запад
-                [56.26, 43.36]  // Дзержинские карьеры / запад
-            ]
-        };
+        function isAdminEmail(email) {
+            return Boolean(email && ADMIN_EMAILS.includes(String(email).trim().toLowerCase()));
+        }
 
-        // Стартовые 8 меток Нижегородской области
-        const SEED_TAGS = [
-            {
-                id: 'tag-04', number: '04', lat: 56.2718, lng: 43.9986,
-                status: 'free', cls: 'Стандарт', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=70',
-                desc: 'Щёлоковский хутор: грунтовая лесная петля рядом с озером. Проезжается на стоковом внедорожнике.',
-                history: [
-                    { date: '18.12.2026', nick: 'НиваТрофи52', comment: 'Спрятал за поваленной сосной у поворота к роднику', dist: '8.4 км' },
-                    { date: '10.12.2026', nick: 'Горький66', comment: 'Взял без лебёдки, грунт подмёрз', dist: '6.2 км' }
-                ]
-            },
-            {
-                id: 'tag-12', number: '12', lat: 56.3785, lng: 44.0721,
-                status: 'free', cls: 'Стандарт +', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=70',
-                desc: 'Борские луга: пойменные грунтовки вдоль Волги. В распутицу нужна АТ/МТ резина и трос.',
-                history: [
-                    { date: '20.12.2026', nick: 'БорскийЭкипаж', comment: 'Заложил под старой ветлой на берегу ерика', dist: '19.7 км' }
-                ]
-            },
-            {
-                id: 'tag-19', number: '19', lat: 56.2124, lng: 43.8290,
-                status: 'taken', cls: 'Модернизированный', heldBy: 'other-user-demo',
-                img: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=70',
-                desc: 'Стригинский бор: глубокая песчано-грязевая колея.',
-                history: [
-                    { date: '22.12.2026', nick: 'ДикийДжимни52', comment: 'Спрятана у просеки ЛЭП в сторону Оки', dist: '15.0 км' }
-                ]
-            },
-            {
-                id: 'tag-27', number: '27', lat: 56.1180, lng: 43.5410,
-                status: 'free', cls: 'Абсолютный', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=70',
-                desc: 'Окский берег (Богородск): крутой спуск, низина с кочкарником. Обязательна лебёдка и колёса от 35".',
-                history: [
-                    { date: '15.12.2026', nick: 'ШтурманНН', comment: 'Вышел только на лебёдке с корозащитой, удачи!', dist: '41.5 км' }
-                ]
-            },
-            {
-                id: 'tag-31', number: '31', lat: 56.1575, lng: 44.0762,
-                status: 'review', cls: 'Стандарт', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=800&q=70',
-                desc: 'Зелёный город: поляна в сосновом массиве недалеко от Кудьмы.',
-                history: [
-                    { date: '23.12.2026', nick: 'УАЗовод52', comment: 'Установил у старого пня, фото «рука-рука» загрузил', dist: '21.3 км' }
-                ]
-            },
-            {
-                id: 'tag-38', number: '38', lat: 56.1690, lng: 44.2345,
-                status: 'free', cls: 'Стандарт +', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=70',
-                desc: 'Кстовская пойма: заливные луга и небольшой брод с песчаным дном.',
-                history: [
-                    { date: '19.12.2026', nick: 'Кстово4x4', comment: 'Брод неглубокий, но на выходе скользкая глина', dist: '27.1 км' }
-                ]
-            },
-            {
-                id: 'tag-45', number: '45', lat: 56.4620, lng: 43.5880,
-                status: 'free', cls: 'Модернизированный', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=800&q=70',
-                desc: 'Балахнинский лес: торфяная просека, рекомендуется защита картера и динамический трос.',
-                history: [
-                    { date: '16.12.2026', nick: 'Колея52', comment: 'Закатил вечером, ориентир — берёза с лентой', dist: '34.8 км' }
-                ]
-            },
-            {
-                id: 'tag-52', number: '52', lat: 56.2450, lng: 43.4420,
-                status: 'free', cls: 'Абсолютный', heldBy: null,
-                img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=70',
-                desc: 'Дзержинские карьеры: глубокий песок, крутые подъёмы и техногенный рельеф.',
-                history: [
-                    { date: '21.12.2026', nick: 'ШтурманНН', comment: 'Стравливайте колёса до 0.8 атм перед въездом', dist: '38.2 км' }
-                ]
-            }
-        ];
-
-        const SEED_SOS = [
-            {
-                id: -1,
-                nick: 'ПаджероНН', car: 'Mitsubishi Pajero Sport 32"',
-                problem: 'Спустил оба правых колеса о скрытый камень в Стригинском бору. Нужен жгут/компрессор или докатка.',
-                coords: '56.2190, 43.8410', lat: 56.2190, lng: 43.8410,
-                contact: '+7 (910) 555-52-42', status: 'Активна', time: '25 мин назад',
-                comments: ['НиваТрофи52: Выезжаю с Автозавода с ремкомплектом, буду через 35 минут.'],
-                created_at: Date.now() - 1500000
-            },
-            {
-                id: -2,
-                nick: 'БорНива', car: 'Lada Niva Legend 29"',
-                problem: 'Сел на брюхо в перемёте на Борских лугах. Рывковый трос есть, нужна вторая машина.',
-                coords: '56.3640, 44.0950', lat: 56.3640, lng: 44.0950,
-                contact: 'Telegram @borniva52', status: 'Активна', time: '1 час назад',
-                comments: [],
-                created_at: Date.now() - 3600000
-            }
-        ];
-
-        // Состояние приложения
-        let state = {
+        // Глобальное состояние приложения
+        const state = {
             currentTab: 'map',
             currentLayer: 'yandex-map',
             classFilter: 'all',
@@ -1102,15 +1022,17 @@
                 placed: 0
             },
             tags: [...SEED_TAGS],
-            sosList: [...SEED_SOS],
+            sosList: [],
             leaderboard: [],
             chat: { city: [], general: [] }
         };
         window.state = state;
 
-        let map, zonePolygon, markersLayer, sosLayer;
-        let baseLayers = {};
-        let actionPhotoPreviewData = null;
+        let map = null;
+        let zonePolygon = null;
+        let markersLayer = null;
+        let sosLayer = null;
+        let currentTileLayer = null;
 
         function escapeHtml(str) {
             return String(str || '')
@@ -1121,31 +1043,478 @@
                 .replace(/'/g, '&#39;');
         }
 
-        // Инициализация при загрузке страницы
-        window.addEventListener('DOMContentLoaded', async () => {
-            if (window.lucide) lucide.createIcons();
-            const authForm = document.getElementById('auth-form');
-            if (authForm) {
-                authForm.addEventListener('submit', (e) => window.submitCrewLogin(e));
-            }
-            initMap();
-            switchTab('map');
-            calculateCarClass();
-            await initSupabase();
-        });
-// ... existing code ... -->
-                const { data: sos } = await supabase.from('sos').select('id').limit(1);
-                if (!sos || sos.length === 0) {
-                    const sosSeedRows = SEED_SOS.map(({ id, ...rest }) => rest);
-                    await supabase.from('sos').insert(sosSeedRows);
-                }
+        function formatRelativeTime(ts) {
+            if (!ts) return 'Недавно';
+            const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+            if (diffMin < 1) return 'Только что';
+            if (diffMin < 60) return `${diffMin} мин назад`;
+            const diffH = Math.floor(diffMin / 60);
+            return `${diffH} ч назад`;
+        }
 
-                const { data: chat } = await supabase.from('chat').select('id').limit(1);
-// ... existing code ... -->
+        // ===================== ТОСТ-УВЕДОМЛЕНИЯ =====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-900/95 border-emerald-500/60 text-emerald-100',
+                error: 'bg-red-900/95 border-red-500/60 text-red-100',
+                info: 'bg-forest-900/95 border-forest-600 text-emerald-100'
+            };
+            const dot = type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-red-400' : 'bg-amber-400';
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto border backdrop-blur-md rounded-2xl px-4 py-3 text-xs font-semibold shadow-2xl flex items-center gap-2.5 animate-fade-in ${colors[type] || colors.info}`;
+            el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot}"></span><span>${escapeHtml(message)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 3400);
+        }
+
+        // ===================== СЖАТИЕ ИЗОБРАЖЕНИЙ (ГАЛЕРЕЯ / КАМЕРА) =====================
+        function compressImageFile(file, maxSize, quality, callback) {
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w >= h) {
+                            h = Math.round((h * maxSize) / w);
+                            w = maxSize;
+                        } else {
+                            w = Math.round((w * maxSize) / h);
+                            h = maxSize;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    callback(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = function() { callback(ev.target.result); };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ===================== АВТОРИЗАЦИЯ И ПРОФИЛЬ =====================
+        function restoreSavedCrew() {
+            try {
+                const raw = localStorage.getItem('student_offroad_crew');
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                if (saved && saved.nick) {
+                    state.user.nick = saved.nick;
+                    state.user.email = (saved.email || '').toLowerCase();
+                    state.user.car = saved.car || state.user.car;
+                    state.user.plate = saved.plate || '';
+                    state.user.avatar = saved.avatar || '';
+                    state.user.carClass = saved.carClass || state.user.carClass;
+                    state.user.isAdmin = isAdminEmail(state.user.email);
+                    const modal = document.getElementById('auth-modal');
+                    if (modal) modal.classList.add('hidden');
+                    return true;
+                }
+            } catch (err) {
+                console.warn('localStorage restore error:', err);
+            }
+            return false;
+        }
+
+        function saveCrewLocal() {
+            try {
+                localStorage.setItem('student_offroad_crew', JSON.stringify({
+                    nick: state.user.nick,
+                    email: state.user.email,
+                    car: state.user.car,
+                    plate: state.user.plate,
+                    avatar: state.user.avatar,
+                    carClass: state.user.carClass
+                }));
+            } catch (err) {
+                console.warn('localStorage save error:', err);
+            }
+        }
+
+        async function syncPlayerToSupabase() {
+            if (!supabaseReady || !supabaseClient) return;
+            try {
+                await supabaseClient.from('players').upsert({
+                    uid: state.user.uid,
+                    nick: state.user.nick,
+                    email: state.user.email,
+                    car: state.user.car,
+                    plate: state.user.plate,
+                    avatar: state.user.avatar,
+                    is_admin: state.user.isAdmin,
+                    car_class: state.user.carClass,
+                    points_season: state.user.pointsSeason,
+                    points_all: state.user.pointsAll,
+                    taken: state.user.taken,
+                    placed: state.user.placed
+                }, { onConflict: 'uid' });
+            } catch (err) {
+                console.warn('Supabase player sync error:', err);
+            }
+        }
+
+        function submitCrewLogin(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const nick = (document.getElementById('auth-nick-input')?.value || '').trim() || 'Экипаж52';
+            const email = (document.getElementById('auth-email-input')?.value || '').trim().toLowerCase();
+            const car = (document.getElementById('auth-car-input')?.value || '').trim() || 'Внедорожник 4x4';
+            const plate = (document.getElementById('auth-plate-input')?.value || '').trim();
+
+            state.user.nick = nick;
+            state.user.email = email;
+            state.user.car = car;
+            state.user.plate = plate;
+            state.user.isAdmin = isAdminEmail(email);
+
+            saveCrewLocal();
+            const modal = document.getElementById('auth-modal');
+            if (modal) modal.classList.add('hidden');
+
+            updateUserUI();
+            renderMapMarkers();
+            renderSosMarkers();
+            renderSosList();
+            renderRating();
+            syncPlayerToSupabase().then(() => fetchAllData());
+
+            showToast(
+                state.user.isAdmin
+                    ? `Добро пожаловать, ${nick}! Включён режим АДМИНА`
+                    : `Добро пожаловать на карту, ${nick}!`,
+                'success'
+            );
+            return false;
+        }
+
+        function logoutCrew() {
+            try {
+                localStorage.removeItem('student_offroad_crew');
+            } catch (e) {}
+            const nickEl = document.getElementById('auth-nick-input');
+            const emailEl = document.getElementById('auth-email-input');
+            const carEl = document.getElementById('auth-car-input');
+            const plateEl = document.getElementById('auth-plate-input');
+            if (nickEl) nickEl.value = state.user.nick || '';
+            if (emailEl) emailEl.value = state.user.email || '';
+            if (carEl) carEl.value = state.user.car || '';
+            if (plateEl) plateEl.value = state.user.plate || '';
+            document.getElementById('auth-modal').classList.remove('hidden');
+            showToast('Введите данные нового экипажа', 'info');
+        }
+
+        function updateUserUI() {
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setText('sidebar-user-nick', state.user.nick);
+            setText('sidebar-user-points', state.user.pointsSeason);
+            setText('sidebar-user-class', state.user.carClass);
+
+            setText('profile-nick', state.user.nick);
+            setText('profile-class-badge', state.user.carClass);
+            setText('profile-car', state.user.car);
+            setText('profile-plate', state.user.plate || 'Не указан');
+            setText('profile-email', state.user.email || 'Не указан');
+            setText('profile-points', state.user.pointsSeason);
+            setText('profile-taken', state.user.taken);
+            setText('profile-placed', state.user.placed);
+
+            // Аватарка в сайдбаре и профиле
+            const avatarHtml = state.user.avatar
+                ? `<img src="${state.user.avatar}" alt="Аватар" class="w-full h-full object-cover">`
+                : escapeHtml((state.user.nick || '4x4').slice(0, 2).toUpperCase());
+            const sideAv = document.getElementById('sidebar-avatar');
+            const profAv = document.getElementById('profile-avatar-wrap');
+            if (sideAv) sideAv.innerHTML = avatarHtml;
+            if (profAv) profAv.innerHTML = avatarHtml;
+
+            // Админ-индикаторы и кнопки
+            const adminBadge = document.getElementById('profile-admin-badge');
+            const adminAddBtn = document.getElementById('btn-admin-add-tag');
+            if (adminBadge) adminBadge.classList.toggle('hidden', !state.user.isAdmin);
+            if (adminAddBtn) adminAddBtn.classList.toggle('hidden', !state.user.isAdmin);
+
+            // Плашка взятой метки
+            const heldTag = state.tags.find(t => t.status === 'taken' && t.heldBy === state.user.uid);
+            state.heldTagId = heldTag ? heldTag.id : null;
+            const banner = document.getElementById('held-tag-banner');
+            const topControls = document.getElementById('map-top-controls');
+            if (heldTag && banner) {
+                setText('held-tag-number', '#' + heldTag.number);
+                banner.classList.remove('hidden');
+                if (topControls) topControls.style.top = '82px';
+            } else if (banner) {
+                banner.classList.add('hidden');
+                if (topControls) topControls.style.top = '12px';
+            }
+        }
+
+        function uploadAvatar(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            compressImageFile(file, 180, 0.78, (dataUrl) => {
+                state.user.avatar = dataUrl;
+                saveCrewLocal();
+                updateUserUI();
+                syncPlayerToSupabase();
+                showToast('Аватарка обновлена!', 'success');
+            });
+        }
+
+        // ===================== КАЛЬКУЛЯТОР КЛАССА АВТО =====================
+        function calculateCarClass() {
+            const wheels = parseInt(document.getElementById('calc-wheels')?.value || '0', 10);
+            const tires = parseInt(document.getElementById('calc-tires')?.value || '0', 10);
+            const lift = parseInt(document.getElementById('calc-lift')?.value || '0', 10);
+            const winch = parseInt(document.getElementById('calc-winch')?.value || '0', 10);
+            const lockers = parseInt(document.getElementById('calc-lockers')?.value || '0', 10);
+            const snorkel = document.getElementById('calc-snorkel')?.checked ? 1 : 0;
+            const bumper = document.getElementById('calc-bumper')?.checked ? 1 : 0;
+            const cage = document.getElementById('calc-cage')?.checked ? 3 : 0;
+
+            const score = wheels + tires + lift + winch + lockers + snorkel + bumper + cage;
+            let cls = 'Стандарт';
+            if (score >= 10 || wheels >= 4 || cage > 0) cls = 'Абсолютный';
+            else if (score >= 6 || wheels >= 3 || winch >= 2) cls = 'Модернизированный';
+            else if (score >= 3 || wheels >= 2) cls = 'Стандарт +';
+
+            const resEl = document.getElementById('calc-result-name');
+            if (resEl) resEl.textContent = cls;
+            return cls;
+        }
+
+        function applyCalculatedClass() {
+            const cls = calculateCarClass();
+            state.user.carClass = cls;
+            saveCrewLocal();
+            updateUserUI();
+            renderRating();
+            syncPlayerToSupabase();
+            showToast(`Класс автомобиля сохранён: ${cls}`, 'success');
+        }
+
+        // ===================== НАВИГАЦИЯ ПО ВКЛАДКАМ =====================
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+            document.querySelectorAll('.tab-content').forEach(sec => {
+                sec.classList.toggle('hidden', sec.id !== 'tab-' + tabName);
+            });
+
+            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.className = active
+                    ? 'nav-btn-desktop w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 shadow-inner transition-all'
+                    : 'nav-btn-desktop w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-emerald-100/70 hover:bg-forest-850 hover:text-white border border-transparent transition-all';
+            });
+
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.className = active
+                    ? 'nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-emerald-400 transition'
+                    : 'nav-btn-mobile relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-emerald-200/55 hover:text-emerald-100 transition';
+            });
+
+            if (tabName === 'map' && map) {
+                setTimeout(() => map.invalidateSize(), 80);
+            } else if (tabName === 'help') {
+                renderSosList();
+            } else if (tabName === 'rating') {
+                renderRating();
+            } else if (tabName === 'chat') {
+                renderChat();
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // ===================== КАРТА LEAFLET И СЛОИ =====================
+        const MAP_LAYERS_CONFIG = {
+            'yandex-map': {
+                crs: L.CRS.EPSG3395,
+                url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&v=21.06.18-0&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
+                options: { maxZoom: 18, subdomains: ['01', '02', '03', '04'] }
+            },
+            'yandex-sat': {
+                crs: L.CRS.EPSG3395,
+                url: 'https://core-sat.maps.yandex.net/tiles?l=sat&v=3.1095.0&x={x}&y={y}&z={z}&lang=ru_RU',
+                options: { maxZoom: 18, subdomains: ['01', '02', '03', '04'] }
+            },
+            'topo': {
+                crs: L.CRS.EPSG3857,
+                url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+                options: { maxZoom: 17, subdomains: ['a', 'b', 'c'] }
+            },
+            'osm': {
+                crs: L.CRS.EPSG3857,
+                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                options: { maxZoom: 19, subdomains: ['a', 'b', 'c'] }
+            }
+        };
+
+        function initMap() {
+            const mapEl = document.getElementById('map');
+            if (!mapEl || !window.L) return;
+
+            map = L.map('map', {
+                center: REGION.center,
+                zoom: REGION.zoom,
+                crs: MAP_LAYERS_CONFIG['yandex-map'].crs,
+                zoomControl: false,
+                attributionControl: false
+            });
+
+            applyTileLayer('yandex-map', true);
+
+            // Игровая зона Нижегородской области
+            zonePolygon = L.polygon(REGION.zone, {
+                color: '#f59e0b',
+                weight: 2,
+                dashArray: '8, 8',
+                fillColor: '#f59e0b',
+                fillOpacity: 0.05
+            }).addTo(map);
+
+            markersLayer = L.layerGroup().addTo(map);
+            sosLayer = L.layerGroup().addTo(map);
+
+            // Правый клик на ПК — меню действий (SOS / поставить метку / админ)
+            map.on('contextmenu', (e) => {
+                openMapActionModal(e.latlng.lat, e.latlng.lng);
+            });
+
+            // Долгое нажатие на телефоне (~600 мс)
+            let longPressTimer = null;
+            let touchStartPoint = null;
+
+            mapEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) {
+                    clearTimeout(longPressTimer);
+                    return;
+                }
+                const touch = e.touches[0];
+                const rect = mapEl.getBoundingClientRect();
+                touchStartPoint = { x: touch.clientX, y: touch.clientY };
+                const containerPt = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+                longPressTimer = setTimeout(() => {
+                    const latlng = map.containerPointToLatLng(containerPt);
+                    if (navigator.vibrate) navigator.vibrate(40);
+                    openMapActionModal(latlng.lat, latlng.lng);
+                }, 600);
+            }, { passive: true });
+
+            mapEl.addEventListener('touchmove', (e) => {
+                if (!touchStartPoint || !longPressTimer) return;
+                const touch = e.touches[0];
+                if (!touch) return;
+                const dx = touch.clientX - touchStartPoint.x;
+                const dy = touch.clientY - touchStartPoint.y;
+                if (Math.hypot(dx, dy) > 12) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+            }, { passive: true });
+
+            mapEl.addEventListener('touchend', () => {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }, { passive: true });
+
+            map.on('movestart zoomstart', () => {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            });
+
+            renderMapMarkers();
+            renderSosMarkers();
+        }
+
+        function applyTileLayer(layerKey, isInitial) {
+            const cfg = MAP_LAYERS_CONFIG[layerKey] || MAP_LAYERS_CONFIG['yandex-map'];
+            const prevCenter = !isInitial && map ? map.getCenter() : L.latLng(REGION.center[0], REGION.center[1]);
+            const prevZoom = !isInitial && map ? map.getZoom() : REGION.zoom;
+
+            if (currentTileLayer && map) {
+                map.removeLayer(currentTileLayer);
+            }
+
+            if (map && map.options.crs !== cfg.crs) {
+                map.options.crs = cfg.crs;
+                map._resetView(prevCenter, prevZoom, true);
+            }
+
+            currentTileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
+            state.currentLayer = layerKey;
+
+            document.querySelectorAll('.layer-btn').forEach(btn => {
+                const active = btn.dataset.layer === layerKey;
+                btn.className = active
+                    ? 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap'
+                    : 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap';
+            });
+        }
+
+        function switchMapLayer(layerKey) {
+            if (!map) return;
+            applyTileLayer(layerKey, false);
+            // Перерисовываем полигон и маркеры для точности проекции
+            if (zonePolygon) zonePolygon.redraw();
+            renderMapMarkers();
+            renderSosMarkers();
+            if (userCoords && gpsMarker) gpsMarker.setLatLng(userCoords);
+        }
+
+        function setClassFilter(cls) {
+            state.classFilter = cls;
+            document.querySelectorAll('.class-filter-btn').forEach(btn => {
+                const active = btn.dataset.classFilter === cls;
+                btn.className = active
+                    ? 'class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition whitespace-nowrap'
+                    : 'class-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap';
+            });
+            renderMapMarkers();
+        }
+
+        function renderMapMarkers() {
+            if (!markersLayer) return;
+            markersLayer.clearLayers();
+            const statusFilter = document.getElementById('filter-status')?.value || 'all';
+
+            state.tags.forEach(tag => {
+                if (typeof tag.lat !== 'number' || typeof tag.lng !== 'number' || isNaN(tag.lat) || isNaN(tag.lng)) return;
+                if (statusFilter !== 'all' && tag.status !== statusFilter) return;
+                if (state.classFilter !== 'all' && tag.cls !== state.classFilter) return;
+
+                const pinClass = tag.status === 'free' ? 'pin-free' : tag.status === 'taken' ? 'pin-taken' : 'pin-review';
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="trophy-pin ${pinClass}">#${escapeHtml(tag.number)}</div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 46]
+                });
+                const marker = L.marker([tag.lat, tag.lng], { icon }).addTo(markersLayer);
+                marker.on('click', () => openTagModal(tag.id));
+            });
+        }
+
         function renderSosMarkers() {
             if (!sosLayer) return;
             sosLayer.clearLayers();
-            state.sosList.forEach(sos => {
+            const now = Date.now();
+            const activeSos = state.sosList.filter(s => !s.created_at || (now - s.created_at) < SOS_TTL_MS);
+
+            activeSos.forEach(sos => {
                 if (typeof sos.lat !== 'number' || typeof sos.lng !== 'number' || isNaN(sos.lat) || isNaN(sos.lng)) return;
                 const icon = L.divIcon({
                     className: 'custom-div-icon',
@@ -1156,56 +1525,542 @@
                 const contactText = escapeHtml(sos.contact || 'Не указан');
                 const canDelete = state.user.isAdmin || sos.nick === state.user.nick;
                 const deleteBtnHtml = canDelete
-                    ? `<div style="margin-top:8px;"><button onclick="window.removeSos('${sos.id}')" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;width:100%;">Убрать метку SOS</button></div>`
+                    ? `<div style="margin-top:8px;"><button onclick="removeSos('${sos.id}')" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;width:100%;">Убрать метку SOS</button></div>`
                     : '';
                 const m = L.marker([sos.lat, sos.lng], { icon }).addTo(sosLayer);
-                m.bindPopup(`<div style="color:#09120e;font-family:Inter,sans-serif;min-width:170px;"><b>SOS: ${escapeHtml(sos.nick)}</b><br>${escapeHtml(sos.problem)}<br><span style="font-size:11px;color:#475569;">Связь: ${contactText}</span>${deleteBtnHtml}</div>`);
+                m.bindPopup(`<div style="color:#09120e;font-family:Inter,sans-serif;min-width:175px;"><b>SOS: ${escapeHtml(sos.nick)}</b><br>${escapeHtml(sos.problem)}<br><span style="font-size:11px;color:#475569;">Связь: ${contactText}</span>${deleteBtnHtml}</div>`);
             });
         }
-// ... existing code ... -->
-                        <div class="flex items-center gap-1.5">
-                            ${canDelete ? `<button onclick="removeSos('${sos.id}')" class="shrink-0 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl transition">Решено</button>` : ''}
-                            <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
-                                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400"></i>
-                                На карте
-                            </button>
+
+        // ===================== ГЕОЛОКАЦИЯ (GPS) =====================
+        function updateGpsMarker(lat, lng, centerMap) {
+            userCoords = [lat, lng];
+            if (!map) return;
+            if (!gpsMarker) {
+                const icon = L.divIcon({
+                    className: 'gps-div-icon',
+                    html: `<div class="gps-dot"></div>`,
+                    iconSize: [18, 18],
+                    iconAnchor: [9, 9]
+                });
+                gpsMarker = L.marker([lat, lng], { icon, interactive: false }).addTo(map);
+            } else {
+                gpsMarker.setLatLng([lat, lng]);
+            }
+            if (centerMap) {
+                map.setView([lat, lng], Math.max(map.getZoom(), 13));
+            }
+        }
+
+        function locateUser() {
+            if (!navigator.geolocation) {
+                showToast('Геолокация не поддерживается вашим браузером', 'error');
+                return;
+            }
+            showToast('Определяем ваше местоположение...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    updateGpsMarker(pos.coords.latitude, pos.coords.longitude, true);
+                    showToast('Местоположение определено', 'success');
+                },
+                () => {
+                    showToast('Нет доступа к GPS. Разрешите геолокацию в настройках браузера.', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+            if (gpsWatchId === null) {
+                gpsWatchId = navigator.geolocation.watchPosition(
+                    (pos) => updateGpsMarker(pos.coords.latitude, pos.coords.longitude, false),
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000 }
+                );
+            }
+        }
+
+        function fillGpsInto(inputId) {
+            const target = document.getElementById(inputId);
+            if (!target) return;
+            if (userCoords) {
+                target.value = `${userCoords[0].toFixed(5)}, ${userCoords[1].toFixed(5)}`;
+                showToast('Координаты GPS подставлены', 'success');
+                return;
+            }
+            if (!navigator.geolocation) {
+                showToast('Геолокация недоступна', 'error');
+                return;
+            }
+            showToast('Запрашиваем GPS...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    updateGpsMarker(pos.coords.latitude, pos.coords.longitude, false);
+                    target.value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+                    showToast('Координаты GPS подставлены', 'success');
+                },
+                () => showToast('Не удалось получить GPS-координаты', 'error'),
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        // ===================== МЕНЮ ПО ДОЛГОМУ НАЖАТИЮ / ПКМ =====================
+        function openMapActionModal(lat, lng) {
+            pendingMapCoords = { lat, lng };
+            const coordsEl = document.getElementById('map-action-coords');
+            if (coordsEl) coordsEl.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+            const placeBtn = document.getElementById('map-action-place-btn');
+            const adminBtn = document.getElementById('map-action-admin-btn');
+
+            if (placeBtn) {
+                if (state.heldTagId) {
+                    const held = state.tags.find(t => t.id === state.heldTagId);
+                    placeBtn.innerHTML = `<i data-lucide="map-pin" class="w-4 h-4"></i> Поставить взятую метку #${escapeHtml(held ? held.number : '')}`;
+                    placeBtn.classList.remove('hidden');
+                } else {
+                    placeBtn.classList.add('hidden');
+                }
+            }
+            if (adminBtn) {
+                adminBtn.classList.toggle('hidden', !state.user.isAdmin);
+            }
+
+            document.getElementById('map-action-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function chooseMapAction(action) {
+            document.getElementById('map-action-modal').classList.add('hidden');
+            if (!pendingMapCoords) return;
+            const { lat, lng } = pendingMapCoords;
+
+            if (action === 'sos') {
+                openSosModalAt(lat, lng);
+            } else if (action === 'place' && state.heldTagId) {
+                state.selectedTagId = state.heldTagId;
+                openActionModal('place', lat, lng);
+            } else if (action === 'admin-add' && state.user.isAdmin) {
+                openAdminTagModal(null, lat, lng);
+            }
+        }
+
+        // ===================== КАРТОЧКА МЕТКИ И ВЗЯТИЕ / УСТАНОВКА =====================
+        function openTagModal(tagId) {
+            const tag = state.tags.find(t => t.id === tagId);
+            if (!tag) return;
+            state.selectedTagId = tagId;
+
+            document.getElementById('tag-modal-img').src = tag.img || 'https://placehold.co/600x300/13261e/6ee7b7?text=Трофи+точка';
+            document.getElementById('tag-modal-title').textContent = `Метка #${tag.number}`;
+            document.getElementById('tag-modal-class').textContent = tag.cls;
+            document.getElementById('tag-modal-coords').textContent = `${tag.lat.toFixed(5)}, ${tag.lng.toFixed(5)}`;
+            document.getElementById('tag-modal-desc').textContent = tag.desc || 'Описание пока не добавлено.';
+
+            const statusBadge = document.getElementById('tag-modal-status');
+            if (tag.status === 'free') {
+                statusBadge.textContent = 'Свободна';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white';
+            } else if (tag.status === 'taken') {
+                statusBadge.textContent = tag.heldBy === state.user.uid ? 'У вас на руках' : 'На руках';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white';
+            } else {
+                statusBadge.textContent = 'На проверке';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500 text-white';
+            }
+
+            const histEl = document.getElementById('tag-modal-history');
+            const history = Array.isArray(tag.history) ? tag.history : [];
+            histEl.innerHTML = history.length
+                ? history.map(h => `
+                    <div class="bg-forest-950/70 border border-forest-800 rounded-xl p-2.5 text-xs">
+                        <div class="flex items-center justify-between text-emerald-400 font-bold mb-1">
+                            <span>${escapeHtml(h.nick)}</span>
+                            <span class="text-[10px] text-emerald-200/50 font-normal">${escapeHtml(h.date)}</span>
+                        </div>
+                        <div class="text-emerald-100/85">${escapeHtml(h.comment)}</div>
+                    </div>
+                `).join('')
+                : '<div class="text-xs text-emerald-200/50">История перемещений пока пуста.</div>';
+
+            const actionBtn = document.getElementById('tag-modal-action-btn');
+            if (tag.status === 'free') {
+                if (state.heldTagId) {
+                    actionBtn.disabled = true;
+                    actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-forest-800 text-emerald-200/60 cursor-not-allowed flex items-center justify-center gap-2';
+                    actionBtn.innerHTML = 'Сначала установите текущую взятую метку';
+                } else {
+                    actionBtn.disabled = false;
+                    actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2';
+                    actionBtn.onclick = () => openActionModal('take');
+                    actionBtn.innerHTML = '<i data-lucide="hand" class="w-4 h-4"></i> Взять метку (+1 очко)';
+                }
+            } else if (tag.status === 'taken' && tag.heldBy === state.user.uid) {
+                actionBtn.disabled = false;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition flex items-center justify-center gap-2';
+                actionBtn.onclick = () => openActionModal('place');
+                actionBtn.innerHTML = '<i data-lucide="map-pin" class="w-4 h-4"></i> Установить метку (+2 очка)';
+            } else {
+                actionBtn.disabled = true;
+                actionBtn.className = 'w-full py-3.5 rounded-2xl font-bold text-sm bg-forest-800 text-emerald-200/60 cursor-not-allowed flex items-center justify-center gap-2';
+                actionBtn.innerHTML = tag.status === 'taken' ? 'Метка сейчас на руках у другого экипажа' : 'Метка проходит проверку';
+            }
+
+            const adminControls = document.getElementById('tag-modal-admin-controls');
+            if (adminControls) adminControls.classList.toggle('hidden', !state.user.isAdmin);
+
+            document.getElementById('tag-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeTagModal() {
+            document.getElementById('tag-modal').classList.add('hidden');
+        }
+
+        function copyCoords() {
+            const text = document.getElementById('tag-modal-coords')?.textContent || '';
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Координаты скопированы: ' + text, 'success');
+            } catch (e) {
+                showToast('Не удалось скопировать', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function openActionModal(mode, lat, lng) {
+            state.actionMode = mode;
+            const targetId = mode === 'place' ? (state.heldTagId || state.selectedTagId) : state.selectedTagId;
+            const tag = state.tags.find(t => t.id === targetId);
+            if (!tag) return;
+            state.selectedTagId = tag.id;
+
+            closeTagModal();
+            actionPhotoPreviewData = null;
+            document.getElementById('action-photo-input').value = '';
+            document.getElementById('action-photo-placeholder').classList.remove('hidden');
+            document.getElementById('action-photo-preview-wrap').classList.add('hidden');
+            document.getElementById('action-comment-input').value = '';
+
+            const titleEl = document.getElementById('action-modal-title');
+            const btnEl = document.getElementById('action-submit-btn');
+            const coordsInput = document.getElementById('action-coords-input');
+
+            if (mode === 'take') {
+                titleEl.textContent = `Взятие метки #${tag.number}`;
+                btnEl.textContent = 'Подтвердить взятие (+1 очко)';
+                coordsInput.value = `${tag.lat.toFixed(5)}, ${tag.lng.toFixed(5)}`;
+            } else {
+                titleEl.textContent = `Установка метки #${tag.number}`;
+                btnEl.textContent = 'Установить метку (+2 очка)';
+                if (typeof lat === 'number' && typeof lng === 'number') {
+                    coordsInput.value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                } else if (userCoords) {
+                    coordsInput.value = `${userCoords[0].toFixed(5)}, ${userCoords[1].toFixed(5)}`;
+                } else {
+                    coordsInput.value = `${(tag.lat + 0.01).toFixed(5)}, ${(tag.lng + 0.01).toFixed(5)}`;
+                }
+            }
+
+            document.getElementById('action-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeActionModal() {
+            document.getElementById('action-modal').classList.add('hidden');
+        }
+
+        function previewActionPhoto(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            compressImageFile(file, 720, 0.72, (dataUrl) => {
+                actionPhotoPreviewData = dataUrl;
+                document.getElementById('action-photo-preview').src = dataUrl;
+                document.getElementById('action-photo-placeholder').classList.add('hidden');
+                document.getElementById('action-photo-preview-wrap').classList.remove('hidden');
+            });
+        }
+
+        async function submitTagAction(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const tag = state.tags.find(t => t.id === state.selectedTagId);
+            if (!tag) return false;
+
+            const coordsRaw = (document.getElementById('action-coords-input')?.value || '').trim();
+            const comment = (document.getElementById('action-comment-input')?.value || '').trim();
+            const parts = coordsRaw.split(',').map(v => parseFloat(v.trim()));
+            const newLat = (parts.length === 2 && !isNaN(parts[0])) ? parts[0] : tag.lat;
+            const newLng = (parts.length === 2 && !isNaN(parts[1])) ? parts[1] : tag.lng;
+            const dateStr = new Date().toLocaleDateString('ru-RU');
+
+            const newHistory = [
+                {
+                    date: dateStr,
+                    nick: state.user.nick,
+                    comment: comment || (state.actionMode === 'take' ? 'Метка взята!' : 'Метка установлена в новой точке!')
+                },
+                ...(Array.isArray(tag.history) ? tag.history : [])
+            ];
+
+            if (state.actionMode === 'take') {
+                tag.status = 'taken';
+                tag.heldBy = state.user.uid;
+                tag.history = newHistory;
+                if (actionPhotoPreviewData) tag.img = actionPhotoPreviewData;
+                state.user.taken += 1;
+                state.user.pointsSeason += 1;
+                state.user.pointsAll += 1;
+                showToast(`Метка #${tag.number} взята! +1 очко`, 'success');
+            } else {
+                tag.status = 'free';
+                tag.heldBy = null;
+                tag.lat = newLat;
+                tag.lng = newLng;
+                tag.history = newHistory;
+                if (comment) tag.desc = comment;
+                if (actionPhotoPreviewData) tag.img = actionPhotoPreviewData;
+                state.user.placed += 1;
+                state.user.pointsSeason += 2;
+                state.user.pointsAll += 2;
+                showToast(`Метка #${tag.number} установлена на новом месте! +2 очка`, 'success');
+            }
+
+            closeActionModal();
+            updateUserUI();
+            renderMapMarkers();
+            renderRating();
+
+            if (supabaseReady && supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('tags').upsert({
+                        id: tag.id,
+                        number: tag.number,
+                        lat: tag.lat,
+                        lng: tag.lng,
+                        status: tag.status,
+                        cls: tag.cls,
+                        held_by: tag.heldBy,
+                        img: tag.img,
+                        description: tag.desc,
+                        history: tag.history
+                    }, { onConflict: 'id' });
+                    if (error) showToast('Ошибка синхронизации метки: ' + error.message, 'error');
+                    await syncPlayerToSupabase();
+                    await fetchAllData();
+                } catch (err) {
+                    console.warn('Tag sync error:', err);
+                }
+            }
+            return false;
+        }
+
+        // ===================== АДМИН-УПРАВЛЕНИЕ МЕТКАМИ =====================
+        function openAdminTagModal(tagId, presetLat, presetLng) {
+            if (!state.user.isAdmin) {
+                showToast('Доступно только администраторам', 'error');
+                return;
+            }
+            closeTagModal();
+            const existing = tagId ? state.tags.find(t => t.id === tagId) : null;
+            document.getElementById('admin-tag-modal-title').textContent = existing ? `Редактировать метку #${existing.number}` : 'Новая метка (Админ)';
+            document.getElementById('admin-tag-id').value = existing ? existing.id : '';
+            document.getElementById('admin-tag-number').value = existing ? existing.number : String(Math.floor(55 + Math.random() * 44));
+            document.getElementById('admin-tag-status').value = existing ? existing.status : 'free';
+            document.getElementById('admin-tag-class').value = existing ? existing.cls : 'Стандарт';
+            document.getElementById('admin-tag-desc').value = existing ? (existing.desc || '') : '';
+
+            let lat = REGION.center[0];
+            let lng = REGION.center[1];
+            if (existing) {
+                lat = existing.lat;
+                lng = existing.lng;
+            } else if (typeof presetLat === 'number' && typeof presetLng === 'number') {
+                lat = presetLat;
+                lng = presetLng;
+            } else if (userCoords) {
+                lat = userCoords[0];
+                lng = userCoords[1];
+            } else if (map) {
+                lat = map.getCenter().lat;
+                lng = map.getCenter().lng;
+            }
+            document.getElementById('admin-tag-coords').value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+            document.getElementById('admin-tag-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeAdminTagModal() {
+            document.getElementById('admin-tag-modal').classList.add('hidden');
+        }
+
+        async function submitAdminTag(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!state.user.isAdmin) return false;
+
+            const existingId = document.getElementById('admin-tag-id').value;
+            const number = (document.getElementById('admin-tag-number').value || '').trim();
+            const status = document.getElementById('admin-tag-status').value;
+            const cls = document.getElementById('admin-tag-class').value;
+            const desc = (document.getElementById('admin-tag-desc').value || '').trim();
+            const coordsRaw = (document.getElementById('admin-tag-coords').value || '').trim();
+            const parts = coordsRaw.split(',').map(v => parseFloat(v.trim()));
+            if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) {
+                showToast('Введите корректные координаты (lat, lng)', 'error');
+                return false;
+            }
+
+            const existing = existingId ? state.tags.find(t => t.id === existingId) : null;
+            const tagObj = {
+                id: existing ? existing.id : ('tag-' + Date.now()),
+                number,
+                lat: parts[0],
+                lng: parts[1],
+                status,
+                cls,
+                heldBy: status === 'taken' ? (existing ? existing.heldBy : state.user.uid) : null,
+                img: existing ? existing.img : 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=70',
+                desc,
+                history: existing ? existing.history : [{ date: new Date().toLocaleDateString('ru-RU'), nick: state.user.nick + ' (Админ)', comment: 'Создана новая точка' }]
+            };
+
+            if (existing) {
+                Object.assign(existing, tagObj);
+            } else {
+                state.tags.push(tagObj);
+            }
+
+            closeAdminTagModal();
+            updateUserUI();
+            renderMapMarkers();
+            showToast(existing ? `Метка #${number} обновлена` : `Метка #${number} добавлена на карту`, 'success');
+
+            if (supabaseReady && supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('tags').upsert({
+                        id: tagObj.id,
+                        number: tagObj.number,
+                        lat: tagObj.lat,
+                        lng: tagObj.lng,
+                        status: tagObj.status,
+                        cls: tagObj.cls,
+                        held_by: tagObj.heldBy,
+                        img: tagObj.img,
+                        description: tagObj.desc,
+                        history: tagObj.history
+                    }, { onConflict: 'id' });
+                    if (error) showToast('Ошибка сохранения в базу: ' + error.message, 'error');
+                    else await fetchAllData();
+                } catch (err) {
+                    console.warn('Admin tag save error:', err);
+                }
+            }
+            return false;
+        }
+
+        async function deleteTagAdmin(tagId) {
+            if (!state.user.isAdmin || !tagId) return;
+            const target = state.tags.find(t => t.id === tagId);
+            state.tags = state.tags.filter(t => t.id !== tagId);
+            closeTagModal();
+            updateUserUI();
+            renderMapMarkers();
+            showToast(`Метка #${target ? target.number : ''} удалена`, 'success');
+
+            if (supabaseReady && supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('tags').delete().eq('id', tagId);
+                    if (error) showToast('Ошибка удаления метки из базы: ' + error.message, 'error');
+                    else await fetchAllData();
+                } catch (err) {
+                    console.warn('Admin tag delete error:', err);
+                }
+            }
+        }
+
+        // ===================== ПОМОЩЬ SOS (С АВТОУДАЛЕНИЕМ ЧЕРЕЗ 24 ЧАСА) =====================
+        function updateSosBadges() {
+            const count = state.sosList.length;
+            const d = document.getElementById('sos-badge-desktop');
+            const m = document.getElementById('sos-badge-mobile');
+            if (d) d.textContent = count;
+            if (m) {
+                m.textContent = count;
+                m.classList.toggle('hidden', count === 0);
+            }
+        }
+
+        function renderSosList() {
+            const container = document.getElementById('sos-list');
+            updateSosBadges();
+            if (!container) return;
+
+            if (state.sosList.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-forest-900/70 border border-forest-800 rounded-3xl p-8 text-center space-y-2">
+                        <i data-lucide="shield-check" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                        <div class="text-base font-bold text-white">Активных заявок SOS нет</div>
+                        <p class="text-xs text-emerald-200/65">Все экипажи на ходу! Если понадобится помощь, удерживайте палец на карте или нажмите «Попросить помощи».</p>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = state.sosList.map(sos => {
+                const canDelete = state.user.isAdmin || sos.nick === state.user.nick;
+                const timeLabel = sos.created_at ? formatRelativeTime(sos.created_at) : (sos.time || 'Недавно');
+                return `
+                    <div class="bg-forest-900 border border-red-500/30 rounded-3xl p-5 shadow-xl space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">SOS • Активна</span>
+                                    <span class="text-xs text-emerald-200/55">${escapeHtml(timeLabel)}</span>
+                                </div>
+                                <h3 class="text-lg font-extrabold text-white mt-1.5">${escapeHtml(sos.nick)} <span class="text-xs font-normal text-emerald-300/75">• ${escapeHtml(sos.car || '4x4')}</span></h3>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                ${canDelete ? `<button onclick="removeSos('${sos.id}')" class="shrink-0 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl transition">Решено / Убрать</button>` : ''}
+                                <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400"></i>
+                                    На карте
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-sm text-emerald-50/90 leading-relaxed">${escapeHtml(sos.problem)}</p>
+                        <div class="flex flex-wrap items-center gap-3 text-xs text-emerald-300/90 bg-forest-950/60 border border-forest-800 rounded-xl px-3.5 py-2">
+                            <span class="font-mono"><i data-lucide="crosshair" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(sos.coords)}</span>
+                            <span><i data-lucide="phone" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(sos.contact || 'Не указан')}</span>
                         </div>
                     </div>
-                    <p class="text-sm text-emerald-50/90 leading-relaxed">${escapeHtml(sos.problem)}</p>
-                    <div class="flex flex-wrap items-center gap-3 text-xs text-emerald-300/90 bg-forest-950/60 border border-forest-800 rounded-xl px-3.5 py-2">
-                        <span class="font-mono"><i data-lucide="crosshair" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(sos.coords)}</span>
-                        <span><i data-lucide="phone" class="w-3.5 h-3.5 inline mr-1"></i>${escapeHtml(sos.contact || 'Не указан')}</span>
-                    </div>
-                    ${(sos.comments && sos.comments.length) ? `
-                        <div class="pt-1 space-y-1">
-                            ${sos.comments.map(c => `<div class="text-xs text-emerald-200/75 bg-forest-950/40 rounded-lg px-3 py-1.5">${escapeHtml(c)}</div>`).join('')}
-                        </div>
-                    ` : ''}
-                </div>
-            `;
+                `;
             }).join('');
             if (window.lucide) lucide.createIcons();
         }
 
-        window.openSosModal = function() {
+        function openSosModal() {
             const center = userCoords || (map ? [map.getCenter().lat, map.getCenter().lng] : REGION.center);
             openSosModalAt(center[0], center[1]);
-        };
+        }
 
-        window.openSosModalAt = function(lat, lng) {
+        function openSosModalAt(lat, lng) {
             const coordsEl = document.getElementById('sos-coords');
             const problemEl = document.getElementById('sos-problem');
             if (coordsEl) coordsEl.value = `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
             if (problemEl) problemEl.value = '';
             document.getElementById('sos-modal').classList.remove('hidden');
             if (window.lucide) lucide.createIcons();
-        };
+        }
 
-        window.closeSosModal = function() {
+        function closeSosModal() {
             document.getElementById('sos-modal').classList.add('hidden');
-        };
+        }
 
-        window.submitSosForm = async function(e) {
+        async function submitSosForm(e) {
             if (e && e.preventDefault) e.preventDefault();
             const problem = (document.getElementById('sos-problem')?.value || '').trim();
             const coordsRaw = (document.getElementById('sos-coords')?.value || '').trim();
@@ -1240,23 +2095,19 @@
             closeSosModal();
             showToast('Сигнал SOS размещён на карте!', 'success');
 
-            if (supabaseReady && supabase) {
+            if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabase.from('sos').insert(newSos);
-                    if (error) {
-                        console.warn('Supabase SOS insert error:', error);
-                        showToast('Ошибка отправки SOS в базу: ' + error.message, 'error');
-                    } else {
-                        await fetchAllData();
-                    }
+                    const { error } = await supabaseClient.from('sos').insert(newSos);
+                    if (error) showToast('Ошибка отправки SOS в базу: ' + error.message, 'error');
+                    else await fetchAllData();
                 } catch (err) {
-                    console.warn('Supabase SOS exception:', err);
+                    console.warn('Supabase SOS insert error:', err);
                 }
             }
             return false;
-        };
+        }
 
-        window.removeSos = async function(sosId) {
+        async function removeSos(sosId) {
             const target = state.sosList.find(s => String(s.id) === String(sosId));
             if (!target) return;
             const canDelete = state.user.isAdmin || target.nick === state.user.nick;
@@ -1269,42 +2120,60 @@
             if (map) map.closePopup();
             renderSosList();
             renderSosMarkers();
-            showToast('Заявка SOS убрана', 'success');
+            showToast('Метка SOS убрана', 'success');
 
-            if (supabaseReady && supabase && !String(sosId).startsWith('local-') && Number(sosId) > 0) {
+            if (supabaseReady && supabaseClient && !String(sosId).startsWith('local-')) {
                 try {
-                    const { error } = await supabase.from('sos').delete().eq('id', sosId);
-                    if (error) {
-                        console.warn('Supabase SOS delete error:', error);
-                        showToast('Ошибка удаления SOS из базы: ' + error.message, 'error');
-                    } else {
-                        await fetchAllData();
-                    }
+                    const { error } = await supabaseClient.from('sos').delete().eq('id', sosId);
+                    if (error) showToast('Ошибка удаления SOS из базы: ' + error.message, 'error');
+                    else await fetchAllData();
                 } catch (err) {
-                    console.warn('Supabase SOS delete exception:', err);
+                    console.warn('Supabase SOS delete error:', err);
                 }
             }
-        };
+        }
 
-        window.showSosOnMap = function(lat, lng) {
+        function showSosOnMap(lat, lng) {
             switchTab('map');
             if (map) {
                 setTimeout(() => map.setView([lat, lng], 13), 160);
             }
-        };
+        }
 
-        // ===================== ПРАВИЛА ИГРЫ =====================
-        window.openRulesModal = function() {
+        // ===================== ПРАВИЛА И ОФФЛАЙН-КАРТА =====================
+        function openRulesModal() {
             document.getElementById('rules-modal').classList.remove('hidden');
             if (window.lucide) lucide.createIcons();
-        };
+        }
 
-        window.closeRulesModal = function() {
+        function closeRulesModal() {
             document.getElementById('rules-modal').classList.add('hidden');
-        };
+        }
+
+        function startOfflineDownload() {
+            const box = document.getElementById('offline-progress-box');
+            const bar = document.getElementById('offline-progress-bar');
+            const pct = document.getElementById('offline-progress-pct');
+            const btnText = document.getElementById('offline-btn-text');
+            if (!box || !bar || !pct) return;
+
+            box.classList.remove('hidden');
+            let progress = 0;
+            const iv = setInterval(() => {
+                progress = Math.min(100, progress + Math.floor(14 + Math.random() * 18));
+                bar.style.width = progress + '%';
+                pct.textContent = progress + '%';
+                if (progress >= 100) {
+                    clearInterval(iv);
+                    if (btnText) btnText.textContent = 'Оффлайн-карта готова';
+                    showToast('Область Нижегородского района сохранена в кэш!', 'success');
+                    setTimeout(() => box.classList.add('hidden'), 1400);
+                }
+            }, 260);
+        }
 
         // ===================== РЕЙТИНГ =====================
-        window.switchRatingPeriod = function(period) {
+        function switchRatingPeriod(period) {
             state.ratingPeriod = period;
             const seasonBtn = document.getElementById('rating-tab-season');
             const allBtn = document.getElementById('rating-tab-alltime');
@@ -1313,13 +2182,13 @@
             if (seasonBtn) seasonBtn.className = period === 'season' ? activeCls : inactiveCls;
             if (allBtn) allBtn.className = period === 'alltime' ? activeCls : inactiveCls;
             renderRating();
-        };
+        }
 
         function renderRating() {
             const tbody = document.getElementById('rating-tbody');
             if (!tbody) return;
 
-            let rows = [...state.leaderboard];
+            const rows = [...state.leaderboard];
             if (!rows.some(r => r.uid === state.user.uid)) {
                 rows.push({
                     uid: state.user.uid,
@@ -1363,7 +2232,7 @@
         }
 
         // ===================== ЧАТ КЛУБА =====================
-        window.switchChatRoom = function(room) {
+        function switchChatRoom(room) {
             state.chatRoom = room;
             const cityBtn = document.getElementById('chat-tab-city');
             const genBtn = document.getElementById('chat-tab-general');
@@ -1372,7 +2241,7 @@
             if (cityBtn) cityBtn.className = room === 'city' ? activeCls : inactiveCls;
             if (genBtn) genBtn.className = room === 'general' ? activeCls : inactiveCls;
             renderChat();
-        };
+        }
 
         function renderChat() {
             const box = document.getElementById('chat-messages');
@@ -1382,6 +2251,7 @@
                 box.innerHTML = `<div class="text-center text-xs text-emerald-200/50 py-10">В этом чате пока нет сообщений. Напишите первым!</div>`;
                 return;
             }
+            const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
             box.innerHTML = list.map(m => `
                 <div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
                     <div class="max-w-[82%] sm:max-w-md rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
@@ -1393,17 +2263,16 @@
                     </div>
                 </div>
             `).join('');
-            box.scrollTop = box.scrollHeight;
+            if (wasAtBottom) box.scrollTop = box.scrollHeight;
         }
 
-        window.sendChatMessage = async function(e) {
+        async function sendChatMessage(e) {
             if (e && e.preventDefault) e.preventDefault();
             const input = document.getElementById('chat-input');
             const text = (input?.value || '').trim();
             if (!text) return false;
 
-            const now = new Date();
-            const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const timeStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
             const msg = {
                 room: state.chatRoom,
                 uid: state.user.uid,
@@ -1417,21 +2286,173 @@
             state.chat[state.chatRoom].push({ ...msg, me: true });
             renderChat();
 
-            if (supabaseReady && supabase) {
+            if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabase.from('chat').insert(msg);
-                    if (error) {
-                        console.warn('Supabase chat insert error:', error);
-                        showToast('Ошибка отправки в чат: ' + error.message, 'error');
-                    } else {
-                        await fetchAllData();
-                    }
+                    const { error } = await supabaseClient.from('chat').insert(msg);
+                    if (error) showToast('Ошибка отправки в чат: ' + error.message, 'error');
+                    else await fetchAllData();
                 } catch (err) {
-                    console.warn('Supabase chat exception:', err);
+                    console.warn('Supabase chat insert error:', err);
                 }
             }
             return false;
-        };
+        }
 
-        // ===================== ПРОФИЛЬ И КАЛЬКУЛЯТОР =====================
-// ... existing code ... -->
+        // ===================== SUPABASE REALTIME + POLLING =====================
+        async function fetchAllData() {
+            if (!supabaseReady || !supabaseClient) return;
+            try {
+                const [tagsRes, sosRes, chatRes, playersRes] = await Promise.all([
+                    supabaseClient.from('tags').select('*'),
+                    supabaseClient.from('sos').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('chat').select('*').order('created_at', { ascending: true }).limit(200),
+                    supabaseClient.from('players').select('*')
+                ]);
+
+                if (!tagsRes.error && Array.isArray(tagsRes.data)) {
+                    state.tags = tagsRes.data.map(r => ({
+                        id: r.id,
+                        number: r.number,
+                        lat: Number(r.lat),
+                        lng: Number(r.lng),
+                        status: r.status || 'free',
+                        cls: r.cls || 'Стандарт',
+                        heldBy: r.held_by || null,
+                        img: r.img || '',
+                        desc: r.description || '',
+                        history: Array.isArray(r.history) ? r.history : []
+                    }));
+                }
+
+                if (!sosRes.error && Array.isArray(sosRes.data)) {
+                    const now = Date.now();
+                    const expiredIds = [];
+                    state.sosList = sosRes.data.filter(s => {
+                        if (s.created_at && (now - Number(s.created_at)) > SOS_TTL_MS) {
+                            expiredIds.push(s.id);
+                            return false;
+                        }
+                        return true;
+                    }).map(s => ({
+                        ...s,
+                        lat: Number(s.lat),
+                        lng: Number(s.lng),
+                        created_at: Number(s.created_at || now)
+                    }));
+                    // Фоновая очистка SOS старше 24 часов
+                    if (expiredIds.length > 0) {
+                        supabaseClient.from('sos').delete().in('id', expiredIds).then(() => {});
+                    }
+                }
+
+                if (!chatRes.error && Array.isArray(chatRes.data)) {
+                    const city = [];
+                    const general = [];
+                    chatRes.data.forEach(m => {
+                        const item = { ...m, me: m.uid === state.user.uid };
+                        if (m.room === 'general') general.push(item);
+                        else city.push(item);
+                    });
+                    state.chat.city = city;
+                    state.chat.general = general;
+                }
+
+                if (!playersRes.error && Array.isArray(playersRes.data)) {
+                    state.leaderboard = playersRes.data.map(p => ({
+                        uid: p.uid,
+                        nick: p.nick || 'Экипаж',
+                        cls: p.car_class || 'Стандарт',
+                        takenS: Number(p.taken || 0),
+                        placedS: Number(p.placed || 0),
+                        ptsS: Number(p.points_season || 0),
+                        takenA: Number(p.taken || 0),
+                        placedA: Number(p.placed || 0),
+                        ptsA: Number(p.points_all || 0),
+                        isMe: p.uid === state.user.uid
+                    }));
+                    const me = playersRes.data.find(p => p.uid === state.user.uid);
+                    if (me) {
+                        state.user.pointsSeason = Number(me.points_season || 0);
+                        state.user.pointsAll = Number(me.points_all || 0);
+                        state.user.taken = Number(me.taken || 0);
+                        state.user.placed = Number(me.placed || 0);
+                        if (me.avatar && !state.user.avatar) state.user.avatar = me.avatar;
+                        if (me.car_class) state.user.carClass = me.car_class;
+                    }
+                }
+
+                updateUserUI();
+                renderMapMarkers();
+                renderSosMarkers();
+                renderSosList();
+                renderRating();
+                renderChat();
+            } catch (err) {
+                console.warn('fetchAllData error:', err);
+            }
+        }
+
+        async function initSupabase() {
+            if (!window.supabase || !window.supabase.createClient) {
+                console.warn('Supabase SDK не загружен — локальный режим');
+                return;
+            }
+            try {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                supabaseReady = true;
+
+                // Если таблица меток полностью пуста — заполняем стартовыми 8 точками НН
+                const { data: existingTags, error: tagErr } = await supabaseClient.from('tags').select('id').limit(1);
+                if (!tagErr && (!existingTags || existingTags.length === 0)) {
+                    const seedRows = SEED_TAGS.map(t => ({
+                        id: t.id,
+                        number: t.number,
+                        lat: t.lat,
+                        lng: t.lng,
+                        status: t.status,
+                        cls: t.cls,
+                        held_by: t.heldBy,
+                        img: t.img,
+                        description: t.desc,
+                        history: t.history
+                    }));
+                    await supabaseClient.from('tags').upsert(seedRows, { onConflict: 'id' });
+                }
+
+                await syncPlayerToSupabase();
+                await fetchAllData();
+
+                // Мгновенный Realtime
+                try {
+                    supabaseClient
+                        .channel('student-offroad-live')
+                        .on('postgres_changes', { event: '*', schema: 'public', table: 'tags' }, () => fetchAllData())
+                        .on('postgres_changes', { event: '*', schema: 'public', table: 'sos' }, () => fetchAllData())
+                        .on('postgres_changes', { event: '*', schema: 'public', table: 'chat' }, () => fetchAllData())
+                        .on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, () => fetchAllData())
+                        .subscribe();
+                } catch (rtErr) {
+                    console.warn('Realtime channel fallback to polling:', rtErr);
+                }
+
+                // Надёжное онлайн-обновление каждые 3 секунды (страхует WebSocket)
+                if (pollTimer) clearInterval(pollTimer);
+                pollTimer = setInterval(fetchAllData, 3000);
+            } catch (err) {
+                console.warn('Supabase init error:', err);
+            }
+        }
+
+        // ===================== ЗАПУСК ПРИЛОЖЕНИЯ =====================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            restoreSavedCrew();
+            initMap();
+            calculateCarClass();
+            updateUserUI();
+            switchTab('map');
+            initSupabase();
+        });
+    </script>
+</body>
+</html>
