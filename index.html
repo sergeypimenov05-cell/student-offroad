@@ -137,6 +137,20 @@
             70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
             100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
         }
+        .gps-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            background: #3b82f6;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.35);
+            animation: pulse-gps 2s infinite;
+        }
+        @keyframes pulse-gps {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.55); }
+            70% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
 
         /* Анимации шторок и модалок */
         @keyframes slideUp {
@@ -204,7 +218,7 @@
         <!-- Мини-карточка игрока внизу сайдбара -->
         <div class="p-4 border-t border-forest-700/50 bg-forest-950/50">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-forest-800 border border-emerald-500/40 flex items-center justify-center font-bold text-emerald-300">
+                <div id="sidebar-avatar" class="w-10 h-10 rounded-full bg-forest-800 border border-emerald-500/40 flex items-center justify-center font-bold text-emerald-300 overflow-hidden shrink-0">
                     4x4
                 </div>
                 <div class="min-w-0 flex-1">
@@ -270,10 +284,11 @@
 
                 <!-- Фильтры: слои, статус и класс -->
                 <div class="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                    <!-- Переключатель слоёв карты: Яндекс Схема / Спутник / OSM -->
+                    <!-- Переключатель слоёв карты: Яндекс Схема / Спутник / Topo / OSM -->
                     <div class="flex items-center gap-1 bg-forest-900/92 backdrop-blur-md border border-amber-500/40 rounded-xl p-1 shadow-lg shrink-0">
                         <button data-layer="yandex-map" onclick="switchMapLayer('yandex-map')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white transition whitespace-nowrap">Яндекс Схема</button>
                         <button data-layer="yandex-sat" onclick="switchMapLayer('yandex-sat')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Яндекс Спутник</button>
+                        <button data-layer="topo" onclick="switchMapLayer('topo')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">Topo (AlpineQuest)</button>
                         <button data-layer="osm" onclick="switchMapLayer('osm')" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-200/80 hover:text-white transition whitespace-nowrap">OSM</button>
                     </div>
                     <select id="filter-status" onchange="renderMapMarkers()" class="bg-forest-900/92 backdrop-blur-md border border-forest-700/80 text-xs font-semibold text-emerald-50 rounded-xl px-3 py-2 shadow-lg outline-none focus:border-emerald-400 shrink-0">
@@ -295,10 +310,20 @@
             <!-- Контейнер карты Leaflet -->
             <div id="map" class="w-full h-full flex-1"></div>
 
+            <!-- Плавающие кнопки справа внизу: Админ (+ метка) и Моё местоположение -->
+            <div class="absolute bottom-20 md:bottom-6 right-3 z-[400] flex flex-col gap-2">
+                <button id="btn-admin-add-tag" onclick="openAdminTagModal(null)" class="hidden w-12 h-12 rounded-2xl bg-amber-600 hover:bg-amber-500 border border-amber-300/60 text-white shadow-xl flex items-center justify-center transition" title="Добавить новую метку (Админ)">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+                <button id="btn-locate-me" onclick="locateUser()" class="w-12 h-12 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600/80 text-blue-400 shadow-xl flex items-center justify-center transition" title="Моё местоположение">
+                    <i data-lucide="crosshair" class="w-5 h-5"></i>
+                </button>
+            </div>
+
             <!-- Подсказка про долгое нажатие для SOS -->
             <div class="absolute bottom-32 md:bottom-16 left-3 z-[400] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-lg text-[10px] font-medium text-slate-100 pointer-events-none flex items-center gap-1.5">
                 <i data-lucide="hand" class="w-3 h-3 text-amber-400"></i>
-                <span>Удерживайте на карте (или ПКМ), чтобы поставить точку SOS</span>
+                <span>Удерживайте на карте (или ПКМ): SOS / поставить метку</span>
             </div>
 
             <!-- Легенда внизу карты -->
@@ -418,16 +443,22 @@
                 <!-- Карточка профиля -->
                 <div class="bg-gradient-to-br from-forest-850 to-forest-900 border border-forest-700/70 rounded-3xl p-6 shadow-xl">
                     <div class="flex flex-col sm:flex-row sm:items-center gap-5">
-                        <div class="w-20 h-20 rounded-3xl bg-forest-800 border-2 border-emerald-500/60 flex items-center justify-center text-2xl font-extrabold text-emerald-300 shadow-lg">
-                            4x4
-                        </div>
+                        <label class="relative w-20 h-20 rounded-3xl bg-forest-800 border-2 border-emerald-500/60 flex items-center justify-center text-2xl font-extrabold text-emerald-300 shadow-lg cursor-pointer overflow-hidden group shrink-0" title="Нажмите, чтобы загрузить аватарку">
+                            <input type="file" accept="image/*" class="hidden" onchange="uploadAvatar(event)">
+                            <div id="profile-avatar-wrap" class="w-full h-full flex items-center justify-center">4x4</div>
+                            <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition">
+                                <i data-lucide="camera" class="w-5 h-5"></i>
+                            </div>
+                        </label>
                         <div class="flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h2 id="profile-nick" class="text-2xl font-extrabold text-white">Нижегородец4x4</h2>
                                 <span id="profile-class-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Стандарт +</span>
+                                <span id="profile-admin-badge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">АДМИН</span>
                             </div>
                             <p id="profile-car" class="text-sm text-emerald-200/80 mt-1">УАЗ Патриот • 33" М/Т</p>
                             <p class="text-xs text-emerald-300/70 mt-0.5">Госномер: <span id="profile-plate" class="font-mono text-emerald-200/90">Не указан</span></p>
+                            <p class="text-xs text-emerald-300/70 mt-0.5">Email: <span id="profile-email" class="font-mono text-emerald-200/90">Не указан</span></p>
                         </div>
                         <button onclick="logoutCrew()" class="shrink-0 bg-red-950/80 hover:bg-red-900/80 border border-red-500/40 text-red-200 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition self-start sm:self-center">
                             <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -471,10 +502,20 @@
                         <div>
                             <label class="block text-xs font-bold text-emerald-200 mb-1">Размер колёс</label>
                             <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
-                                <option value="0">До 31" (сток / АТ)</option>
-                                <option value="1" selected>31" – 33" (АТ / МТ)</option>
-                                <option value="2">33" – 35" (МТ / ХТ)</option>
-                                <option value="3">Более 35" (экстрим)</option>
+                                <option value="0">До 29" (сток)</option>
+                                <option value="1">29" – 31"</option>
+                                <option value="2" selected>31" – 33"</option>
+                                <option value="3">33" – 35"</option>
+                                <option value="4">35" – 37"</option>
+                                <option value="5">37" и более</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Тип резины</label>
+                            <select id="calc-tires" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                                <option value="0">Дорожная / АТ</option>
+                                <option value="1" selected>МТ (грязевая)</option>
+                                <option value="2">ХТ (экстремальная)</option>
                             </select>
                         </div>
                         <div>
@@ -482,19 +523,40 @@
                             <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
                                 <option value="0">Без лифта</option>
                                 <option value="1" selected>До 50 мм (2")</option>
-                                <option value="2">Более 50 мм</option>
+                                <option value="2">50 – 100 мм</option>
+                                <option value="3">Более 100 мм</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Лебёдки</label>
+                            <select id="calc-winch" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                                <option value="0">Нет</option>
+                                <option value="2">1 лебёдка</option>
+                                <option value="3">2 лебёдки (перед + зад)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Блокировки дифференциалов</label>
+                            <select id="calc-lockers" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                                <option value="0">Нет / свободные</option>
+                                <option value="1">1 блокировка (зад / перед)</option>
+                                <option value="2">Обе блокировки</option>
                             </select>
                         </div>
                     </div>
 
                     <div class="flex flex-wrap gap-4 pt-1">
                         <label class="flex items-center gap-2 text-sm text-emerald-100 cursor-pointer">
-                            <input id="calc-winch" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
-                            <span>Электрическая лебёдка</span>
+                            <input id="calc-snorkel" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
+                            <span>Шноркель</span>
                         </label>
                         <label class="flex items-center gap-2 text-sm text-emerald-100 cursor-pointer">
-                            <input id="calc-lockers" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
-                            <span>Жёсткие блокировки</span>
+                            <input id="calc-bumper" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
+                            <span>Силовой обвес</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-emerald-100 cursor-pointer">
+                            <input id="calc-cage" type="checkbox" onchange="calculateCarClass()" class="w-4 h-4 rounded accent-emerald-500">
+                            <span>Каркас безопасности</span>
                         </label>
                     </div>
 
@@ -582,11 +644,19 @@
             </div>
 
             <!-- Футер с действием -->
-            <div class="p-4 border-t border-forest-800 bg-forest-950/60 shrink-0">
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60 shrink-0 space-y-2">
                 <button id="tag-modal-action-btn" onclick="openActionModal('take')" class="w-full py-3.5 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition flex items-center justify-center gap-2">
                     <i data-lucide="hand" class="w-4 h-4"></i>
                     Взять метку (+1 очко)
                 </button>
+                <div id="tag-modal-admin-controls" class="hidden grid grid-cols-2 gap-2">
+                    <button onclick="openAdminTagModal(state.selectedTagId)" class="py-2.5 rounded-xl font-bold text-xs bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-300 transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Редактировать
+                    </button>
+                    <button onclick="deleteTagAdmin(state.selectedTagId)" class="py-2.5 rounded-xl font-bold text-xs bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-300 transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Удалить
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -632,7 +702,12 @@
 
                 <!-- Координаты -->
                 <div>
-                    <label class="block text-xs font-bold text-emerald-200 mb-1.5">Координаты</label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold text-emerald-200">Координаты</label>
+                        <button type="button" onclick="fillGpsInto('action-coords-input')" class="text-[11px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Мои GPS
+                        </button>
+                    </div>
                     <input id="action-coords-input" type="text" required class="w-full bg-forest-950 border border-forest-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
                 </div>
 
@@ -669,41 +744,84 @@
                     <textarea id="sos-problem" required rows="3" placeholder="Сел на мосты в колее, лебёдка отказала. Нужен рывковый трос..." class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none resize-none"></textarea>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-emerald-200 mb-1">Координаты *</label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold text-emerald-200">Координаты *</label>
+                        <button type="button" onclick="fillGpsInto('sos-coords')" class="text-[11px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Мои GPS
+                        </button>
+                    </div>
                     <input id="sos-coords" type="text" required value="56.2580, 43.9140" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none">
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-emerald-200 mb-1">Телефон / Telegram <span class="text-emerald-200/50 font-normal">(необязательно)</span></label>
-                    <input id="sos-contact" type="text" placeholder="+7 (900) 000-00-00 или @nick (необязательно)" class="w-full bg-forest-950 border border-forest-700 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/40 outline-none">
-                </div>
-                <button type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg transition">
-                    Опубликовать заявку на карте
-                </button>
-            </div>
-        </form>
-    </div>
-
-    <!-- ======================= МОДАЛЬНОЕ ОКНО: ПРАВИЛА ======================= -->
-    <div id="rules-modal" class="hidden fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeRulesModal()">
-        <div class="bg-forest-900 border border-forest-700 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-fade-in">
-            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
-                <h3 class="text-lg font-extrabold text-white">Памятка участника</h3>
-                <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <div class="p-5 space-y-3 text-sm text-emerald-100/90">
-                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">1.</span><p><strong>Одна метка на руках.</strong> Нельзя забрать вторую точку, пока не спрячете и не отметите первую.</p></div>
-                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">2.</span><p><strong>Правило «рука-рука».</strong> На фото взятия и установки должна быть рука участника с меткой и часть автомобиля/местности.</p></div>
-                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">3.</span><p><strong>Очки:</strong> +1 очко за взятие свободной метки и +2 очка за новую установку внутри игровой зоны.</p></div>
-                <div class="flex gap-3"><span class="font-extrabold text-emerald-400">4.</span><p><strong>Игровая зона.</strong> Прятать метки разрешено только внутри пунктирной границы Нижнего Новгорода и области в соответствии с классом авто.</p></div>
-                <button onclick="closeRulesModal()" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">Понятно</button>
-            </div>
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: ВЫБОР ДЕЙСТВИЯ ПО ДОЛГОМУ НАЖАТИЮ ======================= -->
+    <div id="map-action-modal" class="hidden fixed inset-0 z-[850] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) this.classList.add('hidden')">
+        <div class="bg-forest-900 border border-forest-700 w-full md:max-w-xs rounded-t-3xl md:rounded-3xl p-4 space-y-2.5 shadow-2xl animate-slide-up">
+            <div class="text-xs font-mono text-emerald-300/80 text-center pb-1" id="map-action-coords"></div>
+            <button id="map-action-place-btn" onclick="chooseMapAction('place')" class="hidden w-full py-3 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white transition flex items-center justify-center gap-2">
+                <i data-lucide="map-pin" class="w-4 h-4"></i> Поставить взятую метку
+            </button>
+            <button onclick="chooseMapAction('sos')" class="w-full py-3 rounded-xl font-bold text-sm bg-red-600 hover:bg-red-500 text-white transition flex items-center justify-center gap-2">
+                <i data-lucide="life-buoy" class="w-4 h-4"></i> Поставить точку SOS
+            </button>
+            <button id="map-action-admin-btn" onclick="chooseMapAction('admin-add')" class="hidden w-full py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Добавить новую метку (Админ)
+            </button>
+            <button onclick="document.getElementById('map-action-modal').classList.add('hidden')" class="w-full py-2.5 rounded-xl font-semibold text-xs bg-forest-800 text-emerald-200">Отмена</button>
         </div>
     </div>
 
-    <!-- ======================= TOAST-УВЕДОМЛЕНИЯ ======================= -->
-    <div id="toast-container" class="fixed top-4 right-4 z-[900] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+    <!-- ======================= МОДАЛЬНОЕ ОКНО: АДМИН (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ МЕТКИ) ======================= -->
+    <div id="admin-tag-modal" class="hidden fixed inset-0 z-[860] bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="if(event.target===this) closeAdminTagModal()">
+        <form onsubmit="submitAdminTag(event)" class="bg-forest-900 border border-amber-500/50 w-full md:max-w-md rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
+            <div class="p-4 border-b border-forest-800 flex items-center justify-between">
+                <h3 id="admin-tag-modal-title" class="text-lg font-extrabold text-amber-300">Новая метка (Админ)</h3>
+                <button type="button" onclick="closeAdminTagModal()" class="w-8 h-8 rounded-full bg-forest-800 text-emerald-200 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto">
+                <input type="hidden" id="admin-tag-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">Номер метки *</label>
+                        <input id="admin-tag-number" type="text" required placeholder="53" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">Статус</label>
+                        <select id="admin-tag-status" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none">
+                            <option value="free">Свободна</option>
+                            <option value="taken">На руках</option>
+                            <option value="review">На проверке</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Класс сложности</label>
+                    <select id="admin-tag-class" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none">
+                        <option value="Стандарт">Стандарт</option>
+                        <option value="Стандарт +">Стандарт +</option>
+                        <option value="Модернизированный">Модернизированный</option>
+                        <option value="Абсолютный">Абсолютный</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold text-emerald-200">Координаты (lat, lng) *</label>
+                        <button type="button" onclick="fillGpsInto('admin-tag-coords')" class="text-[11px] font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Мои GPS
+                        </button>
+                    </div>
+                    <input id="admin-tag-coords" type="text" required placeholder="56.3269, 44.0075" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm font-mono text-white outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1">Описание</label>
+                    <textarea id="admin-tag-desc" rows="2" placeholder="Описание проезда и ориентиры..." class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-white outline-none resize-none"></textarea>
+                </div>
+            </div>
+            <div class="p-4 border-t border-forest-800 bg-forest-950/60">
+                <button type="submit" class="w-full py-3 rounded-2xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition">Сохранить метку</button>
+            </div>
+        </form>
+    </div>
 
     <!-- ======================= МОДАЛЬНОЕ ОКНО: ОБЯЗАТЕЛЬНЫЙ ВХОД ЭКИПАЖА ======================= -->
     <div id="auth-modal" class="fixed inset-0 z-[950] bg-forest-950/95 backdrop-blur-lg flex items-center justify-center p-4">
@@ -720,6 +838,10 @@
             <div>
                 <label class="block text-xs font-bold text-emerald-200 mb-1">Позывной / Никнейм экипажа *</label>
                 <input id="auth-nick-input" type="text" required placeholder="Например: БорскийУАЗ" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-emerald-200 mb-1">Email <span class="text-emerald-200/50 font-normal">(для синхронизации и прав админа)</span></label>
+                <input id="auth-email-input" type="email" placeholder="you@gmail.com" class="w-full bg-forest-950 border border-forest-700 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white placeholder-emerald-200/40 outline-none">
             </div>
             <div>
                 <label class="block text-xs font-bold text-emerald-200 mb-1">Автомобиль и колёса *</label>
@@ -742,21 +864,23 @@
             window.submitCrewLogin = function(e) {
                 if (e && e.preventDefault) e.preventDefault();
                 var nickEl = document.getElementById('auth-nick-input');
+                var emailEl = document.getElementById('auth-email-input');
                 var carEl = document.getElementById('auth-car-input');
                 var plateEl = document.getElementById('auth-plate-input');
                 var nick = (nickEl && nickEl.value ? nickEl.value.trim() : '') || 'Экипаж52';
+                var email = (emailEl && emailEl.value ? emailEl.value.trim().toLowerCase() : '') || '';
                 var car = (carEl && carEl.value ? carEl.value.trim() : '') || 'Внедорожник 4x4';
                 var plate = (plateEl && plateEl.value ? plateEl.value.trim() : '') || '';
 
                 try {
-                    localStorage.setItem('student_offroad_crew', JSON.stringify({ nick: nick, car: car, plate: plate }));
+                    localStorage.setItem('student_offroad_crew', JSON.stringify({ nick: nick, email: email, car: car, plate: plate }));
                 } catch (err) {}
 
                 var modal = document.getElementById('auth-modal');
                 if (modal) modal.classList.add('hidden');
 
                 if (typeof window._syncCrewToSupabase === 'function') {
-                    window._syncCrewToSupabase(nick, car, plate);
+                    window._syncCrewToSupabase(nick, car, plate, email);
                 }
                 return false;
             };
@@ -777,14 +901,14 @@
         // Конфигурация Supabase
         const SUPABASE_URL = 'https://ckfunxwggykuqseqduwk.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_yWwK_Qxa4IiJ3MmMTjnGMg_kw1DGyyB';
+        const ADMIN_EMAILS = ['danyauazet@gmail.com', 'sergey.pimenov05@gmail.com'];
+        const SOS_TTL_MS = 24 * 60 * 60 * 1000; // 24 часа
 
         let supabase = null;
         let supabaseReady = false;
-
-        // Постоянный UID экипажа в браузере
-        function getOrCreateUid() {
-            try {
-                let uid = localStorage.getItem('student_offroad_uid');
+        let gpsMarker = null;
+        let userCoords = null;
+        let pendingMapCoords = null;
                 if (!uid) {
                     uid = 'crew-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
                     localStorage.setItem('student_offroad_uid', uid);
@@ -920,8 +1044,11 @@
             user: {
                 uid: getOrCreateUid(),
                 nick: 'Нижегородец4x4',
+                email: '',
                 car: 'УАЗ Патриот • 33" М/Т',
                 plate: '',
+                avatar: '',
+                isAdmin: false,
                 carClass: 'Стандарт +',
                 pointsSeason: 0,
                 pointsAll: 0,
@@ -961,8 +1088,11 @@
 
             if (savedCrew && savedCrew.nick) {
                 state.user.nick = savedCrew.nick;
+                state.user.email = (savedCrew.email || '').toLowerCase();
                 state.user.car = savedCrew.car || 'Внедорожник 4x4';
                 state.user.plate = savedCrew.plate || '';
+                state.user.avatar = savedCrew.avatar || '';
+                state.user.isAdmin = ADMIN_EMAILS.includes(state.user.email);
                 document.getElementById('auth-modal').classList.add('hidden');
             } else {
                 document.getElementById('auth-modal').classList.remove('hidden');
@@ -1036,11 +1166,11 @@
                 updateHeldBanner();
                 renderMapMarkers();
             }
-
-            // SOS
+            // SOS (фильтруем старше 24 часов)
             const { data: sosData } = await supabase.from('sos').select('*').order('created_at', { ascending: false });
             if (sosData) {
-                state.sosList = sosData;
+                const now = Date.now();
+                state.sosList = sosData.filter(s => !s.created_at || (now - s.created_at) < SOS_TTL_MS);
                 renderSosList();
                 renderSosMarkers();
             }
@@ -1063,8 +1193,11 @@
                 const me = playersData.find(d => d.uid === state.user.uid);
                 if (me) {
                     state.user.nick = me.nick || state.user.nick;
+                    state.user.email = (me.email || state.user.email || '').toLowerCase();
                     state.user.car = me.car || state.user.car;
                     state.user.plate = me.plate || '';
+                    state.user.avatar = me.avatar || state.user.avatar || '';
+                    state.user.isAdmin = Boolean(me.is_admin) || ADMIN_EMAILS.includes(state.user.email);
                     state.user.carClass = me.car_class || state.user.carClass;
                     state.user.pointsSeason = me.points_season || 0;
                     state.user.pointsAll = me.points_all || 0;
@@ -1128,10 +1261,12 @@
         }
 
         // Синхронизация профиля с Supabase
-        window._syncCrewToSupabase = async function(nick, car, plate) {
+        window._syncCrewToSupabase = async function(nick, car, plate, email = '') {
             state.user.nick = nick;
+            state.user.email = (email || state.user.email || '').toLowerCase();
             state.user.car = car;
             state.user.plate = plate;
+            state.user.isAdmin = ADMIN_EMAILS.includes(state.user.email);
             updateUserUI();
 
             if (supabaseReady) {
@@ -1139,6 +1274,9 @@
                     await supabase.from('players').upsert({
                         uid: state.user.uid,
                         nick: state.user.nick,
+                        email: state.user.email,
+                        is_admin: state.user.isAdmin,
+                        avatar: state.user.avatar || null,
                         car: state.user.car,
                         plate: state.user.plate,
                         car_class: state.user.carClass,
@@ -1148,7 +1286,7 @@
                         placed: state.user.placed
                     });
                     await fetchAllData();
-                    showToast(`Добро пожаловать, ${nick}! База синхронизирована.`, 'success');
+                    showToast(`Добро пожаловать, ${nick}!${state.user.isAdmin ? ' (Режим Админа)' : ''}`, 'success');
                 } catch (err) {
                     console.warn('Supabase save error:', err);
                     showToast(`Добро пожаловать, ${nick}!`, 'success');
@@ -1203,6 +1341,10 @@
                     maxZoom: 18,
                     attribution: '© Яндекс Спутник'
                 }),
+                'topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 17,
+                    attribution: '© OpenTopoMap'
+                }),
                 'osm': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 18,
                     attribution: '© OpenStreetMap'
@@ -1213,12 +1355,12 @@
             markersLayer = L.layerGroup().addTo(map);
             sosLayer = L.layerGroup().addTo(map);
 
-            // Правый клик (ПК) — открыть создание SOS с координатами точки
+            // Правый клик (ПК) — открыть меню действий (SOS / поставить метку / админ)
             map.on('contextmenu', (e) => {
-                openSosModalAt(e.latlng.lat, e.latlng.lng);
+                openMapActionModal(e.latlng.lat, e.latlng.lng);
             });
 
-            // Долгое нажатие на мобильных (~600 мс) — открыть создание SOS с координатами точки
+            // Долгое нажатие на мобильных (~600 мс)
             const mapEl = map.getContainer();
             let pressTimer = null;
             mapEl.addEventListener('touchstart', (e) => {
@@ -1228,7 +1370,7 @@
                     const rect = mapEl.getBoundingClientRect();
                     const pt = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
                     const latlng = map.containerPointToLatLng(pt);
-                    openSosModalAt(latlng.lat, latlng.lng);
+                    openMapActionModal(latlng.lat, latlng.lng);
                 }, 600);
             }, { passive: true });
             mapEl.addEventListener('touchmove', () => clearTimeout(pressTimer), { passive: true });
@@ -1246,7 +1388,7 @@
             const zoom = map.getZoom();
 
             map.removeLayer(baseLayers[state.currentLayer]);
-            const targetCrs = (layerKey === 'osm') ? L.CRS.EPSG3857 : (window._crsYandex || L.CRS.EPSG3395);
+            const targetCrs = (layerKey === 'osm' || layerKey === 'topo') ? L.CRS.EPSG3857 : (window._crsYandex || L.CRS.EPSG3395);
             if (map.options.crs !== targetCrs) {
                 map.options.crs = targetCrs;
                 map._resetView(center, zoom, true);
@@ -1263,13 +1405,130 @@
 
             const tilePane = document.querySelector('.leaflet-tile-pane');
             if (tilePane) {
-                tilePane.style.filter = (layerKey === 'yandex-sat')
+                tilePane.style.filter = (layerKey === 'yandex-sat' || layerKey === 'topo')
                     ? 'brightness(0.92) contrast(1.05)'
                     : 'brightness(0.75) contrast(1.08) hue-rotate(8deg) saturate(0.85)';
             }
 
-            const names = { 'yandex-map': 'Яндекс Схема', 'yandex-sat': 'Яндекс Спутник', 'osm': 'OpenStreetMap (резервный)' };
+            const names = { 'yandex-map': 'Яндекс Схема', 'yandex-sat': 'Яндекс Спутник', 'topo': 'Topo (AlpineQuest)', 'osm': 'OpenStreetMap' };
             showToast('Слой карты: ' + names[layerKey], 'success');
+        };
+
+        // ===================== ГЕОЛОКАЦИЯ GPS =====================
+        window.locateUser = function() {
+            if (!navigator.geolocation) {
+                showToast('Геолокация не поддерживается браузером', 'error');
+                return;
+            }
+            showToast('Определяем координаты GPS...', 'success');
+            navigator.geolocation.getCurrentPosition(pos => {
+                const { latitude, longitude } = pos.coords;
+                userCoords = [latitude, longitude];
+                if (!gpsMarker) {
+                    const icon = L.divIcon({ className: 'gps-div-icon', html: '<div class="gps-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+                    gpsMarker = L.marker(userCoords, { icon }).addTo(map).bindPopup('<b>Вы здесь</b>');
+                } else {
+                    gpsMarker.setLatLng(userCoords);
+                }
+                map.setView(userCoords, 13);
+            }, () => {
+                showToast('Не удалось получить доступ к GPS', 'error');
+            }, { enableHighAccuracy: true, timeout: 10000 });
+        };
+
+        window.fillGpsInto = function(inputId) {
+            if (!navigator.geolocation) {
+                showToast('GPS недоступен', 'error');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(pos => {
+                const el = document.getElementById(inputId);
+                if (el) el.value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+                showToast('GPS-координаты подставлены', 'success');
+            }, () => {
+                showToast('Разрешите доступ к геолокации', 'error');
+            }, { enableHighAccuracy: true });
+        };
+
+        // ===================== МЕНЮ ПО ДОЛГОМУ НАЖАТИЮ =====================
+        window.openMapActionModal = function(lat, lng) {
+            pendingMapCoords = { lat, lng };
+            document.getElementById('map-action-coords').textContent = `Точка: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            const placeBtn = document.getElementById('map-action-place-btn');
+            const adminBtn = document.getElementById('map-action-admin-btn');
+            if (state.heldTagId) placeBtn.classList.remove('hidden'); else placeBtn.classList.add('hidden');
+            if (state.user.isAdmin) adminBtn.classList.remove('hidden'); else adminBtn.classList.add('hidden');
+            document.getElementById('map-action-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.chooseMapAction = function(type) {
+            document.getElementById('map-action-modal').classList.add('hidden');
+            if (!pendingMapCoords) return;
+            if (type === 'sos') {
+                openSosModalAt(pendingMapCoords.lat, pendingMapCoords.lng);
+            } else if (type === 'place') {
+                openActionModal('place');
+                document.getElementById('action-coords-input').value = `${pendingMapCoords.lat.toFixed(5)}, ${pendingMapCoords.lng.toFixed(5)}`;
+            } else if (type === 'admin-add') {
+                openAdminTagModal(null, pendingMapCoords.lat, pendingMapCoords.lng);
+            }
+        };
+
+        // ===================== АДМИН: УПРАВЛЕНИЕ МЕТКАМИ =====================
+        window.openAdminTagModal = function(tagId, lat, lng) {
+            if (!state.user.isAdmin) return;
+            closeTagModal();
+            const isEdit = Boolean(tagId);
+            const tag = isEdit ? state.tags.find(t => t.id === tagId) : null;
+            document.getElementById('admin-tag-modal-title').textContent = isEdit ? `Редактировать метку #${tag.number}` : 'Новая метка (Админ)';
+            document.getElementById('admin-tag-id').value = isEdit ? tag.id : '';
+            document.getElementById('admin-tag-number').value = isEdit ? tag.number : '';
+            document.getElementById('admin-tag-status').value = isEdit ? tag.status : 'free';
+            document.getElementById('admin-tag-class').value = isEdit ? tag.cls : 'Стандарт';
+            const cLat = isEdit ? tag.lat : (lat ?? REGION.center[0]);
+            const cLng = isEdit ? tag.lng : (lng ?? REGION.center[1]);
+            document.getElementById('admin-tag-coords').value = `${cLat.toFixed(5)}, ${cLng.toFixed(5)}`;
+            document.getElementById('admin-tag-desc').value = isEdit ? (tag.desc || '') : '';
+            document.getElementById('admin-tag-modal').classList.remove('hidden');
+        };
+        window.closeAdminTagModal = function() { document.getElementById('admin-tag-modal').classList.add('hidden'); };
+
+        window.submitAdminTag = async function(e) {
+            e.preventDefault();
+            if (!state.user.isAdmin) return;
+            const idInput = document.getElementById('admin-tag-id').value;
+            const number = document.getElementById('admin-tag-number').value.trim();
+            const status = document.getElementById('admin-tag-status').value;
+            const cls = document.getElementById('admin-tag-class').value;
+            const desc = document.getElementById('admin-tag-desc').value.trim();
+            const coords = document.getElementById('admin-tag-coords').value.split(',').map(n => parseFloat(n.trim()));
+            const lat = (coords.length === 2 && !isNaN(coords[0])) ? coords[0] : REGION.center[0];
+            const lng = (coords.length === 2 && !isNaN(coords[1])) ? coords[1] : REGION.center[1];
+            const id = idInput || `tag-${number}-${Date.now().toString().slice(-4)}`;
+
+            const payload = { id, number, status, cls, description: desc, lat, lng, held_by: status === 'taken' ? state.user.uid : null };
+            if (supabaseReady) {
+                const { error } = await supabase.from('tags').upsert(payload);
+                if (error) showToast('Ошибка: ' + error.message, 'error');
+                else {
+                    await fetchAllData();
+                    showToast(idInput ? 'Метка обновлена' : 'Новая метка добавлена', 'success');
+                }
+            }
+            closeAdminTagModal();
+        };
+
+        window.deleteTagAdmin = async function(tagId) {
+            if (!state.user.isAdmin || !tagId) return;
+            if (supabaseReady) {
+                await supabase.from('tags').delete().eq('id', tagId);
+                await fetchAllData();
+            }
+            state.tags = state.tags.filter(t => t.id !== tagId);
+            renderMapMarkers();
+            closeTagModal();
+            showToast('Метка удалена', 'success');
         };
 
         function drawGameZone() {
@@ -1443,6 +1702,11 @@
             }
 
             document.getElementById('tag-modal').classList.remove('hidden');
+            const adminCtrl = document.getElementById('tag-modal-admin-controls');
+            if (adminCtrl) {
+                if (state.user.isAdmin) adminCtrl.classList.remove('hidden');
+                else adminCtrl.classList.add('hidden');
+            }
             if (window.lucide) lucide.createIcons();
         };
 
@@ -1589,18 +1853,9 @@
                     }
                 }
             }
-
-            updateUserUI();
-            closeActionModal();
-        };
-
-        // ===================== ПОМОЩЬ (SOS) =====================
-        function renderSosList() {
-            const container = document.getElementById('sos-list');
-            document.getElementById('sos-badge-desktop').textContent = state.sosList.length;
-            document.getElementById('sos-badge-mobile').textContent = state.sosList.length;
-
-            container.innerHTML = state.sosList.map(sos => `
+            container.innerHTML = state.sosList.map(sos => {
+                const canDelete = state.user.isAdmin || sos.nick === state.user.nick;
+                return `
                 <div class="bg-forest-900 border border-forest-700/70 rounded-3xl p-5 shadow-lg space-y-3">
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -1608,6 +1863,16 @@
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 uppercase">${sos.status}</span>
                                 <span class="text-xs text-emerald-200/50">${sos.time}</span>
                             </div>
+                            <h3 class="text-base font-extrabold text-white mt-1.5">${sos.nick} <span class="text-xs font-medium text-emerald-300/80">• ${sos.car}</span></h3>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            ${canDelete ? `<button onclick="removeSos(${sos.id})" class="shrink-0 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl transition">Решено</button>` : ''}
+                            <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400"></i>
+                                На карте
+                            </button>
+                        </div>
+                    </div>
                             <h3 class="text-base font-extrabold text-white mt-1.5">${sos.nick} <span class="text-xs font-medium text-emerald-300/80">• ${sos.car}</span></h3>
                         </div>
                         <button onclick="showSosOnMap(${sos.lat}, ${sos.lng})" class="shrink-0 bg-forest-800 hover:bg-forest-700 border border-forest-600 text-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
@@ -1626,15 +1891,21 @@
                         </div>
                     ` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
             if (window.lucide) lucide.createIcons();
         }
 
-        window.showSosOnMap = function(lat, lng) {
-            switchTab('map');
-            setTimeout(() => {
-                if (map) map.setView([lat, lng], 13);
-            }, 150);
+        window.removeSos = async function(sosId) {
+            if (supabaseReady && sosId) {
+                await supabase.from('sos').delete().eq('id', sosId);
+                await fetchAllData();
+            } else {
+                state.sosList = state.sosList.filter(s => s.id !== sosId);
+                renderSosList();
+                renderSosMarkers();
+            }
+            showToast('Заявка SOS закрыта и убрана с карты', 'success');
         };
 
         window.openSosModal = function() {
@@ -1796,43 +2067,88 @@
         let calculatedClass = 'Стандарт +';
 
         window.calculateCarClass = function() {
-            const wheelsEl = document.getElementById('calc-wheels');
-            const liftEl = document.getElementById('calc-lift');
-            const winchEl = document.getElementById('calc-winch');
-            const lockersEl = document.getElementById('calc-lockers');
+            const wheels = parseInt(document.getElementById('calc-wheels')?.value, 10) || 0;
+            const tires = parseInt(document.getElementById('calc-tires')?.value, 10) || 0;
+            const lift = parseInt(document.getElementById('calc-lift')?.value, 10) || 0;
+            const winch = parseInt(document.getElementById('calc-winch')?.value, 10) || 0;
+            const lockers = parseInt(document.getElementById('calc-lockers')?.value, 10) || 0;
+            const snorkel = document.getElementById('calc-snorkel')?.checked ? 1 : 0;
+            const bumper = document.getElementById('calc-bumper')?.checked ? 1 : 0;
+            const cage = document.getElementById('calc-cage')?.checked ? 2 : 0;
             const resultEl = document.getElementById('calc-result-name');
-            if (!wheelsEl || !liftEl || !winchEl || !lockersEl || !resultEl) return;
+            if (!resultEl) return;
 
-            const wheels = parseInt(wheelsEl.value, 10) || 0;
-            const lift = parseInt(liftEl.value, 10) || 0;
-            const winch = winchEl.checked ? 2 : 0;
-            const lockers = lockersEl.checked ? 1 : 0;
-
-            const score = wheels + lift + winch + lockers;
-            if (score <= 1) calculatedClass = 'Стандарт';
-            else if (score <= 3) calculatedClass = 'Стандарт +';
-            else if (score <= 5) calculatedClass = 'Модернизированный';
+            const score = wheels + tires + lift + winch + lockers + snorkel + bumper + cage;
+            if (score <= 3) calculatedClass = 'Стандарт';
+            else if (score <= 6) calculatedClass = 'Стандарт +';
+            else if (score <= 10) calculatedClass = 'Модернизированный';
             else calculatedClass = 'Абсолютный';
 
             resultEl.textContent = calculatedClass;
         };
 
-        window.applyCalculatedClass = async function() {
-            state.user.carClass = calculatedClass;
-            updateUserUI();
-            if (supabaseReady) {
-                await supabase.from('players').upsert({
-                    uid: state.user.uid,
-                    nick: state.user.nick,
-                    car: state.user.car,
-                    plate: state.user.plate,
-                    car_class: calculatedClass,
-                    points_season: state.user.pointsSeason,
-                    points_all: state.user.pointsAll,
-                    taken: state.user.taken,
-                    placed: state.user.placed
-                });
-            }
+        window.uploadAvatar = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = async () => {
+                    const canvas = document.createElement('canvas');
+                    const max = 200;
+                    const scale = Math.min(max / img.width, max / img.height, 1);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    state.user.avatar = dataUrl;
+                    try {
+                        const raw = localStorage.getItem('student_offroad_crew');
+                        const obj = raw ? JSON.parse(raw) : {};
+                        obj.avatar = dataUrl;
+                        localStorage.setItem('student_offroad_crew', JSON.stringify(obj));
+                    } catch (err) {}
+                    updateUserUI();
+                    if (supabaseReady) {
+                        await supabase.from('players').update({ avatar: dataUrl }).eq('uid', state.user.uid);
+                    }
+                    showToast('Аватарка обновлена', 'success');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        function updateUserUI() {
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setText('sidebar-user-nick', state.user.nick);
+            setText('sidebar-user-points', state.user.pointsSeason);
+            setText('sidebar-user-class', state.user.carClass);
+            setText('profile-nick', state.user.nick);
+            setText('profile-car', state.user.car);
+            setText('profile-plate', state.user.plate || 'Не указан');
+            setText('profile-email', state.user.email || 'Не указан');
+            setText('profile-class-badge', state.user.carClass);
+            setText('profile-points', state.user.pointsSeason);
+            setText('profile-taken', state.user.taken);
+            setText('profile-placed', state.user.placed);
+
+            const adminBadge = document.getElementById('profile-admin-badge');
+            const adminAddBtn = document.getElementById('btn-admin-add-tag');
+            if (adminBadge) adminBadge.classList.toggle('hidden', !state.user.isAdmin);
+            if (adminAddBtn) adminAddBtn.classList.toggle('hidden', !state.user.isAdmin);
+
+            const avHtml = state.user.avatar
+                ? `<img src="${state.user.avatar}" class="w-full h-full object-cover" alt="avatar">`
+                : '4x4';
+            const sideAv = document.getElementById('sidebar-avatar');
+            const profAv = document.getElementById('profile-avatar-wrap');
+            if (sideAv) sideAv.innerHTML = avHtml;
+            if (profAv) profAv.innerHTML = avHtml;
+        }
             showToast(`Класс обновлён: ${calculatedClass}`, 'success');
         };
 
