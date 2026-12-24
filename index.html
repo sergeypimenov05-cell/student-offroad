@@ -318,48 +318,51 @@
                     <div class="flex items-center gap-2">
                         <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
                         <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Запись трека</span>
+                        <span id="rec-mini-summary" class="hidden text-[11px] font-mono text-emerald-300">0.00 км • 00:00:00</span>
                     </div>
-                    <button id="rec-mode-btn" onclick="toggleRecorderManualMode()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-slate-200 hover:border-sky-400 transition">
-                        Режим: GPS
-                    </button>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mb-3 text-center">
-                    <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                        <div class="text-[10px] text-slate-400">Время</div>
-                        <div id="rec-time" class="text-sm font-black text-white font-mono">00:00:00</div>
-                    </div>
-                    <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                        <div class="text-[10px] text-slate-400">Дистанция</div>
-                        <div id="rec-dist" class="text-sm font-black text-sky-400 font-mono">0.00 км</div>
-                    </div>
-                    <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                        <div class="text-[10px] text-slate-400">Точек</div>
-                        <div id="rec-pts" class="text-sm font-black text-emerald-400 font-mono">0</div>
+                    <div class="flex items-center gap-1.5">
+                        <button id="rec-mode-btn" onclick="toggleRecorderManualMode()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-slate-200 hover:border-sky-400 transition">
+                            Режим: GPS
+                        </button>
+                        <button id="rec-collapse-btn" onclick="toggleRecorderCollapse()" title="Свернуть / развернуть" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-sky-300 hover:border-sky-400 transition flex items-center gap-1">
+                            <i id="rec-collapse-icon" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                            <span id="rec-collapse-label">Свернуть</span>
+                        </button>
                     </div>
                 </div>
 
-                <p id="rec-hint" class="text-[11px] text-slate-400 mb-2.5 text-center">Двигайтесь по маршруту или включите «Клик по карте» для ручной прокладки.</p>
+                <div id="rec-body">
+                    <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400">Время</div>
+                            <div id="rec-time" class="text-sm font-black text-white font-mono">00:00:00</div>
+                        </div>
+                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400">Дистанция</div>
+                            <div id="rec-dist" class="text-sm font-black text-sky-400 font-mono">0.00 км</div>
+                        </div>
+                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
+                            <div class="text-[10px] text-slate-400">Точек</div>
+                            <div id="rec-pts" class="text-sm font-black text-emerald-400 font-mono">0</div>
+                        </div>
+                    </div>
 
-                <div class="flex items-center gap-2">
-                    <button id="rec-pause-btn" onclick="toggleRecorderPause()" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition">Пауза</button>
-                    <button onclick="openSaveTrackModal()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Стоп и сохранить</button>
-                    <button onclick="cancelTrackRecording()" class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition" title="Отменить">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                    </button>
+                    <p id="rec-hint" class="text-[11px] text-slate-400 mb-2.5 text-center">Двигайтесь по маршруту или включите «Клик по карте» для ручной прокладки.</p>
+
+                    <div class="flex items-center gap-2">
+                        <button id="rec-pause-btn" onclick="toggleRecorderPause()" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition">Пауза</button>
+                        <button onclick="openSaveTrackModal()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Стоп и сохранить</button>
+                        <button onclick="cancelTrackRecording()" class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition" title="Отменить">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Легенда и подсказка внизу слева -->
+            <!-- Компактная подсказка долгого нажатия внизу слева -->
             <div class="absolute bottom-20 md:bottom-4 left-3 z-[400] flex flex-col gap-1.5 pointer-events-none max-w-[70%]">
                 <div class="bg-slate-900/90 backdrop-blur-md border border-emerald-500/20 rounded-xl px-3 py-1.5 text-[11px] text-slate-200 shadow-lg w-fit">
                     Удерживайте на карте (или ПКМ): SOS / поставить метку
-                </div>
-                <div class="bg-slate-900/90 backdrop-blur-md border border-emerald-500/20 rounded-xl px-3 py-1.5 text-[11px] text-slate-200 shadow-lg flex flex-wrap items-center gap-x-3 gap-y-1 w-fit">
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Свободна</span>
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>На руках</span>
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Проверка</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 border-t-2 border-dashed border-amber-400"></span>Игровая зона</span>
                 </div>
             </div>
 
@@ -1028,6 +1031,15 @@
                 </button>
             </div>
             <div class="space-y-2.5 text-xs text-emerald-100/85 leading-relaxed">
+                <div class="bg-forest-950 border border-forest-800 rounded-2xl p-3 space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Легенда карты</div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-200">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Свободна</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>На руках</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Проверка</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 border-t-2 border-dashed border-amber-400"></span>Игровая зона</span>
+                    </div>
+                </div>
                 <p><strong class="text-emerald-300">1. Взятие метки:</strong> выберите свободную зелёную метку на карте, доберитесь до неё, сделайте фото авто рядом с точкой и нажмите «Взять метку» (+50 очков).</p>
                 <p><strong class="text-amber-300">2. Установка метки:</strong> взятую метку нужно перенести и спрятать в новом интересном месте. Удерживайте палец на карте (или ПКМ на ПК) → «Поставить взятую метку здесь» (+30 очков).</p>
                 <p><strong class="text-red-300">3. Взаимовыручка SOS:</strong> застряли или сломались? Долгое нажатие на карте → «Создать SOS». Когда экипаж спасён — автор или админ нажимает «Решено» (через 24 часа заявки удаляются сами).</p>
@@ -1132,6 +1144,7 @@
         const recorder = {
             active: false,
             paused: false,
+            collapsed: false,
             manualMode: false,
             points: [],
             startTime: 0,
@@ -1840,6 +1853,9 @@
 
         function setMapLayer(layerId) {
             state.mapLayer = layerId;
+            const prevCenter = map ? map.getCenter() : null;
+            const prevZoom = map ? map.getZoom() : null;
+
             if (currentBaseLayer && map) map.removeLayer(currentBaseLayer);
 
             let url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -1858,6 +1874,29 @@
                 url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
                 opts = { maxZoom: 19 };
             }
+
+            currentBaseLayer = L.tileLayer(url, opts).addTo(map);
+            currentBaseLayer.bringToBack();
+
+            if (prevCenter && prevZoom !== null && map) {
+                map.setView(prevCenter, prevZoom, { animate: false });
+                map.invalidateSize();
+            }
+
+            document.querySelectorAll('.layer-btn').forEach(btn => {
+                btn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
+            });
+            const activeBtn = document.getElementById('layer-btn-' + layerId);
+            if (activeBtn) {
+                activeBtn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950 shadow';
+            }
+
+            // Гарантируем единую WGS-84 позицию маркеров независимо от слоя
+            if (state.userPos) updateUserPositionMarker(state.userPos.lat, state.userPos.lng);
+            renderMapMarkers(true);
+            renderSosMarkers(true);
+            renderFriendMarkers(true);
+        }
 
             currentBaseLayer = L.tileLayer(url, opts).addTo(map);
 
@@ -2585,9 +2624,27 @@
         }
 
         function updateRecorderUI() {
-            document.getElementById('rec-time').textContent = formatDuration(getRecordedElapsedSec());
-            document.getElementById('rec-dist').textContent = `${calcTrackDistanceKm(recorder.points).toFixed(2)} км`;
+            const elapsedSec = getRecordedElapsedSec();
+            const distKm = calcTrackDistanceKm(recorder.points).toFixed(2);
+            const timeStr = formatDuration(elapsedSec);
+
+            document.getElementById('rec-time').textContent = timeStr;
+            document.getElementById('rec-dist').textContent = `${distKm} км`;
             document.getElementById('rec-pts').textContent = String(recorder.points.length);
+
+            const mini = document.getElementById('rec-mini-summary');
+            if (mini) {
+                mini.textContent = `${distKm} км • ${timeStr}`;
+                mini.classList.toggle('hidden', !recorder.collapsed);
+            }
+
+            const body = document.getElementById('rec-body');
+            if (body) body.classList.toggle('hidden', recorder.collapsed);
+
+            const collapseLabel = document.getElementById('rec-collapse-label');
+            const collapseIcon = document.getElementById('rec-collapse-icon');
+            if (collapseLabel) collapseLabel.textContent = recorder.collapsed ? 'Развернуть' : 'Свернуть';
+            if (collapseIcon) collapseIcon.setAttribute('data-lucide', recorder.collapsed ? 'chevron-up' : 'chevron-down');
 
             const pauseBtn = document.getElementById('rec-pause-btn');
             const dot = document.getElementById('rec-dot');
@@ -2602,22 +2659,11 @@
                     ? 'Нажимайте на карту, чтобы проложить точки маршрута.'
                     : 'Идёт запись GPS. Можно переключить на «Клик по карте».';
             }
+            if (window.lucide) lucide.createIcons();
         }
 
-        function addTrackPoint(lat, lng) {
-            const pts = recorder.points;
-            if (pts.length > 0) {
-                const last = pts[pts.length - 1];
-                // Фильтруем слишком близкий GPS-дрейф (< 8 метров) в режиме GPS
-                if (!recorder.manualMode && haversineKm(last[0], last[1], lat, lng) < 0.008) return;
-            }
-            pts.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
-
-            if (!recorder.polyline && map) {
-                recorder.polyline = L.polyline(pts, { color: '#38bdf8', weight: 4, opacity: 0.95 }).addTo(map);
-            } else if (recorder.polyline) {
-                recorder.polyline.setLatLngs(pts);
-            }
+        function toggleRecorderCollapse() {
+            recorder.collapsed = !recorder.collapsed;
             updateRecorderUI();
         }
 
@@ -2679,6 +2725,7 @@
         function resetRecorderVisuals() {
             recorder.active = false;
             recorder.paused = false;
+            recorder.collapsed = false;
             recorder.points = [];
             recorder.accumulatedMs = 0;
             if (recorder.timerInterval) clearInterval(recorder.timerInterval);
@@ -3017,59 +3064,59 @@
                     share_location: state.shareLocation
                 }).eq('uid', state.user.uid);
             } catch (e) {}
+            box.innerHTML = msgs.map(m => {
+                const canDelete = Boolean(state.user.isAdmin || m.me || (m.uid && m.uid === state.user.uid));
+                const msgIdAttr = m.id !== undefined && m.id !== null ? escapeHtml(m.id) : '';
+                const tsAttr = m.created_at ? escapeHtml(m.created_at) : '';
+                return `
+                <div class="flex ${m.me ? 'justify-end' : 'justify-start'} group">
+                    <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
+                        <div class="flex items-center justify-between gap-3 text-[10px] mb-0.5 ${m.me ? 'text-emerald-100/85' : 'text-emerald-400'} font-bold">
+                            <span>${escapeHtml(m.nick || 'Экипаж')}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-normal opacity-75">${escapeHtml(m.time || formatNowTime(m.created_at))}</span>
+                                ${canDelete ? `<button type="button" onclick="deleteChatMessage('${msgIdAttr}', '${tsAttr}')" title="Удалить сообщение" class="opacity-75 hover:opacity-100 hover:text-red-300 transition">✕</button>` : ''}
+                            </div>
+                        </div>
+                        <div class="text-sm break-words leading-snug">${escapeHtml(m.text)}</div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+
+            if (forceScroll || wasNearBottom) {
+                box.scrollTop = box.scrollHeight;
+            }
         }
 
-        function startShareLocationWatch(notify = true) {
-            if (!navigator.geolocation) {
-                if (notify) showToast('Геолокация не поддерживается браузером', 'warning');
+        async function deleteChatMessage(msgId, createdAt) {
+            const room = state.chatRoom;
+            const list = state.chat[room] || [];
+            const target = list.find(m =>
+                (msgId && m.id !== undefined && String(m.id) === String(msgId)) ||
+                (createdAt && String(m.created_at) === String(createdAt))
+            );
+            if (!target) return;
+
+            const canDelete = Boolean(state.user.isAdmin || target.me || (target.uid && target.uid === state.user.uid));
+            if (!canDelete) {
+                showToast('Удалить можно только своё сообщение', 'warning');
                 return;
             }
-            if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
-            geoWatchId = navigator.geolocation.watchPosition(
-                (pos) => {
-                    const { latitude, longitude } = pos.coords;
-                    updateUserPositionMarker(latitude, longitude);
-                    if (state.shareLocation) pushMyLocationToSupabase(latitude, longitude);
-                },
-                () => {},
-                { enableHighAccuracy: true, maximumAge: 10000 }
-            );
-        }
 
-        async function toggleShareLocation() {
-            state.shareLocation = !state.shareLocation;
-            try {
-                localStorage.setItem('student_offroad_share_loc', state.shareLocation ? '1' : '0');
-            } catch (e) {}
-            updateUserUI();
+            state.chat[room] = list.filter(m => m !== target);
+            renderChat(false);
+            showToast('Сообщение удалено', 'info');
 
-            if (state.shareLocation) {
-                startShareLocationWatch(true);
-                if (state.userPos) {
-                    await pushMyLocationToSupabase(state.userPos.lat, state.userPos.lng);
-                } else {
-                    await syncPlayerToSupabase();
-                }
-                showToast('Ваша геолокация теперь видна друзьям', 'success');
-            } else {
-                if (geoWatchId !== null && navigator.geolocation) {
-                    navigator.geolocation.clearWatch(geoWatchId);
-                    geoWatchId = null;
-                }
-                await syncPlayerToSupabase();
-                showToast('Трансляция геолокации выключена', 'info');
-            }
-        }
-
-        function toggleFriendsOnMap() {
-            state.showFriendsOnMap = !state.showFriendsOnMap;
-            renderFriendMarkers(true);
-            if (state.showFriendsOnMap) {
-                const active = getFriendsWithActiveLocation();
-                if (active.length === 0) {
-                    showToast('Сейчас никто из друзей не делится геолокацией', 'info');
-                } else {
-                    showToast(`Показано друзей на карте: ${active.length}`, 'success');
+            if (supabaseReady && supabaseClient) {
+                try {
+                    if (target.id !== undefined && target.id !== null) {
+                        await safeSupabaseDelete('chat', target.id);
+                    } else if (target.created_at) {
+                        await supabaseClient.from('chat').delete().eq('created_at', target.created_at).eq('room', room);
+                    }
+                } catch (err) {
+                    console.warn('Delete chat message error:', err);
                 }
             }
         }
