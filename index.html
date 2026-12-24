@@ -244,515 +244,30 @@
             <div class="absolute top-3 left-3 right-3 z-[400] flex flex-col gap-2 pointer-events-none">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <!-- Слои + Статус + Классы -->
-                    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar py-0.5">
-                        <!-- Переключатель слоёв -->
-                        <div class="flex items-center bg-slate-900/90 backdrop-blur-md border border-emerald-500/25 rounded-xl p-1 shadow-lg shrink-0">
-                            <button onclick="setMapLayer('yandex_map')" id="layer-btn-yandex_map" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Яндекс Схема</button>
-                            <button onclick="setMapLayer('yandex_sat')" id="layer-btn-yandex_sat" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Спутник</button>
-                            <button onclick="setMapLayer('topo')" id="layer-btn-topo" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Topo (AlpineQuest)</button>
-                            <button onclick="setMapLayer('osm')" id="layer-btn-osm" class="layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">OSM</button>
-                        </div>
+                    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full py-0.5">
+                        <!-- Тулбар выбора слоя карты -->
+                        <select id="layer-select" onchange="setMapLayer(this.value)" class="bg-slate-900/95 text-amber-300 border border-amber-500/40 rounded-xl px-2.5 py-1.5 text-[11px] font-bold focus:outline-none focus:border-amber-400 shadow-lg shrink-0">
+                            <option value="yandex_map" class="bg-slate-900 text-emerald-50">🗺️ Яндекс Схема</option>
+                            <option value="yandex_sat" class="bg-slate-900 text-emerald-50">🛰️ Спутник</option>
+                            <option value="topo" class="bg-slate-900 text-emerald-50">⛰️ Topo (AlpineQuest)</option>
+                            <option value="osm" class="bg-slate-900 text-emerald-50">📍 OSM</option>
+                        </select>
 
                         <!-- Фильтр статуса -->
-                        <select id="filter-status" onchange="renderMapMarkers(true)" class="bg-slate-900/90 text-emerald-50 border border-emerald-500/25 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-emerald-400 shadow-lg shrink-0">
+                        <select id="filter-status" onchange="renderMapMarkers(true)" class="bg-slate-900/95 text-emerald-50 border border-emerald-500/35 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-emerald-400 shadow-lg shrink-0">
                             <option value="all" class="bg-slate-900 text-emerald-50">Все статусы</option>
                             <option value="free" class="bg-slate-900 text-emerald-50">Свободна</option>
                             <option value="taken" class="bg-slate-900 text-emerald-50">На руках</option>
                             <option value="check" class="bg-slate-900 text-emerald-50">Проверка</option>
                         </select>
 
-                        <!-- Фильтр классов -->
-                        <div class="flex items-center bg-slate-900/90 backdrop-blur-md border border-emerald-500/25 rounded-xl p-1 shadow-lg shrink-0 gap-0.5">
-                            <button onclick="setClassFilter('all')" data-cls="all" class="cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Все</button>
-                            <button onclick="setClassFilter('Стандарт')" data-cls="Стандарт" class="cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Стандарт</button>
-                            <button onclick="setClassFilter('Стандарт +')" data-cls="Стандарт +" class="cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Стандарт +</button>
-                            <button onclick="setClassFilter('Модернизированный')" data-cls="Модернизированный" class="cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Модерн.</button>
-                            <button onclick="setClassFilter('Абсолютный')" data-cls="Абсолютный" class="cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">Абсолют</button>
-                        </div>
-                    </div>
-
-                    <!-- Правые кнопки сверху -->
-                    <div class="flex items-center gap-1.5 pointer-events-auto">
-                        <!-- Быстрые кнопки на телефоне для Друзей и Рейтинга -->
-                        <button onclick="switchTab('friends')" class="md:hidden relative flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 text-purple-200 border border-purple-500/30 rounded-xl px-2.5 py-1.5 text-[11px] font-bold shadow-lg">
-                            <i data-lucide="users" class="w-3.5 h-3.5 text-purple-400"></i>
-                            <span>Друзья</span>
-                            <span id="friends-badge-mobile" class="hidden px-1.5 py-0.2 bg-purple-500 text-white rounded-full text-[10px]">0</span>
-                        </button>
-                        <button onclick="switchTab('rating')" class="md:hidden flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 text-amber-200 border border-amber-500/30 rounded-xl px-2.5 py-1.5 text-[11px] font-bold shadow-lg">
-                            <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-400"></i>
-                        </button>
-
-                        <!-- Админ кнопка: добавить метку -->
-                        <button id="admin-add-tag-btn" onclick="openAdminTagModal(null)" class="hidden items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl px-3 py-1.5 text-xs font-extrabold shadow-lg transition">
-                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                            <span>+ Метка</span>
-                        </button>
-
-                        <!-- Правила / оффлайн -->
-                        <button onclick="openRulesModal()" class="flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 text-emerald-100 border border-emerald-500/25 rounded-xl px-3 py-1.5 text-[11px] font-semibold shadow-lg transition">
-                            <i data-lucide="book-open" class="w-3.5 h-3.5 text-emerald-400"></i>
-                            <span class="hidden sm:inline">Правила</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Плашка: активная взятая метка -->
-                <div id="held-tag-banner" class="hidden pointer-events-auto self-start bg-amber-500/15 backdrop-blur-md border border-amber-400/50 text-amber-100 rounded-xl px-3 py-2 text-xs shadow-lg flex items-center gap-2.5">
-                    <i data-lucide="flag" class="w-4 h-4 text-amber-400 shrink-0"></i>
-                    <span id="held-tag-text">У вас на руках метка</span>
-                    <button onclick="openPlaceHeldTagModal()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition">Поставить</button>
-                </div>
-
-                <!-- Плашка: просмотр трека на карте -->
-                <div id="active-track-banner" class="hidden pointer-events-auto self-start bg-sky-950/90 backdrop-blur-md border border-sky-400/40 text-sky-100 rounded-xl px-3 py-2 text-xs shadow-lg flex items-center gap-2.5">
-                    <i data-lucide="route" class="w-4 h-4 text-sky-400 shrink-0"></i>
-                    <span id="active-track-title" class="font-semibold truncate max-w-[200px] sm:max-w-xs">Трек</span>
-                    <button onclick="clearViewedTrack()" class="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-bold text-[11px]">Скрыть</button>
-                </div>
-            </div>
-
-            <!-- Панель записи GPS-трека (в стиле AlpineQuest) -->
-            <div id="track-recorder-panel" class="hidden absolute bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[410] w-[92%] max-w-md bg-slate-900/95 backdrop-blur-md border border-sky-500/40 rounded-2xl p-3.5 shadow-2xl">
-                <div class="flex items-center justify-between mb-2">
-                    <div class="flex items-center gap-2">
-                        <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Запись трека</span>
-                        <span id="rec-mini-summary" class="hidden text-[11px] font-mono text-emerald-300">0.00 км • 00:00:00</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button id="rec-mode-btn" onclick="toggleRecorderManualMode()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-slate-200 hover:border-sky-400 transition">
-                            Режим: GPS
-                        </button>
-                        <button id="rec-collapse-btn" onclick="toggleRecorderCollapse()" title="Свернуть / развернуть" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-sky-300 hover:border-sky-400 transition flex items-center gap-1">
-                            <i id="rec-collapse-icon" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                            <span id="rec-collapse-label">Свернуть</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="rec-body">
-                    <div class="grid grid-cols-3 gap-2 mb-3 text-center">
-                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                            <div class="text-[10px] text-slate-400">Время</div>
-                            <div id="rec-time" class="text-sm font-black text-white font-mono">00:00:00</div>
-                        </div>
-                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                            <div class="text-[10px] text-slate-400">Дистанция</div>
-                            <div id="rec-dist" class="text-sm font-black text-sky-400 font-mono">0.00 км</div>
-                        </div>
-                        <div class="bg-slate-950/80 rounded-xl p-2 border border-slate-800">
-                            <div class="text-[10px] text-slate-400">Точек</div>
-                            <div id="rec-pts" class="text-sm font-black text-emerald-400 font-mono">0</div>
-                        </div>
-                    </div>
-
-                    <p id="rec-hint" class="text-[11px] text-slate-400 mb-2.5 text-center">Двигайтесь по маршруту или включите «Клик по карте» для ручной прокладки.</p>
-
-                    <div class="flex items-center gap-2">
-                        <button id="rec-pause-btn" onclick="toggleRecorderPause()" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition">Пауза</button>
-                        <button onclick="openSaveTrackModal()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Стоп и сохранить</button>
-                        <button onclick="cancelTrackRecording()" class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition" title="Отменить">
-                            <i data-lucide="x" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Компактная подсказка долгого нажатия внизу слева -->
-            <div class="absolute bottom-20 md:bottom-4 left-3 z-[400] flex flex-col gap-1.5 pointer-events-none max-w-[70%]">
-                <div class="bg-slate-900/90 backdrop-blur-md border border-emerald-500/20 rounded-xl px-3 py-1.5 text-[11px] text-slate-200 shadow-lg w-fit">
-                    Удерживайте на карте (или ПКМ): SOS / поставить метку
-                </div>
-            </div>
-
-            <!-- Плавающие кнопки управления справа внизу -->
-            <div class="absolute bottom-20 md:bottom-5 right-3 z-[400] flex flex-col gap-2">
-                <!-- Показать друзей на карте -->
-                <button id="btn-friends-map" onclick="toggleFriendsOnMap()" title="Друзья на карте" class="relative w-12 h-12 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-purple-500/35 text-purple-300 shadow-xl flex items-center justify-center transition">
-                    <i data-lucide="users" class="w-5 h-5"></i>
-                    <span id="friends-online-map-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-purple-600 text-white text-[10px] font-extrabold flex items-center justify-center border border-slate-950">0</span>
-                </button>
-
-                <!-- Запись GPS-трека -->
-                <button id="btn-record-track" onclick="startOrToggleTrackRecorder()" title="Запись трека (AlpineQuest)" class="w-12 h-12 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/35 text-sky-300 shadow-xl flex items-center justify-center transition">
-                    <i data-lucide="route" class="w-5 h-5"></i>
-                </button>
-
-                <!-- Создать SOS -->
-                <button onclick="openSosModal()" title="Вызвать помощь SOS" class="w-12 h-12 rounded-2xl bg-red-600/90 hover:bg-red-500 border border-red-400/50 text-white shadow-xl flex items-center justify-center transition font-black text-xs">
-                    SOS
-                </button>
-
-                <!-- Моё местоположение -->
-                <button id="btn-locate-me" onclick="locateUserOnMap(true)" title="Моё местоположение" class="w-12 h-12 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/35 text-emerald-300 shadow-xl flex items-center justify-center transition">
-                    <i data-lucide="crosshair" class="w-5 h-5"></i>
-                </button>
-            </div>
-        </section>
-
-        <!-- ========== ВКЛАДКА 2: ПОМОЩЬ SOS ========== -->
-        <section id="tab-sos" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-4 border-b border-forest-700/60 flex items-center justify-between bg-forest-900/80 shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <i data-lucide="life-buoy" class="w-5 h-5 text-red-400"></i>
-                    <div>
-                        <h2 class="text-base font-extrabold text-white leading-tight">Помощь SOS</h2>
-                        <p class="text-[11px] text-emerald-200/60">Заявки автоматически исчезают через 24 часа</p>
-                    </div>
-                </div>
-                <button onclick="openSosModal()" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-lg flex items-center gap-1.5 transition">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Нужна помощь</span>
-                </button>
-            </div>
-            <div id="sos-list-container" class="flex-1 overflow-y-auto custom-scroll p-4 pb-24 md:pb-6 space-y-3 max-w-3xl w-full mx-auto"></div>
-        </section>
-
-        <!-- ========== ВКЛАДКА 3: ТРЕКИ ========== -->
-        <section id="tab-tracks" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-4 border-b border-forest-700/60 bg-forest-900/80 shrink-0 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                        <i data-lucide="route" class="w-5 h-5 text-sky-400"></i>
-                        <div>
-                            <h2 class="text-base font-extrabold text-white leading-tight">Маршруты и треки</h2>
-                            <p class="text-[11px] text-emerald-200/60">Записывайте треки и экспортируйте в .GPX для AlpineQuest</p>
-                        </div>
-                    </div>
-                    <button onclick="switchTab('map'); startOrToggleTrackRecorder(true);" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-lg flex items-center gap-1.5 transition">
-                        <i data-lucide="radio" class="w-4 h-4"></i>
-                        <span>Записать трек</span>
-                    </button>
-                </div>
-
-                <!-- Поиск, фильтры и сортировка треков -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <input id="tracks-search" type="text" oninput="renderTracksList()" placeholder="Поиск по названию, экипажу..." class="flex-1 min-w-[160px] bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-sky-400">
-
-                    <select id="tracks-filter-cls" onchange="renderTracksList()" class="bg-forest-950 border border-forest-700 rounded-xl px-2.5 py-2 text-xs text-emerald-50 focus:outline-none focus:border-sky-400">
-                        <option value="all">Все классы</option>
-                        <option value="Стандарт">Стандарт</option>
-                        <option value="Стандарт +">Стандарт +</option>
-                        <option value="Модернизированный">Модернизированный</option>
-                        <option value="Абсолютный">Абсолютный</option>
-                    </select>
-
-                    <select id="tracks-sort" onchange="renderTracksList()" class="bg-forest-950 border border-forest-700 rounded-xl px-2.5 py-2 text-xs text-emerald-50 focus:outline-none focus:border-sky-400">
-                        <option value="newest">Сначала новые</option>
-                        <option value="longest">Самые длинные</option>
-                        <option value="shortest">Самые короткие</option>
-                        <option value="duration">По длительности</option>
-                        <option value="name">По названию (А-Я)</option>
-                    </select>
-
-                    <label class="flex items-center gap-1.5 bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-xs text-emerald-100 cursor-pointer">
-                        <input id="tracks-only-mine" type="checkbox" onchange="renderTracksList()" class="accent-sky-500">
-                        <span>Только мои</span>
-                    </label>
-                </div>
-            </div>
-
-            <div id="tracks-list-container" class="flex-1 overflow-y-auto custom-scroll p-4 pb-24 md:pb-6 space-y-3 max-w-4xl w-full mx-auto"></div>
-        </section>
-
-        <!-- ========== ВКЛАДКА 4: ДРУЗЬЯ И ГЕОЛОКАЦИЯ ========== -->
-        <section id="tab-friends" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-4 border-b border-forest-700/60 bg-forest-900/80 shrink-0 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                        <i data-lucide="users" class="w-5 h-5 text-purple-400"></i>
-                        <div>
-                            <h2 class="text-base font-extrabold text-white leading-tight">Друзья и геопозиция</h2>
-                            <p class="text-[11px] text-emerald-200/60">Видьте друзей на карте в реальном времени</p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <button id="share-loc-toggle-btn" onclick="toggleShareLocation()" class="px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition">
-                            <i data-lucide="radar" class="w-4 h-4"></i>
-                            <span id="share-loc-label">Делиться GPS: ВЫКЛ</span>
-                        </button>
-                        <button onclick="switchTab('map'); if(!state.showFriendsOnMap) toggleFriendsOnMap();" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
-                            <i data-lucide="map-pin" class="w-4 h-4"></i>
-                            <span>На карте</span>
-                        </button>
-                    </div>
-                </div>
-
-                <input id="friends-search-input" type="text" oninput="renderFriendsTab()" placeholder="Найти экипаж по позывному или автомобилю..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-purple-400">
-            </div>
-
-            <div id="friends-content-container" class="flex-1 overflow-y-auto custom-scroll p-4 pb-24 md:pb-6 space-y-5 max-w-3xl w-full mx-auto"></div>
-        </section>
-
-        <!-- ========== ВКЛАДКА 5: РЕЙТИНГ ========== -->
-        <section id="tab-rating" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-4 border-b border-forest-700/60 flex items-center justify-between bg-forest-900/80 shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <i data-lucide="trophy" class="w-5 h-5 text-amber-400"></i>
-                    <div>
-                        <h2 class="text-base font-extrabold text-white leading-tight">Рейтинг экипажей</h2>
-                        <p class="text-[11px] text-emerald-200/60">Очки за взятие и установку трофи-меток</p>
-                    </div>
-                </div>
-            </div>
-            <div id="rating-list-container" class="flex-1 overflow-y-auto custom-scroll p-4 pb-24 md:pb-6 space-y-2.5 max-w-3xl w-full mx-auto"></div>
-        </section>
-
-        <!-- ========== ВКЛАДКА 6: ЧАТ КЛУБА ========== -->
-        <section id="tab-chat" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-3.5 border-b border-forest-700/60 bg-forest-900/80 shrink-0 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="message-square" class="w-5 h-5 text-emerald-400"></i>
-                    <h2 class="text-base font-extrabold text-white">Чат клуба</h2>
-                </div>
-                <div class="flex items-center gap-1 bg-forest-950 p-1 rounded-xl border border-forest-700/70">
-                    <button onclick="switchChatRoom('general')" data-room="general" class="chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition">Общий</button>
-                    <button onclick="switchChatRoom('sos_chat')" data-room="sos_chat" class="chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition">SOS</button>
-                    <button onclick="switchChatRoom('routes')" data-room="routes" class="chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition">Маршруты</button>
-                </div>
-            </div>
-
-            <div id="chat-messages" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-3"></div>
-
-            <form onsubmit="return sendChatMessage(event)" class="p-3 pb-20 md:pb-3 border-t border-forest-700/60 bg-forest-900/90 flex items-center gap-2 shrink-0">
-                <input id="chat-input" type="text" autocomplete="off" placeholder="Написать сообщение..." class="flex-1 bg-forest-950 border border-forest-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emerald-400">
-                <button type="submit" class="w-11 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg transition shrink-0">
-                    <i data-lucide="send" class="w-4 h-4"></i>
-                </button>
-            </form>
-        </section>
-
-        <!-- ========== ВКЛАДКА 7: ПРОФИЛЬ И АВТО ========== -->
-        <section id="tab-profile" class="tab-section hidden flex-1 flex-col h-full overflow-hidden bg-forest-950">
-            <div class="p-4 border-b border-forest-700/60 bg-forest-900/80 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <i data-lucide="user-circle" class="w-5 h-5 text-emerald-400"></i>
-                    <h2 class="text-base font-extrabold text-white">Профиль и автомобиль</h2>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="switchTab('friends')" class="md:hidden px-3 py-1.5 rounded-xl bg-purple-600/25 border border-purple-500/40 text-purple-200 text-xs font-bold">Друзья</button>
-                    <button onclick="logoutCrew()" class="px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition">Выйти</button>
-                </div>
-            </div>
-
-            <div class="flex-1 overflow-y-auto custom-scroll p-4 pb-24 md:pb-8 space-y-4 max-w-3xl w-full mx-auto">
-                <!-- Карточка экипажа + Аватар -->
-                <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
-                    <div class="relative shrink-0">
-                        <div id="profile-avatar-box" class="w-20 h-20 rounded-2xl bg-forest-800 border-2 border-emerald-500/50 flex items-center justify-center text-xl font-black text-emerald-300 overflow-hidden shadow-lg">
-                            4×4
-                        </div>
-                        <label class="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center cursor-pointer shadow-lg transition" title="Загрузить аватарку">
-                            <i data-lucide="camera" class="w-4 h-4"></i>
-                            <input type="file" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
-                        </label>
-                    </div>
-                    <div class="flex-1 text-center sm:text-left min-w-0">
-                        <div class="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                            <h3 id="profile-nick" class="text-lg font-black text-white">Экипаж</h3>
-                            <span id="profile-admin-pill" class="hidden px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40">Администратор</span>
-                        </div>
-                        <p id="profile-email" class="text-xs text-emerald-200/60 mt-0.5"></p>
-                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2.5">
-                            <span id="profile-class-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">Стандарт +</span>
-                            <span id="profile-points-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">0 очков</span>
-                            <span id="profile-tracks-stat" class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-bold">0 треков • 0 км</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Подписать автомобиль -->
-                <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-4 space-y-3">
-                    <h4 class="text-sm font-extrabold text-white flex items-center gap-2">
-                        <i data-lucide="car" class="w-4 h-4 text-emerald-400"></i>
-                        <span>Подписать автомобиль</span>
-                    </h4>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[11px] text-emerald-200/70 mb-1">Название автомобиля</label>
-                            <input id="profile-car-input" type="text" placeholder="Например: УАЗ Хантер 33 MT" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] text-emerald-200/70 mb-1">Госномер / Бортовой</label>
-                            <input id="profile-plate-input" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                        </div>
-                    </div>
-                    <button onclick="saveProfileVehicle()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">Сохранить данные авто</button>
-                </div>
-
-                <!-- Детальный калькулятор класса автомобиля -->
-                <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-4 space-y-3.5">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-extrabold text-white flex items-center gap-2">
-                            <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
-                            <span>Классификация автомобиля</span>
-                        </h4>
-                        <span id="calc-result-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-extrabold">Стандарт</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <div>
-                            <label class="block text-emerald-200/70 mb-1">Размер колёс</label>
-                            <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                                <option value="0">До 29" (штатные)</option>
-                                <option value="1">29" – 31"</option>
-                                <option value="2">31" – 33"</option>
-                                <option value="4">33" – 35"</option>
-                                <option value="6">35" – 37"</option>
-                                <option value="8">Более 37" / ТР-3</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-emerald-200/70 mb-1">Тип резины</label>
-                            <select id="calc-tires" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                                <option value="0">Шоссейная / АТ</option>
-                                <option value="2">Грязевая МТ</option>
-                                <option value="4">Экстремальная ХТ (Simex / Bogger)</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-emerald-200/70 mb-1">Лифт подвески / кузова</label>
-                            <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                                <option value="0">Нет (сток)</option>
-                                <option value="1">До 50 мм</option>
-                                <option value="2">50 – 100 мм</option>
-                                <option value="3">Более 100 мм / порталы</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-emerald-200/70 mb-1">Лебёдка</label>
-                            <select id="calc-winch" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                                <option value="0">Нет</option>
-                                <option value="2">1 лебёдка</option>
-                                <option value="4">2 лебёдки / механика</option>
-                            </select>
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="block text-emerald-200/70 mb-1">Блокировки дифференциалов</label>
-                            <select id="calc-locks" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                                <option value="0">Нет (только межосевая)</option>
-                                <option value="1">Задняя блокировка</option>
-                                <option value="2">Передняя блокировка</option>
-                                <option value="3">Обе межколёсные блокировки</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3 text-xs pt-1">
-                        <label class="flex items-center gap-2 bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 cursor-pointer">
-                            <input id="calc-snorkel" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500">
-                            <span>Шноркель</span>
-                        </label>
-                        <label class="flex items-center gap-2 bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 cursor-pointer">
-                            <input id="calc-bumper" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500">
-                            <span>Силовой обвес</span>
-                        </label>
-                        <label class="flex items-center gap-2 bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 cursor-pointer">
-                            <input id="calc-cage" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500">
-                            <span>Каркас безопасности</span>
-                        </label>
-                    </div>
-
-                    <div class="flex items-center justify-between pt-2 border-t border-forest-800">
-                        <span id="calc-score-text" class="text-xs text-emerald-200/70">Индекс подготовки: 0 баллов</span>
-                        <button onclick="applyCalculatedClass()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">Применить класс</button>
-                    </div>
-                </div>
-
-                <!-- Мои записанные маршруты в профиле -->
-                <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-extrabold text-white flex items-center gap-2">
-                            <i data-lucide="route" class="w-4 h-4 text-sky-400"></i>
-                            <span>Мои маршруты</span>
-                        </h4>
-                        <button onclick="switchTab('tracks')" class="text-xs font-bold text-sky-400 hover:text-sky-300">Все треки →</button>
-                    </div>
-                    <div id="profile-tracks-list" class="space-y-2"></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== НИЖНЯЯ НАВИГАЦИЯ (МОБИЛЬНАЯ) ==================== -->
-        <nav class="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-forest-900/95 backdrop-blur-md border-t border-forest-700/70 z-[450] flex items-center justify-around px-1">
-            <button onclick="switchTab('map')" data-nav="map" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl text-[10px] font-bold text-emerald-200/70">
-                <i data-lucide="map" class="w-5 h-5"></i>
-                <span>Карта</span>
-            </button>
-            <button onclick="switchTab('sos')" data-nav="sos" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl text-[10px] font-bold text-emerald-200/70">
-                <i data-lucide="life-buoy" class="w-5 h-5"></i>
-                <span>SOS</span>
-                <span id="sos-badge-mobile" class="absolute top-1 right-1 px-1.5 min-w-[16px] text-[9px] font-black rounded-full bg-red-600 text-white text-center">0</span>
-            </button>
-            <button onclick="switchTab('tracks')" data-nav="tracks" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl text-[10px] font-bold text-emerald-200/70">
-                <i data-lucide="route" class="w-5 h-5"></i>
-                <span>Треки</span>
-            </button>
-            <button onclick="switchTab('chat')" data-nav="chat" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl text-[10px] font-bold text-emerald-200/70">
-                <i data-lucide="message-square" class="w-5 h-5"></i>
-                <span>Чат</span>
-                <span id="chat-badge-mobile" class="hidden absolute top-1 right-0.5 px-1.5 min-w-[16px] text-[9px] font-black rounded-full bg-emerald-500 text-forest-950 text-center">0</span>
-            </button>
-            <button onclick="switchTab('profile')" data-nav="profile" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl text-[10px] font-bold text-emerald-200/70">
-                <i data-lucide="user-circle" class="w-5 h-5"></i>
-                <span>Профиль</span>
-            </button>
-        </nav>
-    </main>
-
-    <!-- ==================== МОДАЛЬНОЕ ОКНО: АВТОРИЗАЦИЯ ==================== -->
-    <div id="auth-modal" class="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scroll bg-forest-900 border border-emerald-500/30 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg">
-                    <i data-lucide="compass" class="w-7 h-7 text-white"></i>
-                </div>
-                <div>
-                    <h2 class="text-lg font-black text-white leading-tight">Вход в Student Offroad</h2>
-                    <p class="text-xs text-emerald-200/70">Нижний Новгород • Трофи-клуб 4×4</p>
-                </div>
-            </div>
-
-            <!-- Переключатель Вход / Регистрация -->
-            <div class="grid grid-cols-2 gap-1 bg-forest-950 p-1 rounded-xl border border-forest-700/70">
-                <button type="button" id="auth-tab-login" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white">Вход по почте</button>
-                <button type="button" id="auth-tab-register" onclick="setAuthMode('register')" class="py-2 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white">Регистрация</button>
-            </div>
-
-            <form onsubmit="return submitCrewLogin(event)" class="space-y-3">
-                <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Электронная почта (Email) *</label>
-                    <input id="login-email" type="email" required placeholder="name@gmail.com" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                </div>
-
-                <div id="auth-register-fields" class="hidden space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Позывной экипажа *</label>
-                        <input id="login-nick" type="text" placeholder="Например: Лесник52" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Автомобиль</label>
-                            <input id="login-car" type="text" placeholder="УАЗ / Нива / Джимни" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Госномер / Борт</label>
-                            <input id="login-plate" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Класс подготовки</label>
-                        <select id="login-class" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                            <option value="Стандарт">Стандарт</option>
-                            <option value="Стандарт +" selected>Стандарт +</option>
-                            <option value="Модернизированный">Модернизированный</option>
-                            <option value="Абсолютный">Абсолютный</option>
+                        <!-- Тулбар выбора класса техники -->
+                        <select id="class-select" onchange="setClassFilter(this.value)" class="bg-slate-900/95 text-emerald-300 border border-emerald-500/40 rounded-xl px-2.5 py-1.5 text-[11px] font-bold focus:outline-none focus:border-emerald-400 shadow-lg shrink-0">
+                            <option value="all" class="bg-slate-900 text-emerald-50">🚙 Все классы</option>
+                            <option value="Стандарт" class="bg-slate-900 text-emerald-50">Стандарт</option>
+                            <option value="Стандарт +" class="bg-slate-900 text-emerald-50">Стандарт +</option>
+                            <option value="Модернизированный" class="bg-slate-900 text-emerald-50">Модернизированный</option>
+                            <option value="Абсолютный" class="bg-slate-900 text-emerald-50">Абсолютный</option>
                         </select>
                     </div>
                 </div>
@@ -1802,8 +1317,13 @@
             setMapLayer('yandex_map');
             setClassFilter('all');
 
+            // Сразу показываем стартовые точки, не дожидаясь ответа сети
+            if (state.tags.length === 0) state.tags = [...SEED_TAGS];
+            renderMapMarkers(true);
+
             // ПКМ на карте -> меню действий
             map.on('contextmenu', (e) => {
+                if (e.originalEvent) e.originalEvent.preventDefault();
                 openMapActionModal(e.latlng.lat, e.latlng.lng);
             });
 
@@ -1814,37 +1334,54 @@
                 }
             });
 
-            // Долгое нажатие на сенсорном экране (мобильный)
+            // Долгое нажатие на карте (телефон touch + ПК мышь)
             let pressTimer = null;
             let pressStartPt = null;
             const mapEl = document.getElementById('map');
 
-            mapEl.addEventListener('touchstart', (ev) => {
-                if (ev.touches.length !== 1) {
-                    clearTimeout(pressTimer);
-                    return;
-                }
-                const t = ev.touches[0];
-                pressStartPt = { x: t.clientX, y: t.clientY };
+            const startLongPress = (clientX, clientY) => {
+                pressStartPt = { x: clientX, y: clientY };
                 clearTimeout(pressTimer);
                 pressTimer = setTimeout(() => {
                     const rect = mapEl.getBoundingClientRect();
                     const containerPoint = L.point(pressStartPt.x - rect.left, pressStartPt.y - rect.top);
                     const latlng = map.containerPointToLatLng(containerPoint);
                     openMapActionModal(latlng.lat, latlng.lng);
-                }, 580);
-            }, { passive: true });
+                }, 550);
+            };
 
-            mapEl.addEventListener('touchmove', (ev) => {
-                if (!pressStartPt || ev.touches.length !== 1) return;
-                const t = ev.touches[0];
-                if (Math.hypot(t.clientX - pressStartPt.x, t.clientY - pressStartPt.y) > 12) {
+            const moveLongPress = (clientX, clientY) => {
+                if (!pressStartPt) return;
+                if (Math.hypot(clientX - pressStartPt.x, clientY - pressStartPt.y) > 12) {
                     clearTimeout(pressTimer);
                 }
-            }, { passive: true });
+            };
 
-            mapEl.addEventListener('touchend', () => clearTimeout(pressTimer), { passive: true });
-            mapEl.addEventListener('touchcancel', () => clearTimeout(pressTimer), { passive: true });
+            const cancelLongPress = () => {
+                clearTimeout(pressTimer);
+                pressStartPt = null;
+            };
+
+            mapEl.addEventListener('touchstart', (ev) => {
+                if (ev.touches.length !== 1) { cancelLongPress(); return; }
+                startLongPress(ev.touches[0].clientX, ev.touches[0].clientY);
+            }, { passive: true, capture: true });
+
+            mapEl.addEventListener('touchmove', (ev) => {
+                if (ev.touches.length !== 1) return;
+                moveLongPress(ev.touches[0].clientX, ev.touches[0].clientY);
+            }, { passive: true, capture: true });
+
+            mapEl.addEventListener('touchend', cancelLongPress, { passive: true, capture: true });
+            mapEl.addEventListener('touchcancel', cancelLongPress, { passive: true, capture: true });
+
+            mapEl.addEventListener('mousedown', (ev) => {
+                if (ev.button !== 0) return;
+                startLongPress(ev.clientX, ev.clientY);
+            }, { capture: true });
+            mapEl.addEventListener('mousemove', (ev) => moveLongPress(ev.clientX, ev.clientY), { capture: true });
+            mapEl.addEventListener('mouseup', cancelLongPress, { capture: true });
+            mapEl.addEventListener('mouseleave', cancelLongPress, { capture: true });
 
             window.addEventListener('resize', () => {
                 if (map) map.invalidateSize();
@@ -1883,13 +1420,8 @@
                 map.invalidateSize();
             }
 
-            document.querySelectorAll('.layer-btn').forEach(btn => {
-                btn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
-            });
-            const activeBtn = document.getElementById('layer-btn-' + layerId);
-            if (activeBtn) {
-                activeBtn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950 shadow';
-            }
+            const layerSel = document.getElementById('layer-select');
+            if (layerSel && layerSel.value !== layerId) layerSel.value = layerId;
 
             // Гарантируем единую WGS-84 позицию маркеров независимо от слоя
             if (state.userPos) updateUserPositionMarker(state.userPos.lat, state.userPos.lng);
@@ -1900,12 +1432,8 @@
 
         function setClassFilter(cls) {
             state.classFilter = cls;
-            document.querySelectorAll('.cls-filter-btn').forEach(btn => {
-                const active = btn.dataset.cls === cls;
-                btn.className = active
-                    ? 'cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-emerald-600 text-white shadow'
-                    : 'cls-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
-            });
+            const clsSel = document.getElementById('class-select');
+            if (clsSel && clsSel.value !== cls) clsSel.value = cls;
             renderMapMarkers(true);
         }
 
