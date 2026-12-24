@@ -717,8 +717,8 @@
 
             <form onsubmit="return submitCrewLogin(event)" class="space-y-3">
                 <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Email (для синхронизации и прав админа)</label>
-                    <input id="login-email" type="email" required placeholder="name@gmail.com" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Email (необязательно; нужен для прав админа)</label>
+                    <input id="login-email" type="email" placeholder="name@gmail.com" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Позывной экипажа *</label>
@@ -726,233 +726,13 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Автомобиль</label>
-                        <input id="login-car" type="text" placeholder="Нива / УАЗ / Patrol" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Госномер (необяз.)</label>
-                        <input id="login-plate" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Класс подготовки</label>
-                    <select id="login-class" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                        <option value="Стандарт">Стандарт</option>
-                        <option value="Стандарт +" selected>Стандарт +</option>
-                        <option value="Модернизированный">Модернизированный</option>
-                        <option value="Абсолютный">Абсолютный</option>
-                    </select>
-                </div>
-
-                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/60 transition mt-2">
-                    Войти на карту
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- ==================== МОДАЛЬНОЕ ОКНО: МЕНЮ ДОЛГОГО НАЖАТИЯ ==================== -->
-    <div id="map-action-modal" class="hidden fixed inset-0 z-[900] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-forest-900 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl space-y-3">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-extrabold text-white">Действие в точке</h3>
-                <button onclick="closeMapActionModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <p id="map-action-coords" class="text-xs font-mono text-emerald-300/80 bg-forest-950 rounded-xl px-3 py-2 border border-forest-800"></p>
-
-            <div class="space-y-2 pt-1">
-                <button id="map-action-place-tag-btn" onclick="triggerPlaceHeldTagFromContext()" class="hidden w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 transition">
-                    <i data-lucide="flag" class="w-4 h-4"></i>
-                    <span id="map-action-place-tag-label">Поставить взятую метку здесь</span>
-                </button>
-
-                <button onclick="triggerSosFromContext()" class="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition">
-                    <i data-lucide="life-buoy" class="w-4 h-4"></i>
-                    <span>Создать точку SOS здесь</span>
-                </button>
-
-                <button id="map-action-admin-add-btn" onclick="triggerAdminTagFromContext()" class="hidden w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition">
-                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>+ Новая метка (Админ)</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================== МОДАЛЬНОЕ ОКНО: КАРТОЧКА МЕТКИ ==================== -->
-    <div id="tag-detail-modal" class="hidden fixed inset-0 z-[900] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-forest-900 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto custom-scroll space-y-4">
-            <div class="flex items-start justify-between gap-2">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h3 id="tag-modal-title" class="text-lg font-black text-white">Метка #1</h3>
-                        <span id="tag-modal-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"></span>
-                    </div>
-                    <p id="tag-modal-class" class="text-xs text-amber-300 font-semibold mt-0.5"></p>
-                </div>
-                <button onclick="closeTagDetailModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div class="bg-forest-950 rounded-2xl p-3 border border-forest-800 space-y-1.5 text-xs">
-                <div class="flex items-center justify-between">
-                    <span class="text-emerald-200/60">Координаты:</span>
-                    <button onclick="copySelectedTagCoords()" class="font-mono text-emerald-300 hover:text-white flex items-center gap-1">
-                        <span id="tag-modal-coords"></span>
-                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    </button>
-                </div>
-                <div id="tag-modal-holder-row" class="hidden flex items-center justify-between">
-                    <span class="text-emerald-200/60">У экипажа:</span>
-                    <span id="tag-modal-holder" class="font-bold text-amber-300"></span>
-                </div>
-                <p id="tag-modal-desc" class="text-emerald-100/90 pt-1 leading-relaxed"></p>
-            </div>
-
-            <div id="tag-modal-photo-wrap" class="hidden">
-                <img id="tag-modal-photo" src="" alt="Фото метки" class="w-full h-48 object-cover rounded-2xl border border-forest-700">
-            </div>
-
-            <!-- Форма действия с меткой (взять / поставить) -->
-            <div id="tag-action-box" class="space-y-3 pt-2 border-t border-forest-800">
-                <div id="tag-place-fields" class="hidden space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-bold text-emerald-200">Новые координаты установки</label>
-                        <button type="button" onclick="fillGpsInto('tag-place-lat', 'tag-place-lng')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-[11px] font-bold flex items-center gap-1">
-                            <i data-lucide="crosshair" class="w-3 h-3"></i>
-                            <span>Мои GPS</span>
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input id="tag-place-lat" type="number" step="0.000001" placeholder="Широта" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-xs text-white font-mono">
-                        <input id="tag-place-lng" type="number" step="0.000001" placeholder="Долгота" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-xs text-white font-mono">
-                    </div>
-                    <textarea id="tag-place-desc" rows="2" placeholder="Описание проезда / ориентир..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-xs text-white placeholder-emerald-200/40"></textarea>
+                    <label class="block text-emerald-200/80 font-semibold mb-1">Что случилось? (необязательно)</label>
+                    <textarea id="sos-problem" rows="3" placeholder="Сидим на мостах в колее, нужна лебёдка / порвали полуось..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1.5">Фотоподтверждение (камера или галерея)</label>
-                    <label class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-forest-950 border border-dashed border-emerald-500/40 hover:border-emerald-400 text-xs font-semibold text-emerald-300 cursor-pointer transition">
-                        <i data-lucide="image-plus" class="w-4 h-4"></i>
-                        <span id="tag-photo-label">Выбрать фото из галереи или камеры</span>
-                        <input id="tag-action-photo" type="file" accept="image/*" onchange="handleTagPhotoSelect(event)" class="hidden">
-                    </label>
-                    <img id="tag-action-photo-preview" src="" alt="Превью" class="hidden mt-2 w-full h-36 object-cover rounded-xl border border-forest-700">
-                </div>
-
-                <button id="tag-action-submit-btn" onclick="submitTagAction()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition">
-                    Взять метку
-                </button>
-            </div>
-
-            <!-- Админ-действия с меткой -->
-            <div id="tag-admin-actions" class="hidden flex items-center gap-2 pt-2 border-t border-forest-800">
-                <button onclick="openAdminTagModal(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">Редактировать</button>
-                <button onclick="confirmDeleteTag(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-bold transition">Удалить метку</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================== МОДАЛЬНОЕ ОКНО: АДМИН РЕДАКТОР МЕТКИ ==================== -->
-    <div id="admin-tag-modal" class="hidden fixed inset-0 z-[950] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-forest-900 border border-amber-500/40 rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto custom-scroll">
-            <div class="flex items-center justify-between">
-                <h3 id="admin-tag-modal-title" class="text-base font-black text-amber-300">Новая метка (Админ)</h3>
-                <button onclick="closeAdminTagModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-
-            <form onsubmit="return submitAdminTagForm(event)" class="space-y-3 text-xs">
-                <input id="admin-tag-id" type="hidden">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block text-emerald-200/70 mb-1">Номер метки *</label>
-                        <input id="admin-tag-number" type="number" required placeholder="101" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                    </div>
-                    <div>
-                        <label class="block text-emerald-200/70 mb-1">Класс *</label>
-                        <select id="admin-tag-cls" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                            <option value="Стандарт">Стандарт</option>
-                            <option value="Стандарт +">Стандарт +</option>
-                            <option value="Модернизированный">Модернизированный</option>
-                            <option value="Абсолютный">Абсолютный</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-emerald-200/70 mb-1">Статус</label>
-                    <select id="admin-tag-status" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                        <option value="free">Свободна</option>
-                        <option value="taken">На руках</option>
-                        <option value="check">На проверке</option>
-                    </select>
-                </div>
-
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="text-emerald-200/70">Координаты (Широта / Долгота) *</label>
-                        <button type="button" onclick="fillGpsInto('admin-tag-lat', 'admin-tag-lng')" class="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1">
-                            <i data-lucide="crosshair" class="w-3 h-3"></i> Мои GPS
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input id="admin-tag-lat" type="number" step="0.000001" required placeholder="56.3269" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                        <input id="admin-tag-lng" type="number" step="0.000001" required placeholder="44.0059" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-emerald-200/70 mb-1">Описание / ориентир</label>
-                    <textarea id="admin-tag-desc" rows="3" placeholder="Лесная просека, брод, точка на дереве..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white"></textarea>
-                </div>
-
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">
-                    Сохранить метку
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- ==================== МОДАЛЬНОЕ ОКНО: СОЗДАТЬ SOS ==================== -->
-    <div id="sos-modal" class="hidden fixed inset-0 z-[920] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-forest-900 border border-red-500/40 rounded-3xl p-5 shadow-2xl space-y-3.5">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2 text-red-400">
-                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-                    <h3 class="text-base font-black text-white">Сигнал помощи SOS</h3>
-                </div>
-                <button onclick="closeSosModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-
-            <form onsubmit="return submitSosForm(event)" class="space-y-3 text-xs">
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="text-emerald-200/80 font-semibold">Координаты *</label>
-                        <button type="button" onclick="fillGpsInto('sos-lat', 'sos-lng')" class="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1">
-                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Подставить мои GPS
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input id="sos-lat" type="number" step="0.000001" required placeholder="56.3269" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                        <input id="sos-lng" type="number" step="0.000001" required placeholder="44.0059" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Что случилось? *</label>
-                    <textarea id="sos-problem" rows="3" required placeholder="Сидим на мостах в колее, нужна лебёдка / порвали полуось..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Контакт для связи (телефон / Telegram) *</label>
-                    <input id="sos-contact" type="text" required placeholder="+7 900 123-45-67 или @nick" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35">
+                    <label class="block text-emerald-200/80 font-semibold mb-1">Контакт для связи (необязательно)</label>
+                    <input id="sos-contact" type="text" placeholder="+7 900 123-45-67 или @nick" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35">
                 </div>
 
                 <button type="submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm shadow-lg transition">
@@ -1216,6 +996,30 @@
             } catch (e) {
                 return false;
             }
+        }
+
+        // Умная запись в Supabase: автоматически исключает колонки, которых ещё нет в схеме таблицы
+        async function safeSupabaseWrite(table, mode, payload, conflictCol = 'id') {
+            if (!supabaseReady || !supabaseClient) return { error: null };
+            const cleanPayload = { ...payload };
+            for (let attempt = 0; attempt < 10; attempt++) {
+                let res;
+                if (mode === 'insert') {
+                    res = await supabaseClient.from(table).insert(cleanPayload);
+                } else {
+                    res = await supabaseClient.from(table).upsert(cleanPayload, { onConflict: conflictCol });
+                }
+                if (!res.error) return res;
+                const msg = res.error.message || '';
+                const match = msg.match(/Could not find the '([^']+)' column/i);
+                if (match && match[1] && Object.prototype.hasOwnProperty.call(cleanPayload, match[1])) {
+                    console.warn(`Supabase [${table}]: пропускаю отсутствующую колонку "${match[1]}"`);
+                    delete cleanPayload[match[1]];
+                    continue;
+                }
+                return res;
+            }
+            return { error: { message: 'Слишком много несовпадающих колонок в таблице ' + table } };
         }
 
         // ===================== TOAST И ПЛАШКИ УВЕДОМЛЕНИЙ =====================
@@ -2034,7 +1838,7 @@
             // Отправка в Supabase
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('tags').upsert({
+                    const { error } = await safeSupabaseWrite('tags', 'upsert', {
                         id: tag.id,
                         number: tag.number,
                         lat: tag.lat,
@@ -2045,7 +1849,7 @@
                         holder: tag.holder || '',
                         photo: tag.photo || '',
                         updated_at: tag.updated_at || Date.now()
-                    }, { onConflict: 'id' });
+                    }, 'id');
 
                     if (error) showToast('Ошибка сохранения метки: ' + error.message, 'error');
                     await syncPlayerToSupabase();
@@ -2125,7 +1929,7 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('tags').upsert(tagObj, { onConflict: 'id' });
+                    const { error } = await safeSupabaseWrite('tags', 'upsert', tagObj, 'id');
                     if (error) showToast('Ошибка базы: ' + error.message, 'error');
                 } catch (err) {
                     console.error('Admin tag upsert error:', err);
@@ -2202,11 +2006,11 @@
             if (e && e.preventDefault) e.preventDefault();
             const lat = parseFloat(document.getElementById('sos-lat')?.value);
             const lng = parseFloat(document.getElementById('sos-lng')?.value);
-            const problem = (document.getElementById('sos-problem')?.value || '').trim();
-            const contact = (document.getElementById('sos-contact')?.value || '').trim();
+            const problem = (document.getElementById('sos-problem')?.value || '').trim() || 'Нужна помощь на маршруте';
+            const contact = (document.getElementById('sos-contact')?.value || '').trim() || 'Не указан';
 
-            if (!Number.isFinite(lat) || !Number.isFinite(lng) || !problem) {
-                showToast('Укажите координаты и опишите проблему', 'warning');
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+                showToast('Укажите корректные координаты точки SOS', 'warning');
                 return false;
             }
 
@@ -2231,7 +2035,7 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('sos').upsert(sosItem, { onConflict: 'id' });
+                    const { error } = await safeSupabaseWrite('sos', 'upsert', sosItem, 'id');
                     if (error) showToast('Ошибка отправки SOS: ' + error.message, 'error');
                 } catch (err) {
                     console.error('Supabase SOS insert error:', err);
@@ -2573,7 +2377,7 @@
             if (supabaseReady && supabaseClient) {
                 try {
                     const { _unsynced, ...dbTrack } = trackObj;
-                    const { error } = await supabaseClient.from('tracks').upsert(dbTrack, { onConflict: 'id' });
+                    const { error } = await safeSupabaseWrite('tracks', 'upsert', dbTrack, 'id');
                     if (error) {
                         console.warn('Supabase tracks save warning:', error.message);
                     } else {
@@ -2977,7 +2781,7 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('friendships').upsert(req, { onConflict: 'id' });
+                    const { error } = await safeSupabaseWrite('friendships', 'upsert', req, 'id');
                     if (error) showToast('Ошибка отправки заявки: ' + error.message, 'error');
                 } catch (e) {}
             }
@@ -3231,7 +3035,7 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('chat').insert({
+                    const { error } = await safeSupabaseWrite('chat', 'insert', {
                         room: msg.room,
                         uid: msg.uid,
                         nick: msg.nick,
@@ -3279,7 +3083,7 @@
                     payload.last_lat = state.userPos.lat;
                     payload.last_lng = state.userPos.lng;
                 }
-                const { error } = await supabaseClient.from('players').upsert(payload, { onConflict: 'uid' });
+                const { error } = await safeSupabaseWrite('players', 'upsert', payload, 'uid');
                 if (error) console.warn('syncPlayerToSupabase warning:', error.message);
             } catch (e) {
                 console.warn('syncPlayerToSupabase error:', e);
@@ -3301,7 +3105,12 @@
 
                 // 1. Метки
                 if (!tagsRes.error && Array.isArray(tagsRes.data)) {
-                    state.tags = tagsRes.data.length > 0 ? tagsRes.data : (state.tags.length > 0 ? state.tags : [...SEED_TAGS]);
+                    const normalizedTags = tagsRes.data.map(t => ({
+                        ...t,
+                        holder: t.holder || t.taken_by || '',
+                        description: t.description || t.desc || ''
+                    }));
+                    state.tags = normalizedTags.length > 0 ? normalizedTags : (state.tags.length > 0 ? state.tags : [...SEED_TAGS]);
                 } else if (state.tags.length === 0) {
                     state.tags = [...SEED_TAGS];
                 }
