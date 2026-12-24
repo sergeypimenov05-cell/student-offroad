@@ -1784,15 +1784,23 @@
             const prevCenter = map ? map.getCenter() : null;
             const prevZoom = map ? map.getZoom() : null;
 
+            if (map) {
+                const needCrs = layerId === 'yandex_map' ? L.CRS.EPSG3395 : L.CRS.EPSG3857;
+                if (map.options.crs !== needCrs) {
+                    map.options.crs = needCrs;
+                    map._resetView(prevCenter || NN_CENTER, prevZoom !== null ? prevZoom : 10, true);
+                }
+            }
+
             if (currentBaseLayer && map) map.removeLayer(currentBaseLayer);
 
             let url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
             let opts = { maxZoom: 19 };
 
             if (layerId === 'yandex_map') {
-                // Используем слой в стандартной сферической проекции EPSG:3857 (без сдвига ~200м как у EPSG:3395 Яндекс-тайлов)
-                url = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-                opts = { maxZoom: 19, subdomains: 'abcd' };
+                // Настоящие тайлы Яндекс Схемы (с переключением CRS на EPSG:3395 — без смещения!)
+                url = 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU';
+                opts = { maxZoom: 19, minZoom: 1 };
             } else if (layerId === 'yandex_sat') {
                 url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
                 opts = { maxZoom: 18 };
@@ -1815,7 +1823,7 @@
             const layerSel = document.getElementById('layer-select');
             if (layerSel && layerSel.value !== layerId) layerSel.value = layerId;
 
-            // Гарантируем единую WGS-84 позицию маркеров независимо от слоя
+            // Перерисовываем маркеры в актуальной проекции
             if (state.userPos) updateUserPositionMarker(state.userPos.lat, state.userPos.lng);
             renderMapMarkers(true);
             renderSosMarkers(true);
