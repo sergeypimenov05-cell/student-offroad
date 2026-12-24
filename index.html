@@ -355,35 +355,50 @@
                             <i data-lucide="camera" class="w-3.5 h-3.5"></i>
                             <span>+ Точка с фото и комментарием</span>
                         </button>
+                        <button type="button" onclick="openSaveTrackModal()" class="flex-1 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold">Сохранить</button>
+                        <button type="button" onclick="cancelTrackRecording()" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 text-red-300 text-[11px] font-bold">✕</button>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input id="tag-place-lat" type="text" inputmode="decimal" placeholder="Широта" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                        <input id="tag-place-lng" type="text" inputmode="decimal" placeholder="Долгота" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
-                    </div>
-                    <textarea id="tag-place-desc" rows="2" placeholder="Ориентир / описание нового места (необязательно)" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
                 </div>
-
-                <div>
-                    <label class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-forest-950 hover:bg-forest-800 border border-dashed border-emerald-500/40 text-emerald-200 text-xs font-semibold cursor-pointer transition">
-                        <i data-lucide="image" class="w-4 h-4 text-emerald-400"></i>
-                        <span id="tag-photo-label">Выбрать фото из галереи или камеры</span>
-                        <input id="tag-action-photo" type="file" accept="image/*" onchange="handleTagPhotoSelect(event)" class="hidden">
-                    </label>
-                    <img id="tag-action-photo-preview" src="" alt="Превью" class="hidden mt-2 w-full max-h-40 object-cover rounded-xl border border-forest-700">
-                </div>
-
-                <button id="tag-action-submit-btn" onclick="submitTagAction()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition">
-                    Взять метку (+50 очков)
-                </button>
             </div>
+        </section>
+    </main>
 
-            <!-- Админ-кнопки -->
-            <div id="tag-admin-actions" class="hidden items-center gap-2 pt-2 border-t border-forest-800">
-                <button onclick="openAdminTagModal(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">Редактировать</button>
-                <button onclick="confirmDeleteTag(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-bold transition">Удалить метку</button>
-            </div>
-        </div>
-    </div>
+    <!-- ==================== НИЖНЯЯ МОБИЛЬНАЯ ПАНЕЛЬ НАВИГАЦИИ ==================== -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-[500] bg-forest-900/95 backdrop-blur-md border-t border-forest-700/70 px-1 py-1.5 flex items-center justify-around">
+        <button type="button" onclick="switchTab('map')" data-nav="map" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-400 transition">
+            <i data-lucide="map" class="w-5 h-5"></i>
+            <span>Карта</span>
+        </button>
+
+        <button type="button" onclick="switchTab('sos')" data-nav="sos" class="nav-btn-mobile relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-200/70 transition">
+            <i data-lucide="life-buoy" class="w-5 h-5"></i>
+            <span>SOS</span>
+            <span id="sos-badge-mobile" class="absolute -top-0.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
+        </button>
+
+        <button type="button" onclick="switchTab('tracks')" data-nav="tracks" class="nav-btn-mobile relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-200/70 transition">
+            <i data-lucide="route" class="w-5 h-5"></i>
+            <span>Треки</span>
+            <span id="tracks-badge-mobile" class="absolute -top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-sky-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
+        </button>
+
+        <button type="button" onclick="switchTab('friends')" data-nav="friends" class="nav-btn-mobile relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-200/70 transition">
+            <i data-lucide="users" class="w-5 h-5"></i>
+            <span>Друзья</span>
+            <span id="friends-badge-mobile" class="hidden absolute -top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-purple-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
+        </button>
+
+        <button type="button" onclick="switchTab('chat')" data-nav="chat" class="nav-btn-mobile relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-200/70 transition">
+            <i data-lucide="message-square" class="w-5 h-5"></i>
+            <span>Чат</span>
+            <span id="chat-badge-mobile" class="hidden absolute -top-0.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-emerald-500 text-forest-950 text-[9px] font-black flex items-center justify-center">0</span>
+        </button>
+
+        <button type="button" onclick="switchTab('profile')" data-nav="profile" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold text-emerald-200/70 transition">
+            <i data-lucide="user-circle" class="w-5 h-5"></i>
+            <span>Профиль</span>
+        </button>
+    </nav>
 
     <!-- ==================== МОДАЛЬНОЕ ОКНО: АДМИН-РЕДАКТОР МЕТКИ ==================== -->
     <div id="admin-tag-modal" class="hidden fixed inset-0 z-[950] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
