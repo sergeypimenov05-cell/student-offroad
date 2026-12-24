@@ -1898,17 +1898,6 @@
             renderFriendMarkers(true);
         }
 
-            currentBaseLayer = L.tileLayer(url, opts).addTo(map);
-
-            document.querySelectorAll('.layer-btn').forEach(btn => {
-                btn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
-            });
-            const activeBtn = document.getElementById('layer-btn-' + layerId);
-            if (activeBtn) {
-                activeBtn.className = 'layer-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950 shadow';
-            }
-        }
-
         function setClassFilter(cls) {
             state.classFilter = cls;
             document.querySelectorAll('.cls-filter-btn').forEach(btn => {
@@ -3064,331 +3053,74 @@
                     share_location: state.shareLocation
                 }).eq('uid', state.user.uid);
             } catch (e) {}
-            box.innerHTML = msgs.map(m => {
-                const canDelete = Boolean(state.user.isAdmin || m.me || (m.uid && m.uid === state.user.uid));
-                const msgIdAttr = m.id !== undefined && m.id !== null ? escapeHtml(m.id) : '';
-                const tsAttr = m.created_at ? escapeHtml(m.created_at) : '';
-                return `
-                <div class="flex ${m.me ? 'justify-end' : 'justify-start'} group">
-                    <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
-                        <div class="flex items-center justify-between gap-3 text-[10px] mb-0.5 ${m.me ? 'text-emerald-100/85' : 'text-emerald-400'} font-bold">
-                            <span>${escapeHtml(m.nick || 'Экипаж')}</span>
-                            <div class="flex items-center gap-1.5">
-                                <span class="font-normal opacity-75">${escapeHtml(m.time || formatNowTime(m.created_at))}</span>
-                                ${canDelete ? `<button type="button" onclick="deleteChatMessage('${msgIdAttr}', '${tsAttr}')" title="Удалить сообщение" class="opacity-75 hover:opacity-100 hover:text-red-300 transition">✕</button>` : ''}
-                            </div>
-                        </div>
-                        <div class="text-sm break-words leading-snug">${escapeHtml(m.text)}</div>
-                    </div>
-                </div>
-            `;
-            }).join('');
-
-            if (forceScroll || wasNearBottom) {
-                box.scrollTop = box.scrollHeight;
-            }
         }
 
-        async function deleteChatMessage(msgId, createdAt) {
-            const room = state.chatRoom;
-            const list = state.chat[room] || [];
-            const target = list.find(m =>
-                (msgId && m.id !== undefined && String(m.id) === String(msgId)) ||
-                (createdAt && String(m.created_at) === String(createdAt))
-            );
-            if (!target) return;
-
-            const canDelete = Boolean(state.user.isAdmin || target.me || (target.uid && target.uid === state.user.uid));
-            if (!canDelete) {
-                showToast('Удалить можно только своё сообщение', 'warning');
+        function startShareLocationWatch(showNotify = true) {
+            if (!navigator.geolocation) {
+                if (showNotify) showToast('Геолокация не поддерживается браузером', 'warning');
                 return;
             }
-
-            state.chat[room] = list.filter(m => m !== target);
-            renderChat(false);
-            showToast('Сообщение удалено', 'info');
-
-            if (supabaseReady && supabaseClient) {
-                try {
-                    if (target.id !== undefined && target.id !== null) {
-                        await safeSupabaseDelete('chat', target.id);
-                    } else if (target.created_at) {
-                        await supabaseClient.from('chat').delete().eq('created_at', target.created_at).eq('room', room);
+            if (geoWatchId !== null) {
+                navigator.geolocation.clearWatch(geoWatchId);
+                geoWatchId = null;
+            }
+            geoWatchId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    updateUserPositionMarker(latitude, longitude);
+                    if (state.shareLocation) {
+                        pushMyLocationToSupabase(latitude, longitude);
                     }
-                } catch (err) {
-                    console.warn('Delete chat message error:', err);
+                },
+                () => {
+                    if (showNotify) showToast('Не удалось включить трансляцию GPS', 'warning');
+                },
+                { enableHighAccuracy: true, maximumAge: 5000 }
+            );
+            if (showNotify) showToast('Трансляция геопозиции друзьям включена', 'success');
+        }
+
+        function stopShareLocationWatch() {
+            if (geoWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(geoWatchId);
+                geoWatchId = null;
+            }
+            if (state.user?.uid) {
+                const me = state.players.find(p => p.uid === state.user.uid);
+                if (me) me.share_location = false;
+            }
+            syncPlayerToSupabase();
+            renderFriendMarkers(true);
+        }
+
+        function toggleShareLocation() {
+            state.shareLocation = !state.shareLocation;
+            try {
+                localStorage.setItem('student_offroad_share_loc', state.shareLocation ? '1' : '0');
+            } catch (e) {}
+            updateUserUI();
+            if (state.shareLocation) {
+                startShareLocationWatch(true);
+                locateUserOnMap(false);
+            } else {
+                stopShareLocationWatch();
+                showToast('Трансляция геопозиции выключена', 'info');
+            }
+        }
+
+        function toggleFriendsOnMap() {
+            state.showFriendsOnMap = !state.showFriendsOnMap;
+            renderFriendMarkers(true);
+            if (state.showFriendsOnMap) {
+                const friendsWithGps = getFriendsWithActiveLocation();
+                if (friendsWithGps.length === 0) {
+                    showToast('Пока ни один друг не делится геопозицией', 'info');
+                } else {
+                    showToast(`Показано друзей на карте: ${friendsWithGps.length}`, 'success');
                 }
+            } else {
+                showToast('Маркеры друзей скрыты', 'info');
             }
-        }
-
-        function focusFriendOnMap(friendUid) {
-            const friend = state.players.find(p => p.uid === friendUid);
-            if (!friend || !Number.isFinite(Number(friend.last_lat))) {
-                showToast('У друга сейчас выключена передача геолокации', 'warning');
-                return;
-            }
-            state.showFriendsOnMap = true;
-            switchTab('map');
-            renderFriendMarkers(true);
-            setTimeout(() => {
-                map.flyTo([Number(friend.last_lat), Number(friend.last_lng)], 14, { duration: 0.75 });
-                friendsLayer.eachLayer(l => {
-                    if (l.options && l.options.friendUid === friendUid) l.openPopup();
-                });
-            }, 130);
-        }
-
-        function renderFriendMarkers(force = false) {
-            if (!friendsLayer || !map) return;
-            updateFriendsBadges();
-
-            if (!state.showFriendsOnMap) {
-                friendsLayer.clearLayers();
-                lastRenderSnapshots.friends = '';
-                return;
-            }
-
-            const activeFriends = getFriendsWithActiveLocation();
-            const snapshot = JSON.stringify(activeFriends.map(f => [f.uid, f.last_lat, f.last_lng, f.last_seen, f.nick, f.car]));
-            if (!force && snapshot === lastRenderSnapshots.friends) return;
-
-            let hasOpenPopup = false;
-            friendsLayer.eachLayer(l => { if (l.isPopupOpen && l.isPopupOpen()) hasOpenPopup = true; });
-            if (!force && hasOpenPopup) return;
-            lastRenderSnapshots.friends = snapshot;
-
-            friendsLayer.clearLayers();
-
-            activeFriends.forEach(friend => {
-                const lat = Number(friend.last_lat);
-                const lng = Number(friend.last_lng);
-                const distTxt = state.userPos
-                    ? `${haversineKm(state.userPos.lat, state.userPos.lng, lat, lng).toFixed(1)} км от вас`
-                    : '';
-
-                const icon = L.divIcon({
-                    className: '',
-                    html: `<div class="friend-pulse relative w-9 h-9 rounded-full bg-purple-600 border-2 border-purple-200 text-white font-black text-[10px] flex items-center justify-center shadow-xl overflow-hidden">${friend.avatar ? `<img src="${friend.avatar}" class="w-full h-full object-cover">` : escapeHtml((friend.nick || 'Д').slice(0, 2).toUpperCase())}</div>`,
-                    iconSize: [36, 36],
-                    iconAnchor: [18, 18]
-                });
-
-                const popupHtml = `
-                    <div class="min-w-[190px] space-y-1.5 text-xs">
-                        <div class="font-black text-purple-300">${escapeHtml(friend.nick || 'Друг')}</div>
-                        <div class="text-[11px] text-emerald-100/80">${escapeHtml(friend.car || '4×4')} • ${escapeHtml(friend.cls || '')}</div>
-                        ${distTxt ? `<div class="text-[11px] text-sky-300 font-semibold">${distTxt}</div>` : ''}
-                        <div class="text-[10px] text-emerald-200/55">Обновлено: ${formatNowTime(friend.last_seen)}</div>
-                    </div>
-                `;
-
-                const marker = L.marker([lat, lng], { icon, friendUid: friend.uid, zIndexOffset: 800 }).addTo(friendsLayer);
-                marker.bindPopup(popupHtml);
-            });
-        }
-
-        async function sendFriendRequest(targetUid) {
-            if (!targetUid || targetUid === state.user.uid) return;
-            const id = 'fr-' + [state.user.uid, targetUid].sort().join('_');
-            const req = {
-                id,
-                from_uid: state.user.uid,
-                to_uid: targetUid,
-                status: 'pending',
-                created_at: Date.now()
-            };
-            state.friendships = state.friendships.filter(f => f.id !== id);
-            state.friendships.push(req);
-            renderFriendsTab();
-            showToast('Заявка в друзья отправлена!', 'success');
-
-            if (supabaseReady && supabaseClient) {
-                try {
-                    const { error } = await safeSupabaseWrite('friendships', 'upsert', req, 'id');
-                    if (error) showToast('Ошибка отправки заявки: ' + error.message, 'error');
-                } catch (e) {}
-            }
-        }
-
-        async function acceptFriendRequest(frId) {
-            const fr = state.friendships.find(f => String(f.id) === String(frId));
-            if (!fr) return;
-            fr.status = 'accepted';
-            renderFriendsTab();
-            renderFriendMarkers(true);
-            showToast('Заявка принята! Теперь вы друзья.', 'success');
-
-            if (supabaseReady && supabaseClient) {
-                try {
-                    await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', fr.id);
-                } catch (e) {}
-            }
-        }
-
-        async function deleteFriendship(frId) {
-            const existing = state.friendships.find(f => String(f.id) === String(frId));
-            state.friendships = state.friendships.filter(f => String(f.id) !== String(frId));
-            renderFriendsTab();
-            renderFriendMarkers(true);
-            showToast('Удалено из друзей / заявок', 'info');
-
-            if (supabaseReady && supabaseClient) {
-                try {
-                    await safeSupabaseDelete('friendships', existing ? existing.id : frId);
-                } catch (e) {}
-            }
-        }
-
-        function renderFriendsTab() {
-            const box = document.getElementById('friends-content-container');
-            updateFriendsBadges();
-            if (!box) return;
-
-            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
-            const incoming = getIncomingFriendRequests();
-            const acceptedUids = getAcceptedFriendUids();
-            const playersByUid = new Map(state.players.map(p => [p.uid, p]));
-
-            let html = '';
-
-            // 1. Входящие заявки
-            if (incoming.length > 0) {
-                html += `<div class="space-y-2">
-                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Входящие заявки (${incoming.length})</h3>
-                    ${incoming.map(fr => {
-                        const p = playersByUid.get(fr.from_uid) || { nick: 'Экипаж', car: '4×4' };
-                        return `
-                            <div class="bg-forest-900 border border-purple-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <div class="text-sm font-extrabold text-white truncate">${escapeHtml(p.nick)}</div>
-                                    <div class="text-xs text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')}</div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button onclick="acceptFriendRequest('${escapeHtml(fr.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Принять</button>
-                                    <button onclick="deleteFriendship('${escapeHtml(fr.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-bold">✕</button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>`;
-            }
-
-            // 2. Мои друзья
-            const myFriends = state.players.filter(p => acceptedUids.has(p.uid));
-            html += `<div class="space-y-2">
-                <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Мои друзья (${myFriends.length})</h3>
-                ${myFriends.length === 0 ? `<div class="bg-forest-900/70 border border-forest-800 rounded-2xl p-4 text-xs text-emerald-200/60">Список друзей пока пуст — добавьте соклубников ниже.</div>` : myFriends.map(friend => {
-                    const frObj = state.friendships.find(f => f.status === 'accepted' && ((f.from_uid === state.user.uid && f.to_uid === friend.uid) || (f.to_uid === state.user.uid && f.from_uid === friend.uid)));
-                    const hasGps = friend.share_location && Number.isFinite(Number(friend.last_lat));
-                    return `
-                        <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-full bg-purple-900/60 border border-purple-500/40 flex items-center justify-center text-xs font-black text-purple-200 overflow-hidden shrink-0">
-                                    ${friend.avatar ? `<img src="${friend.avatar}" class="w-full h-full object-cover">` : escapeHtml((friend.nick || '4×4').slice(0, 2).toUpperCase())}
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="text-sm font-extrabold text-white truncate">${escapeHtml(friend.nick)}</div>
-                                    <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(friend.car || '4×4')} • ${hasGps ? '<span class="text-emerald-400 font-bold">GPS активен</span>' : 'GPS скрыт'}</div>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                ${hasGps ? `<button onclick="focusFriendOnMap('${escapeHtml(friend.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">На карте</button>` : ''}
-                                ${frObj ? `<button onclick="deleteFriendship('${escapeHtml(frObj.id)}')" class="px-2.5 py-1.5 rounded-xl bg-forest-800 hover:bg-red-500/25 text-emerald-200/70 hover:text-red-300 text-xs font-bold" title="Удалить из друзей">✕</button>` : ''}
-                            </div>
-                        </div>
-                    `;
-                }).join('')}
-            </div>`;
-
-            // 3. Все экипажи клуба (поиск)
-            const others = state.players.filter(p => {
-                if (p.uid === state.user.uid || acceptedUids.has(p.uid)) return false;
-                if (q) {
-                    const hay = `${p.nick || ''} ${p.car || ''} ${p.cls || ''}`.toLowerCase();
-                    if (!hay.includes(q)) return false;
-                }
-                return true;
-            });
-
-            html += `<div class="space-y-2">
-                <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-200/60">Экипажи клуба (${others.length})</h3>
-                ${others.length === 0 ? `<div class="text-xs text-emerald-200/50 py-2">Других экипажей не найдено.</div>` : others.map(p => {
-                    const pendingOut = state.friendships.find(f => f.status === 'pending' && f.from_uid === state.user.uid && f.to_uid === p.uid);
-                    return `
-                        <div class="bg-forest-900/80 border border-forest-800 rounded-2xl p-3 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="text-sm font-bold text-white truncate">${escapeHtml(p.nick)}</div>
-                                <div class="text-[11px] text-emerald-200/60 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.cls || '')}</div>
-                            </div>
-                            ${pendingOut
-                                ? `<span class="px-2.5 py-1 rounded-xl bg-forest-800 text-emerald-200/60 text-[11px] font-bold shrink-0">Заявка отправлена</span>`
-                                : `<button onclick="sendFriendRequest('${escapeHtml(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 text-xs font-bold shrink-0">+ В друзья</button>`
-                            }
-                        </div>
-                    `;
-                }).join('')}
-            </div>`;
-
-            box.innerHTML = html;
-        }
-
-        // ===================== РЕЙТИНГ =====================
-        function renderRating() {
-            const box = document.getElementById('rating-list-container');
-            if (!box) return;
-
-            const sorted = [...state.players].sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
-            if (sorted.length === 0) {
-                box.innerHTML = `<div class="text-center text-xs text-emerald-200/60 py-10">Экипажи ещё не зарегистрированы.</div>`;
-                return;
-            }
-
-            box.innerHTML = sorted.map((p, idx) => {
-                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
-                const isMe = p.uid === state.user.uid;
-                return `
-                    <div class="bg-forest-900 border ${isMe ? 'border-emerald-400/60' : 'border-forest-700/70'} rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-8 text-center font-black text-sm text-amber-300 shrink-0">${medal}</div>
-                            <div class="w-10 h-10 rounded-full bg-forest-800 border border-emerald-500/35 flex items-center justify-center text-xs font-black text-emerald-300 overflow-hidden shrink-0">
-                                ${p.avatar ? `<img src="${p.avatar}" class="w-full h-full object-cover">` : '4×4'}
-                            </div>
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-sm font-extrabold text-white truncate">${escapeHtml(p.nick || 'Экипаж')}</span>
-                                    ${p.is_admin ? `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">ADMIN</span>` : ''}
-                                </div>
-                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.cls || 'Стандарт')}</div>
-                            </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="text-sm font-black text-amber-400">${Number(p.points || 0)}</div>
-                            <div class="text-[10px] text-emerald-200/60">очков</div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ===================== ЧАТ КЛУБА =====================
-        function updateChatBadges() {
-            const count = state.unreadChatCount;
-            [document.getElementById('chat-badge-desktop'), document.getElementById('chat-badge-mobile')].forEach(b => {
-                if (!b) return;
-                b.textContent = count > 99 ? '99+' : count;
-                b.classList.toggle('hidden', count <= 0);
-            });
-        }
-
-        function switchChatRoom(room) {
-            state.chatRoom = room;
-            document.querySelectorAll('.chat-room-btn').forEach(btn => {
-                const active = btn.dataset.room === room;
-                btn.className = active
-                    ? 'chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition bg-emerald-600 text-white'
-                    : 'chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white';
-            });
-            renderChat(true);
         }
 
         function renderChat(forceScroll = false) {
