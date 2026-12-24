@@ -3123,6 +3123,273 @@
             }
         }
 
+        function renderFriendMarkers(force = false) {
+            if (!friendsLayer || !map) return;
+            updateFriendsBadges();
+
+            if (!state.showFriendsOnMap) {
+                friendsLayer.clearLayers();
+                lastRenderSnapshots.friends = '';
+                return;
+            }
+
+            const friends = getFriendsWithActiveLocation();
+            const snapshot = JSON.stringify(friends.map(f => [f.uid, f.last_lat, f.last_lng, f.last_seen, f.nick]));
+            if (!force && snapshot === lastRenderSnapshots.friends) return;
+            lastRenderSnapshots.friends = snapshot;
+
+            friendsLayer.clearLayers();
+            friends.forEach(f => {
+                const lat = Number(f.last_lat);
+                const lng = Number(f.last_lng);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+                const icon = L.divIcon({
+                    className: '',
+                    html: `<div class="friend-pulse relative w-9 h-9 rounded-full bg-purple-600 border-2 border-purple-200 text-white font-black text-[10px] flex items-center justify-center shadow-xl">${escapeHtml((f.nick || 'Д').slice(0, 2).toUpperCase())}</div>`,
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                });
+
+                const distText = state.userPos
+                    ? `${haversineKm(state.userPos.lat, state.userPos.lng, lat, lng).toFixed(1)} км от вас`
+                    : 'Координаты получены';
+                const marker = L.marker([lat, lng], { icon, zIndexOffset: 650 }).addTo(friendsLayer);
+                marker.bindPopup(`
+                    <div class="text-xs space-y-1 min-w-[160px]">
+                        <div class="font-black text-purple-300">${escapeHtml(f.nick || 'Друг')}</div>
+                        <div class="text-emerald-100/80">${escapeHtml(f.car || '4×4')}</div>
+                        <div class="text-amber-300 font-semibold">${distText}</div>
+                    </div>
+                `);
+            });
+        }
+
+        function focusFriendOnMap(uid) {
+            const f = state.players.find(p => p.uid === uid);
+            if (!f || !Number.isFinite(Number(f.last_lat)) || !Number.isFinite(Number(f.last_lng))) {
+                showToast('Друг сейчас не передаёт GPS', 'info');
+                return;
+            }
+            if (!state.showFriendsOnMap) state.showFriendsOnMap = true;
+            switchTab('map');
+            renderFriendMarkers(true);
+            setTimeout(() => {
+                if (map) map.flyTo([Number(f.last_lat), Number(f.last_lng)], 14, { duration: 0.7 });
+            }, 120);
+        }
+
+        async function sendFriendRequest(toUid) {
+            if (!toUid || toUid === state.user.uid) return;
+            const req = {
+                id: 'fr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                from_uid: state.user.uid,
+                to_uid: toUid,
+                status: 'pending',
+                created_at: Date.now()
+            };
+            state.friendships.push(req);
+            renderFriendsTab();
+            showToast('Заявка в друзья отправлена!', 'success');
+            if (supabaseReady && supabaseClient) {
+                await safeSupabaseWrite('friendships', 'upsert', req, 'id');
+            }
+        }
+
+        async function acceptFriendRequest(reqId) {
+            const req = state.friendships.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            req.status = 'accepted';
+            updateFriendsBadges();
+            renderFriendsTab();
+            renderFriendMarkers(true);
+            showToast('Заявка принята! Теперь вы друзья.', 'success');
+            if (supabaseReady && supabaseClient) {
+                await safeSupabaseWrite('friendships', 'upsert', req, 'id');
+            }
+        }
+
+        async function deleteFriendship(reqId) {
+            const req = state.friendships.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            state.friendships = state.friendships.filter(f => String(f.id) !== String(reqId));
+            updateFriendsBadges();
+            renderFriendsTab();
+            renderFriendMarkers(true);
+            showToast('Удалено из друзей / заявок', 'info');
+            if (supabaseReady && supabaseClient) {
+                await safeSupabaseDelete('friendships', req.id);
+            }
+        }
+
+        function renderFriendsTab() {
+            const box = document.getElementById('friends-content-container');
+            if (!box) return;
+            updateFriendsBadges();
+
+            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
+            const incoming = getIncomingFriendRequests();
+            const acceptedUids = getAcceptedFriendUids();
+            const friends = state.players.filter(p => acceptedUids.has(p.uid));
+
+            const others = state.players.filter(p => {
+                if (p.uid === state.user.uid) return false;
+                if (acceptedUids.has(p.uid)) return false;
+                if (q) {
+                    const hay = `${p.nick || ''} ${p.car || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            let html = '';
+
+            if (incoming.length > 0) {
+                html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Входящие заявки (${incoming.length})</h3>`;
+                html += incoming.map(req => {
+                    const sender = state.players.find(p => p.uid === req.from_uid) || { nick: 'Экипаж', car: '4×4' };
+                    return `
+                        <div class="bg-forest-900 border border-purple-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(sender.nick)}</div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(sender.car || '4×4')}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="acceptFriendRequest('${escapeHtml(req.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Принять</button>
+                                <button onclick="deleteFriendship('${escapeHtml(req.id)}')" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-bold">Отклонить</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                html += `</div>`;
+            }
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Мои друзья (${friends.length})</h3>`;
+            if (friends.length === 0) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-5 text-center text-xs text-emerald-200/60">У вас пока нет друзей в списке. Найдите экипажи ниже и отправьте заявку.</div>`;
+            } else {
+                html += friends.map(f => {
+                    const rel = state.friendships.find(r => r.status === 'accepted' && ((r.from_uid === state.user.uid && r.to_uid === f.uid) || (r.to_uid === state.user.uid && r.from_uid === f.uid)));
+                    const hasGps = f.share_location && Number.isFinite(Number(f.last_lat)) && Number.isFinite(Number(f.last_lng));
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full ${hasGps ? 'bg-purple-400 animate-pulse' : 'bg-slate-600'}"></span>
+                                    <span class="text-sm font-bold text-white truncate">${escapeHtml(f.nick || 'Экипаж')}</span>
+                                </div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(f.car || '4×4')} • ${hasGps ? 'GPS онлайн' : 'GPS скрыт'}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${hasGps ? `<button onclick="focusFriendOnMap('${escapeHtml(f.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">На карте</button>` : ''}
+                                ${rel ? `<button onclick="deleteFriendship('${escapeHtml(rel.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 text-xs font-bold">✕</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Все экипажи клуба</h3>`;
+            if (others.length === 0) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-4 text-center text-xs text-emerald-200/60">Подходящих экипажей не найдено.</div>`;
+            } else {
+                html += others.map(p => {
+                    const pendingOut = state.friendships.find(r => r.status === 'pending' && r.from_uid === state.user.uid && r.to_uid === p.uid);
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(p.nick || 'Экипаж')}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.cls || 'Стандарт')}</div>
+                            </div>
+                            ${pendingOut
+                                ? `<span class="px-3 py-1.5 rounded-xl bg-forest-800 text-emerald-200/70 text-[11px] font-bold shrink-0">Заявка отправлена</span>`
+                                : `<button onclick="sendFriendRequest('${escapeHtml(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200 text-xs font-bold shrink-0">Добавить</button>`
+                            }
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+
+            box.innerHTML = html;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderRating() {
+            const box = document.getElementById('rating-list-container');
+            if (!box) return;
+            const list = [...state.players].sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
+            if (list.length === 0) {
+                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-8 text-center text-xs text-emerald-200/60">Рейтинг пока пуст.</div>`;
+                return;
+            }
+            box.innerHTML = list.map((p, idx) => {
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const isMe = p.uid === state.user.uid;
+                return `
+                    <div class="bg-forest-900 border ${isMe ? 'border-emerald-500/60' : 'border-forest-700/60'} rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-forest-950 border border-forest-700 flex items-center justify-center font-black text-sm shrink-0">${medal}</div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-extrabold text-white truncate">${escapeHtml(p.nick || 'Экипаж')}${isMe ? ' (вы)' : ''}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.cls || 'Стандарт')}</div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-sm font-black text-amber-400 font-mono">${Number(p.points || 0)}</div>
+                            <div class="text-[10px] text-emerald-200/55">очков</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateChatBadges() {
+            const count = state.unreadChatCount || 0;
+            const dBadge = document.getElementById('chat-badge-desktop');
+            const mBadge = document.getElementById('chat-badge-mobile');
+            [dBadge, mBadge].forEach(b => {
+                if (!b) return;
+                b.textContent = count;
+                b.classList.toggle('hidden', count === 0);
+            });
+        }
+
+        function switchChatRoom(room) {
+            state.chatRoom = room || 'general';
+            renderChat(true);
+        }
+
+        function addTrackPoint(lat, lng) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            const last = recorder.points[recorder.points.length - 1];
+            if (last && haversineKm(last[0], last[1], lat, lng) < 0.005) return;
+            recorder.points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+            if (map) {
+                if (!recorder.polyline) {
+                    recorder.polyline = L.polyline(recorder.points, { color: '#38bdf8', weight: 4, dashArray: '6 6' }).addTo(map);
+                } else {
+                    recorder.polyline.setLatLngs(recorder.points);
+                }
+            }
+            updateRecorderUI();
+        }
+
+        async function deleteChatMessage(msgId, createdAt) {
+            const list = state.chat[state.chatRoom] || [];
+            state.chat[state.chatRoom] = list.filter(m => {
+                if (msgId && m.id != null) return String(m.id) !== String(msgId);
+                return Number(m.created_at) !== Number(createdAt);
+            });
+            lastRenderSnapshots.chat = '';
+            renderChat(false);
+            showToast('Сообщение удалено', 'info');
+            if (supabaseReady && supabaseClient && msgId) {
+                await safeSupabaseDelete('chat', msgId);
+            }
+        }
+
         function renderChat(forceScroll = false) {
             const box = document.getElementById('chat-messages');
             if (!box) return;
@@ -3151,17 +3418,24 @@
                 return;
             }
 
-            box.innerHTML = msgs.map(m => `
+            box.innerHTML = msgs.map(m => {
+                const canDelete = m.me || state.user.isAdmin;
+                const safeId = m.id != null ? escapeHtml(m.id) : '';
+                return `
                 <div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
                     <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${m.me ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
                         <div class="flex items-center justify-between gap-3 text-[10px] mb-0.5 ${m.me ? 'text-emerald-100/85' : 'text-emerald-400'} font-bold">
                             <span>${escapeHtml(m.nick || 'Экипаж')}</span>
-                            <span class="font-normal opacity-75">${escapeHtml(m.time || formatNowTime(m.created_at))}</span>
+                            <span class="flex items-center gap-1.5 font-normal opacity-80">
+                                <span>${escapeHtml(m.time || formatNowTime(m.created_at))}</span>
+                                ${canDelete ? `<button type="button" onclick="deleteChatMessage('${safeId}', ${Number(m.created_at || 0)})" class="hover:text-red-300 font-bold" title="Удалить сообщение">✕</button>` : ''}
+                            </span>
                         </div>
                         <div class="text-sm break-words leading-snug">${escapeHtml(m.text)}</div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
             if (forceScroll || wasNearBottom) {
                 box.scrollTop = box.scrollHeight;
