@@ -726,6 +726,228 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
+                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Автомобиль</label>
+                        <input id="login-car" type="text" placeholder="УАЗ / Нива / Джимни" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Госномер / Борт</label>
+                        <input id="login-plate" type="text" placeholder="А152ВС 152" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-emerald-200/35 focus:outline-none focus:border-emerald-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-emerald-200/80 mb-1">Класс подготовки</label>
+                    <select id="login-class" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+                        <option value="Стандарт">Стандарт</option>
+                        <option value="Стандарт +" selected>Стандарт +</option>
+                        <option value="Модернизированный">Модернизированный</option>
+                        <option value="Абсолютный">Абсолютный</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/60 transition">
+                    Войти в клуб
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: МЕНЮ ДОЛГОГО НАЖАТИЯ НА КАРТЕ ==================== -->
+    <div id="map-action-modal" class="hidden fixed inset-0 z-[940] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-forest-900 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-white flex items-center gap-2">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Действие на точке</span>
+                </h3>
+                <button onclick="closeMapActionModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="map-action-coords" class="text-xs font-mono text-emerald-300 bg-forest-950 border border-forest-800 rounded-xl px-3 py-2 text-center"></div>
+
+            <div class="space-y-2 pt-1">
+                <button id="map-action-place-tag-btn" onclick="triggerPlaceHeldTagFromContext()" class="hidden w-full py-2.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 transition">
+                    <i data-lucide="flag" class="w-4 h-4"></i>
+                    <span id="map-action-place-tag-label">Поставить взятую метку здесь</span>
+                </button>
+
+                <button onclick="triggerSosFromContext()" class="w-full py-2.5 px-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition">
+                    <i data-lucide="life-buoy" class="w-4 h-4"></i>
+                    <span>Создать точку SOS здесь</span>
+                </button>
+
+                <button id="map-action-admin-add-btn" onclick="triggerAdminTagFromContext()" class="hidden w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Добавить новую метку (Админ)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: КАРТОЧКА МЕТКИ ==================== -->
+    <div id="tag-detail-modal" class="hidden fixed inset-0 z-[920] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-forest-900 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto custom-scroll">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 id="tag-modal-title" class="text-lg font-black text-white">Метка #1</h3>
+                        <span id="tag-modal-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold">Свободна</span>
+                    </div>
+                    <p id="tag-modal-class" class="text-xs text-emerald-300/80 mt-0.5">Класс: Стандарт</p>
+                </div>
+                <button onclick="closeTagDetailModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-forest-950 border border-forest-800 rounded-xl px-3 py-2 text-xs">
+                <span id="tag-modal-coords" class="font-mono text-emerald-300"></span>
+                <button onclick="copySelectedTagCoords()" class="px-2.5 py-1 rounded-lg bg-forest-800 hover:bg-forest-700 text-emerald-100 font-bold text-[11px] transition">Копировать</button>
+            </div>
+
+            <div id="tag-modal-holder-row" class="hidden text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-xl px-3 py-2">
+                На руках у экипажа: <strong id="tag-modal-holder"></strong>
+            </div>
+
+            <p id="tag-modal-desc" class="text-xs text-emerald-100/85 bg-forest-950 border border-forest-800 rounded-xl p-3 leading-relaxed"></p>
+
+            <div id="tag-modal-photo-wrap" class="hidden rounded-2xl overflow-hidden border border-forest-700">
+                <img id="tag-modal-photo" src="" alt="Фото метки" class="w-full max-h-56 object-cover">
+            </div>
+
+            <!-- Блок взятия / установки метки -->
+            <div id="tag-action-box" class="space-y-3 pt-1 border-t border-forest-800">
+                <div id="tag-place-fields" class="hidden space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label class="text-emerald-200/80 font-semibold">Новые координаты установки</label>
+                        <button type="button" onclick="fillGpsInto('tag-place-lat', 'tag-place-lng')" class="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                            <span>Мои GPS</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="tag-place-lat" type="text" inputmode="decimal" placeholder="Широта" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <input id="tag-place-lng" type="text" inputmode="decimal" placeholder="Долгота" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                    </div>
+                    <textarea id="tag-place-desc" rows="2" placeholder="Ориентир / описание нового места (необязательно)" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
+                </div>
+
+                <div>
+                    <label class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-forest-950 hover:bg-forest-800 border border-dashed border-emerald-500/40 text-emerald-200 text-xs font-semibold cursor-pointer transition">
+                        <i data-lucide="image" class="w-4 h-4 text-emerald-400"></i>
+                        <span id="tag-photo-label">Выбрать фото из галереи или камеры</span>
+                        <input id="tag-action-photo" type="file" accept="image/*" onchange="handleTagPhotoSelect(event)" class="hidden">
+                    </label>
+                    <img id="tag-action-photo-preview" src="" alt="Превью" class="hidden mt-2 w-full max-h-40 object-cover rounded-xl border border-forest-700">
+                </div>
+
+                <button id="tag-action-submit-btn" onclick="submitTagAction()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition">
+                    Взять метку (+50 очков)
+                </button>
+            </div>
+
+            <!-- Админ-кнопки -->
+            <div id="tag-admin-actions" class="hidden items-center gap-2 pt-2 border-t border-forest-800">
+                <button onclick="openAdminTagModal(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">Редактировать</button>
+                <button onclick="confirmDeleteTag(state.selectedTagId)" class="flex-1 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-bold transition">Удалить метку</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: АДМИН-РЕДАКТОР МЕТКИ ==================== -->
+    <div id="admin-tag-modal" class="hidden fixed inset-0 z-[950] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-forest-900 border border-amber-500/40 rounded-3xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 id="admin-tag-modal-title" class="text-base font-black text-white flex items-center gap-2">
+                    <i data-lucide="shield" class="w-5 h-5 text-amber-400"></i>
+                    <span>Новая метка (Админ)</span>
+                </h3>
+                <button onclick="closeAdminTagModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="return submitAdminTagForm(event)" class="space-y-3 text-xs">
+                <input id="admin-tag-id" type="hidden">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-emerald-200/80 font-semibold mb-1">Номер метки *</label>
+                        <input id="admin-tag-number" type="number" required class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-emerald-200/80 font-semibold mb-1">Статус</label>
+                        <select id="admin-tag-status" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                            <option value="free">Свободна</option>
+                            <option value="taken">На руках</option>
+                            <option value="check">Проверка</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-emerald-200/80 font-semibold mb-1">Класс сложности</label>
+                    <select id="admin-tag-cls" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                        <option value="Стандарт">Стандарт</option>
+                        <option value="Стандарт +">Стандарт +</option>
+                        <option value="Модернизированный">Модернизированный</option>
+                        <option value="Абсолютный">Абсолютный</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-emerald-200/80 font-semibold">Координаты *</label>
+                        <button type="button" onclick="fillGpsInto('admin-tag-lat', 'admin-tag-lng')" class="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                            <span>Подставить мои GPS</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="admin-tag-lat" type="text" inputmode="decimal" required placeholder="56.326900" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <input id="admin-tag-lng" type="text" inputmode="decimal" required placeholder="44.005900" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-emerald-200/80 font-semibold mb-1">Описание / ориентир</label>
+                    <textarea id="admin-tag-desc" rows="2" placeholder="Ориентир, особенности подъезда..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+                    Сохранить метку
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: СОЗДАТЬ SOS ==================== -->
+    <div id="sos-modal" class="hidden fixed inset-0 z-[930] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-forest-900 border border-red-500/40 rounded-3xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-red-500"></i>
+                    <span>Сигнал помощи SOS</span>
+                </h3>
+                <button onclick="closeSosModal()" class="p-1.5 rounded-lg hover:bg-forest-800 text-emerald-200/70">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="return submitSosForm(event)" class="space-y-3 text-xs">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-emerald-200/80 font-semibold">Координаты *</label>
+                        <button type="button" onclick="fillGpsInto('sos-lat', 'sos-lng')" class="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                            <span>Подставить мои GPS</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="sos-lat" type="text" inputmode="decimal" required placeholder="56.326900" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <input id="sos-lng" type="text" inputmode="decimal" required placeholder="44.005900" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono">
+                    </div>
+                </div>
+
+                <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Что случилось? (необязательно)</label>
                     <textarea id="sos-problem" rows="3" placeholder="Сидим на мостах в колее, нужна лебёдка / порвали полуось..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white placeholder-emerald-200/35"></textarea>
                 </div>
@@ -866,7 +1088,7 @@
             },
             unreadChatCount: 0,
             lastKnownChatTs: 0,
-            lastKnownReqCount: 0,
+            lastKnownReqCount: -1,
             userPos: null // { lat, lng }
         };
         window.state = state;
@@ -918,9 +1140,9 @@
 
         // Демо-метки на случай совершенно пустой базы
         const SEED_TAGS = [
-            { id: 'tag-1', number: 1, lat: 56.3821, lng: 44.1125, status: 'free', cls: 'Стандарт', description: 'Борская пойма, съезд к протоке, точка на старой иве.', holder: '', photo: '' },
-            { id: 'tag-2', number: 2, lat: 56.2450, lng: 43.8210, status: 'free', cls: 'Стандарт +', description: 'Лесная просека в сторону Богородска, глиняная колея.', holder: '', photo: '' },
-            { id: 'tag-3', number: 3, lat: 56.4580, lng: 44.3650, status: 'free', cls: 'Модернизированный', description: 'Керженское направление, брод и песчаный подъём.', holder: '', photo: '' }
+            { id: 1, number: 1, lat: 56.3821, lng: 44.1125, status: 'free', cls: 'Стандарт', description: 'Борская пойма, съезд к протоке, точка на старой иве.', holder: '', photo: '' },
+            { id: 2, number: 2, lat: 56.2450, lng: 43.8210, status: 'free', cls: 'Стандарт +', description: 'Лесная просека в сторону Богородска, глиняная колея.', holder: '', photo: '' },
+            { id: 3, number: 3, lat: 56.4580, lng: 44.3650, status: 'free', cls: 'Модернизированный', description: 'Керженское направление, брод и песчаный подъём.', holder: '', photo: '' }
         ];
 
         // ===================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =====================
@@ -933,9 +1155,110 @@
                 .replace(/'/g, '&#39;');
         }
 
-        function isAdminEmail(email) {
-            if (!email) return false;
-            return ADMIN_EMAILS.includes(String(email).trim().toLowerCase());
+        function generateNumericId() {
+            return Date.now() * 100 + Math.floor(Math.random() * 100);
+        }
+
+        function parseCoord(val) {
+            if (typeof val === 'number') return val;
+            return parseFloat(String(val == null ? '' : val).trim().replace(',', '.'));
+        }
+
+        function parseTs(val) {
+            if (val == null || val === '') return 0;
+            if (typeof val === 'number') {
+                return val < 1e12 ? val * 1000 : val;
+            }
+            const num = Number(val);
+            if (Number.isFinite(num) && num > 0) {
+                return num < 1e12 ? num * 1000 : num;
+            }
+            const parsed = Date.parse(String(val));
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+        // Умная запись в Supabase: автоматически подстраивается под схему таблицы (колонки, типы id/timestamp, constraints)
+        async function safeSupabaseWrite(table, mode, payload, conflictCol = 'id') {
+            if (!supabaseReady || !supabaseClient) return { data: null, error: null };
+            const cleanPayload = { ...payload };
+            let currentMode = mode;
+
+            for (let attempt = 0; attempt < 15; attempt++) {
+                let res;
+                if (currentMode === 'insert') {
+                    res = await supabaseClient.from(table).insert(cleanPayload).select();
+                } else {
+                    res = await supabaseClient.from(table).upsert(cleanPayload, { onConflict: conflictCol }).select();
+                }
+                if (!res.error) return res;
+
+                const msg = res.error.message || '';
+
+                // 1. Отсутствующая колонка в схеме таблицы
+                const missingCol = msg.match(/Could not find the '([^']+)' column/i);
+                if (missingCol && missingCol[1] && Object.prototype.hasOwnProperty.call(cleanPayload, missingCol[1])) {
+                    console.warn(`Supabase [${table}]: пропускаю отсутствующую колонку "${missingCol[1]}"`);
+                    delete cleanPayload[missingCol[1]];
+                    continue;
+                }
+
+                // 2. Автоинкрементный id (identity column)
+                if (/non-DEFAULT value into column "id"/i.test(msg) && Object.prototype.hasOwnProperty.call(cleanPayload, 'id')) {
+                    delete cleanPayload.id;
+                    currentMode = 'insert';
+                    continue;
+                }
+
+                // 3. Конфликт типа bigint/integer (например, строковый id вместо числа)
+                if (/invalid input syntax for type (bigint|integer)/i.test(msg)) {
+                    let fixed = false;
+                    if (cleanPayload.id !== undefined && typeof cleanPayload.id === 'string') {
+                        const digits = Number(cleanPayload.id);
+                        if (Number.isFinite(digits)) {
+                            cleanPayload.id = digits;
+                        } else {
+                            delete cleanPayload.id;
+                            currentMode = 'insert';
+                        }
+                        fixed = true;
+                    }
+                    if (fixed) continue;
+                }
+
+                // 4. Конфликт типа timestamp (если в БД timestamptz, а передано число мс)
+                if (/invalid input syntax for type timestamp/i.test(msg) || /out of range.*timestamp/i.test(msg)) {
+                    let converted = false;
+                    ['created_at', 'updated_at', 'last_seen'].forEach(col => {
+                        if (typeof cleanPayload[col] === 'number') {
+                            cleanPayload[col] = new Date(cleanPayload[col]).toISOString();
+                            converted = true;
+                        }
+                    });
+                    if (converted) continue;
+                }
+
+                // 5. Нет UNIQUE constraint на conflictCol — делаем update или insert вручную
+                if (/no unique or exclusion constraint matching the ON CONFLICT/i.test(msg) && currentMode === 'upsert') {
+                    if (conflictCol && cleanPayload[conflictCol] !== undefined) {
+                        const check = await supabaseClient.from(table).select('*').eq(conflictCol, cleanPayload[conflictCol]).limit(1);
+                        if (!check.error && Array.isArray(check.data) && check.data.length > 0) {
+                            const upd = await supabaseClient.from(table).update(cleanPayload).eq(conflictCol, cleanPayload[conflictCol]).select();
+                            if (!upd.error) return upd;
+                        }
+                    }
+                    currentMode = 'insert';
+                    continue;
+                }
+
+                return res;
+            }
+            return { data: null, error: { message: 'Не удалось сохранить запись в таблицу ' + table } };
+        }
+
+        async function safeSupabaseDelete(table, id) {
+            if (!supabaseReady || !supabaseClient || id == null) return { error: null };
+            const numeric = Number(id);
+            const matchVal = (typeof id === 'string' && /^\d+$/.test(id) && Number.isSafeInteger(numeric)) ? numeric : id;
+            return await supabaseClient.from(table).delete().eq('id', matchVal);
         }
 
         function getOrCreateUid() {
@@ -1488,7 +1811,7 @@
             let opts = { maxZoom: 19 };
 
             if (layerId === 'yandex_map') {
-                url = 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&v=21.06.18-0&x={x}&y={y}&z={z}&scale=1&lang=ru_RU';
+                url = 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU';
                 opts = { maxZoom: 19 };
             } else if (layerId === 'yandex_sat') {
                 url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
@@ -1595,7 +1918,7 @@
 
             const placeBtn = document.getElementById('map-action-place-tag-btn');
             const placeLabel = document.getElementById('map-action-place-tag-label');
-            const heldTag = state.tags.find(t => t.id === state.heldTagId);
+            const heldTag = state.tags.find(t => String(t.id) === String(state.heldTagId));
             if (heldTag && placeBtn && placeLabel) {
                 placeLabel.textContent = `Поставить взятую метку #${heldTag.number} здесь`;
                 placeBtn.classList.remove('hidden');
@@ -1678,7 +2001,7 @@
         }
 
         function openTagDetailModal(tagId, prefillCoords = null) {
-            const tag = state.tags.find(t => t.id === tagId);
+            const tag = state.tags.find(t => String(t.id) === String(tagId));
             if (!tag) return;
 
             state.selectedTagId = tag.id;
@@ -1785,11 +2108,11 @@
         }
 
         async function submitTagAction() {
-            const tag = state.tags.find(t => t.id === state.selectedTagId);
+            const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId));
             if (!tag) return;
 
             if (tag.status === 'free') {
-                if (state.heldTagId && state.heldTagId !== tag.id) {
+                if (state.heldTagId && String(state.heldTagId) !== String(tag.id)) {
                     showToast('Сначала установите метку, которая уже у вас на руках!', 'warning');
                     return;
                 }
@@ -1807,8 +2130,8 @@
                 renderMapMarkers(true);
                 showToast(`Метка #${tag.number} взята! +50 очков`, 'success');
             } else if (tag.status === 'taken' && tag.holder === state.user.nick) {
-                const newLat = parseFloat(document.getElementById('tag-place-lat')?.value);
-                const newLng = parseFloat(document.getElementById('tag-place-lng')?.value);
+                const newLat = parseCoord(document.getElementById('tag-place-lat')?.value);
+                const newLng = parseCoord(document.getElementById('tag-place-lng')?.value);
                 const newDesc = (document.getElementById('tag-place-desc')?.value || '').trim();
 
                 if (!Number.isFinite(newLat) || !Number.isFinite(newLng)) {
@@ -1838,7 +2161,7 @@
             // Отправка в Supabase
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await safeSupabaseWrite('tags', 'upsert', {
+                    const { data, error } = await safeSupabaseWrite('tags', 'upsert', {
                         id: tag.id,
                         number: tag.number,
                         lat: tag.lat,
@@ -1851,7 +2174,11 @@
                         updated_at: tag.updated_at || Date.now()
                     }, 'id');
 
-                    if (error) showToast('Ошибка сохранения метки: ' + error.message, 'error');
+                    if (error) {
+                        showToast('Ошибка сохранения метки: ' + error.message, 'error');
+                    } else if (data && data[0] && data[0].id !== undefined) {
+                        tag.id = data[0].id;
+                    }
                     await syncPlayerToSupabase();
                 } catch (err) {
                     console.error('Supabase tag update error:', err);
@@ -1866,10 +2193,10 @@
                 return;
             }
             closeTagDetailModal();
-            const existing = tagId ? state.tags.find(t => t.id === tagId) : null;
+            const existing = tagId != null ? state.tags.find(t => String(t.id) === String(tagId)) : null;
 
             document.getElementById('admin-tag-modal-title').textContent = existing ? `Редактировать метку #${existing.number}` : 'Новая метка (Админ)';
-            document.getElementById('admin-tag-id').value = existing ? existing.id : '';
+            document.getElementById('admin-tag-id').value = existing ? String(existing.id) : '';
             document.getElementById('admin-tag-number').value = existing ? existing.number : (state.tags.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0) + 1);
             document.getElementById('admin-tag-cls').value = existing ? existing.cls : 'Стандарт +';
             document.getElementById('admin-tag-status').value = existing ? existing.status : 'free';
@@ -1893,8 +2220,8 @@
             const number = parseInt(document.getElementById('admin-tag-number').value, 10);
             const cls = document.getElementById('admin-tag-cls').value;
             const status = document.getElementById('admin-tag-status').value;
-            const lat = parseFloat(document.getElementById('admin-tag-lat').value);
-            const lng = parseFloat(document.getElementById('admin-tag-lng').value);
+            const lat = parseCoord(document.getElementById('admin-tag-lat').value);
+            const lng = parseCoord(document.getElementById('admin-tag-lng').value);
             const description = (document.getElementById('admin-tag-desc').value || '').trim();
 
             if (!Number.isFinite(number) || !Number.isFinite(lat) || !Number.isFinite(lng)) {
@@ -1902,9 +2229,9 @@
                 return false;
             }
 
-            const existing = existingId ? state.tags.find(t => t.id === existingId) : null;
+            const existing = existingId ? state.tags.find(t => String(t.id) === String(existingId)) : null;
             const tagObj = {
-                id: existingId || ('tag-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
+                id: existing ? existing.id : generateNumericId(),
                 number,
                 lat,
                 lng,
@@ -1929,8 +2256,14 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await safeSupabaseWrite('tags', 'upsert', tagObj, 'id');
-                    if (error) showToast('Ошибка базы: ' + error.message, 'error');
+                    const { data, error } = await safeSupabaseWrite('tags', existing ? 'upsert' : 'insert', tagObj, 'id');
+                    if (error) {
+                        showToast('Ошибка базы: ' + error.message, 'error');
+                    } else if (data && data[0] && data[0].id !== undefined) {
+                        tagObj.id = data[0].id;
+                        if (existing) existing.id = data[0].id;
+                        renderMapMarkers(true);
+                    }
                 } catch (err) {
                     console.error('Admin tag upsert error:', err);
                 }
@@ -1940,14 +2273,14 @@
 
         function confirmDeleteTag(tagId) {
             if (!state.user.isAdmin) return;
-            const tag = state.tags.find(t => t.id === tagId);
+            const tag = state.tags.find(t => String(t.id) === String(tagId));
             if (!tag) return;
 
             openConfirmModal(
                 `Удалить метку #${tag.number}?`,
                 'Метка будет удалена с карты для всех участников клуба.',
                 async () => {
-                    state.tags = state.tags.filter(t => t.id !== tagId);
+                    state.tags = state.tags.filter(t => String(t.id) !== String(tagId));
                     closeTagDetailModal();
                     updateUserUI();
                     renderMapMarkers(true);
@@ -1955,7 +2288,7 @@
 
                     if (supabaseReady && supabaseClient) {
                         try {
-                            const { error } = await supabaseClient.from('tags').delete().eq('id', tagId);
+                            const { error } = await safeSupabaseDelete('tags', tag.id);
                             if (error) showToast('Ошибка удаления: ' + error.message, 'error');
                         } catch (err) {
                             console.error('Delete tag error:', err);
@@ -1969,7 +2302,7 @@
         function filterActiveSos(list) {
             const now = Date.now();
             return (list || []).filter(item => {
-                const ts = Number(item.created_at || 0);
+                const ts = parseTs(item.created_at);
                 if (!ts) return true;
                 return (now - ts) < SOS_TTL_MS;
             });
@@ -2004,8 +2337,8 @@
 
         async function submitSosForm(e) {
             if (e && e.preventDefault) e.preventDefault();
-            const lat = parseFloat(document.getElementById('sos-lat')?.value);
-            const lng = parseFloat(document.getElementById('sos-lng')?.value);
+            const lat = parseCoord(document.getElementById('sos-lat')?.value);
+            const lng = parseCoord(document.getElementById('sos-lng')?.value);
             const problem = (document.getElementById('sos-problem')?.value || '').trim() || 'Нужна помощь на маршруте';
             const contact = (document.getElementById('sos-contact')?.value || '').trim() || 'Не указан';
 
@@ -2015,7 +2348,7 @@
             }
 
             const sosItem = {
-                id: 'sos-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                id: generateNumericId(),
                 uid: state.user.uid,
                 nick: state.user.nick,
                 car: state.user.car,
@@ -2035,8 +2368,14 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await safeSupabaseWrite('sos', 'upsert', sosItem, 'id');
-                    if (error) showToast('Ошибка отправки SOS: ' + error.message, 'error');
+                    const { data, error } = await safeSupabaseWrite('sos', 'insert', sosItem, 'id');
+                    if (error) {
+                        showToast('Ошибка отправки SOS: ' + error.message, 'error');
+                    } else if (data && data[0] && data[0].id !== undefined) {
+                        sosItem.id = data[0].id;
+                        renderSosMarkers(true);
+                        renderSosList();
+                    }
                 } catch (err) {
                     console.error('Supabase SOS insert error:', err);
                 }
@@ -2045,20 +2384,20 @@
         }
 
         async function removeSos(sosId) {
-            const item = state.sosList.find(s => s.id === sosId);
+            const item = state.sosList.find(s => String(s.id) === String(sosId));
             if (!item || !canRemoveSos(item)) {
                 showToast('Удалить заявку может только автор или админ', 'warning');
                 return;
             }
 
-            state.sosList = state.sosList.filter(s => s.id !== sosId);
+            state.sosList = state.sosList.filter(s => String(s.id) !== String(sosId));
             renderSosMarkers(true);
             renderSosList();
             showToast('Метка SOS убрана', 'success');
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    const { error } = await supabaseClient.from('sos').delete().eq('id', sosId);
+                    const { error } = await safeSupabaseDelete('sos', item.id);
                     if (error) showToast('Ошибка удаления SOS: ' + error.message, 'error');
                 } catch (err) {
                     console.error('Supabase SOS delete error:', err);
@@ -2067,13 +2406,13 @@
         }
 
         function showSosOnMap(sosId) {
-            const item = state.sosList.find(s => s.id === sosId);
+            const item = state.sosList.find(s => String(s.id) === String(sosId));
             if (!item || !map) return;
             switchTab('map');
             setTimeout(() => {
                 map.flyTo([Number(item.lat), Number(item.lng)], 14, { duration: 0.7 });
                 sosLayer.eachLayer(layer => {
-                    if (layer.options && layer.options.sosId === sosId) {
+                    if (layer.options && String(layer.options.sosId) === String(sosId)) {
                         layer.openPopup();
                     }
                 });
@@ -2120,7 +2459,7 @@
                     <div class="min-w-[210px] space-y-2 text-xs">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-black text-red-400">SOS • ${escapeHtml(item.nick || 'Экипаж')}</span>
-                            <span class="text-[10px] text-emerald-200/60">${formatNowTime(item.created_at)}</span>
+                            <span class="text-[10px] text-emerald-200/60">${formatNowTime(parseTs(item.created_at))}</span>
                         </div>
                         <div class="text-[11px] text-emerald-200/80">${escapeHtml(item.car || '')}</div>
                         <div class="text-white leading-snug bg-forest-950/90 p-2 rounded-xl border border-red-500/25">${escapeHtml(item.problem || '')}</div>
@@ -2133,6 +2472,57 @@
                 const marker = L.marker([lat, lng], { icon, sosId: item.id, zIndexOffset: 700 }).addTo(sosLayer);
                 marker.bindPopup(popupHtml);
             });
+        }
+
+        function renderSosList() {
+            const box = document.getElementById('sos-list-container');
+            if (!box) return;
+            const active = filterActiveSos(state.sosList);
+
+            if (active.length === 0) {
+                box.innerHTML = `
+                    <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-8 text-center space-y-2">
+                        <i data-lucide="shield-check" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                        <h3 class="text-sm font-bold text-white">Активных заявок SOS нет</h3>
+                        <p class="text-xs text-emerald-200/60">Все экипажи на ходу. Если нужна помощь — нажмите кнопку выше или удерживайте точку на карте.</p>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            box.innerHTML = active.map(item => {
+                const removable = canRemoveSos(item);
+                const createdTs = parseTs(item.created_at) || Date.now();
+                const hrsLeft = Math.max(1, Math.ceil((SOS_TTL_MS - (Date.now() - createdTs)) / 3600000));
+                return `
+                    <div class="bg-forest-900 border border-red-500/35 rounded-2xl p-4 space-y-2.5 shadow-lg">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-black">SOS</span>
+                                    <span class="font-extrabold text-sm text-white">${escapeHtml(item.nick || 'Экипаж')}</span>
+                                </div>
+                                <div class="text-xs text-emerald-200/70 mt-0.5">${escapeHtml(item.car || '4x4')}</div>
+                            </div>
+                            <span class="text-[11px] text-emerald-200/60">ещё ~${hrsLeft} ч</span>
+                        </div>
+
+                        <p class="text-xs text-emerald-50 bg-forest-950 rounded-xl p-3 border border-forest-800 leading-relaxed">${escapeHtml(item.problem)}</p>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-amber-300 font-semibold">Контакт: ${escapeHtml(item.contact || '—')}</span>
+                            <span class="font-mono text-emerald-300/75 text-[11px]">${escapeHtml(item.coords || `${Number(item.lat).toFixed(5)}, ${Number(item.lng).toFixed(5)}`)}</span>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <button onclick="showSosOnMap('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">Показать на карте</button>
+                            ${removable ? `<button onclick="removeSos('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Решено / Убрать</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
         }
 
         function renderSosList() {
@@ -2393,7 +2783,7 @@
         }
 
         function viewTrackOnMap(trackId, alreadyOnMap = false) {
-            const tr = state.tracks.find(t => t.id === trackId);
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !Array.isArray(tr.points) || tr.points.length < 2 || !map) return;
 
             if (!alreadyOnMap) switchTab('map');
@@ -2437,7 +2827,7 @@
         }
 
         function exportTrackToGpx(trackId) {
-            const tr = state.tracks.find(t => t.id === trackId);
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !Array.isArray(tr.points) || tr.points.length === 0) return;
 
             const trkpts = tr.points.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n');
@@ -2456,13 +2846,13 @@
         }
 
         function confirmDeleteTrack(trackId) {
-            const tr = state.tracks.find(t => t.id === trackId);
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr) return;
             openConfirmModal(
                 `Удалить трек «${tr.name}»?`,
                 'Маршрут будет удалён из общего каталога треков.',
                 async () => {
-                    state.tracks = state.tracks.filter(t => t.id !== trackId);
+                    state.tracks = state.tracks.filter(t => String(t.id) !== String(trackId));
                     saveLocalTracks();
                     updateUserUI();
                     renderTracksList();
@@ -2471,7 +2861,7 @@
 
                     if (supabaseReady && supabaseClient) {
                         try {
-                            await supabaseClient.from('tracks').delete().eq('id', trackId);
+                            await safeSupabaseDelete('tracks', tr.id);
                         } catch (err) {
                             console.warn('Delete track error:', err);
                         }
@@ -2788,7 +3178,7 @@
         }
 
         async function acceptFriendRequest(frId) {
-            const fr = state.friendships.find(f => f.id === frId);
+            const fr = state.friendships.find(f => String(f.id) === String(frId));
             if (!fr) return;
             fr.status = 'accepted';
             renderFriendsTab();
@@ -2797,7 +3187,21 @@
 
             if (supabaseReady && supabaseClient) {
                 try {
-                    await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', frId);
+                    await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', fr.id);
+                } catch (e) {}
+            }
+        }
+
+        async function deleteFriendship(frId) {
+            const existing = state.friendships.find(f => String(f.id) === String(frId));
+            state.friendships = state.friendships.filter(f => String(f.id) !== String(frId));
+            renderFriendsTab();
+            renderFriendMarkers(true);
+            showToast('Удалено из друзей / заявок', 'info');
+
+            if (supabaseReady && supabaseClient) {
+                try {
+                    await safeSupabaseDelete('friendships', existing ? existing.id : frId);
                 } catch (e) {}
             }
         }
@@ -3107,6 +3511,11 @@
                 if (!tagsRes.error && Array.isArray(tagsRes.data)) {
                     const normalizedTags = tagsRes.data.map(t => ({
                         ...t,
+                        number: t.number ?? t.num ?? t.id,
+                        cls: t.cls || t.class || 'Стандарт',
+                        status: t.status || 'free',
+                        lat: parseCoord(t.lat),
+                        lng: parseCoord(t.lng),
                         holder: t.holder || t.taken_by || '',
                         description: t.description || t.desc || ''
                     }));
@@ -3121,10 +3530,17 @@
                     const expiredIds = [];
                     const valid = [];
                     sosRes.data.forEach(s => {
-                        if (s.created_at && (now - Number(s.created_at)) > SOS_TTL_MS) {
+                        const createdTs = parseTs(s.created_at);
+                        const norm = {
+                            ...s,
+                            lat: parseCoord(s.lat),
+                            lng: parseCoord(s.lng),
+                            created_at: createdTs || now
+                        };
+                        if (createdTs && (now - createdTs) > SOS_TTL_MS) {
                             expiredIds.push(s.id);
                         } else {
-                            valid.push(s);
+                            valid.push(norm);
                         }
                     });
                     state.sosList = valid;
@@ -3141,11 +3557,12 @@
 
                     chatRes.data.forEach(row => {
                         const room = grouped[row.room] ? row.room : 'general';
-                        const isMe = (row.uid && row.uid === state.user.uid) || (!row.uid && row.nick === state.user.nick);
-                        const item = { ...row, room, me: isMe };
+                        const nick = row.nick || row.author || 'Экипаж';
+                        const ts = parseTs(row.created_at);
+                        const isMe = (row.uid && row.uid === state.user.uid) || (!row.uid && nick === state.user.nick);
+                        const item = { ...row, room, nick, created_at: ts, me: isMe };
                         grouped[room].push(item);
 
-                        const ts = Number(row.created_at || 0);
                         if (state.lastKnownChatTs > 0 && ts > state.lastKnownChatTs && !isMe) {
                             newlyArrived.push(item);
                         }
@@ -3169,8 +3586,11 @@
 
                 // 4. Игроки
                 if (!playersRes.error && Array.isArray(playersRes.data)) {
-                    state.players = playersRes.data;
-                    const meInDb = playersRes.data.find(p => p.uid === state.user.uid);
+                    state.players = playersRes.data.map(p => ({
+                        ...p,
+                        uid: p.uid || String(p.id || p.nick || '')
+                    }));
+                    const meInDb = state.players.find(p => p.uid === state.user.uid);
                     if (meInDb && isCrewAuthenticated) {
                         if (Number(meInDb.points || 0) > Number(state.user.points || 0)) {
                             state.user.points = Number(meInDb.points);
@@ -3181,10 +3601,16 @@
 
                 // 5. Треки
                 if (!tracksRes.error && Array.isArray(tracksRes.data)) {
-                    const remoteMap = new Map(tracksRes.data.map(t => [t.id, t]));
+                    const remoteMap = new Map(tracksRes.data.map(t => {
+                        let pts = t.points;
+                        if (typeof pts === 'string') {
+                            try { pts = JSON.parse(pts); } catch (e) { pts = []; }
+                        }
+                        return [String(t.id), { ...t, points: Array.isArray(pts) ? pts : [], created_at: parseTs(t.created_at) }];
+                    }));
                     state.tracks.forEach(localT => {
-                        if (localT._unsynced && !remoteMap.has(localT.id)) {
-                            remoteMap.set(localT.id, localT);
+                        if (localT._unsynced && !remoteMap.has(String(localT.id))) {
+                            remoteMap.set(String(localT.id), localT);
                         }
                     });
                     state.tracks = Array.from(remoteMap.values()).sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
@@ -3195,7 +3621,7 @@
                 if (!friendsRes.error && Array.isArray(friendsRes.data)) {
                     state.friendships = friendsRes.data;
                     const incCount = getIncomingFriendRequests().length;
-                    if (incCount > state.lastKnownReqCount && state.lastKnownReqCount >= 0 && isCrewAuthenticated) {
+                    if (state.lastKnownReqCount >= 0 && incCount > state.lastKnownReqCount && isCrewAuthenticated) {
                         showToast('Новая заявка в друзья!', 'info', () => switchTab('friends'));
                     }
                     state.lastKnownReqCount = incCount;
