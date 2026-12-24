@@ -2035,6 +2035,8 @@
                 saveLocalState();
                 document.getElementById('auth-modal').classList.add('hidden');
                 renderAllUi();
+                fetchAllData();
+                subscribeRealtime();
                 showToast(`С возвращением, ${state.crew.nick}!`, 'success');
                 return false;
             }
@@ -2068,7 +2070,9 @@
             renderAllUi();
             showToast(`Добро пожаловать в клуб, ${crew.nick}!`, 'success');
 
-            syncCrewToSupabase();
+            await syncCrewToSupabase();
+            fetchAllData();
+            subscribeRealtime();
             return false;
         }
 
@@ -3016,6 +3020,244 @@
                 createdAt: Date.now(),
                 created_at: Date.now()
             };
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Добавить точку на маршрут';
+            closeWaypointModal();
+
+            if (state.wptTargetMode === 'recording') {
+                state.recording.waypoints.push(wpt);
+                renderRecordingPolyline();
+                updateTrackPanelUi();
+                showToast('Заметка с фото добавлена к треку!', 'success');
+            } else if (state.wptTargetMode === 'saved_track' && state.activeTrackId) {
+                const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
+                if (!tr) return false;
+                if (!Array.isArray(tr.waypoints)) tr.waypoints = [];
+                tr.waypoints.push(wpt);
+                saveLocalState();
+                showTrackOnMap(tr.id, false);
+                renderTracksList();
+                renderProfileTracks();
+                showToast('Заметка добавлена на маршрут!', 'success');
+
+                await safeSupabaseWrite('tracks', {
+                    id: tr.id,
+                    name: tr.title,
+                    cls: tr.vehicleClass,
+                    description: tr.description,
+                    nick: tr.author,
+                    uid: tr.uid,
+                    distance_km: tr.distanceKm,
+                    duration_sec: tr.durationSec,
+                    points: tr.points,
+                    waypoints: tr.waypoints,
+                    created_at: tr.createdAt
+                }, 'upsert', 'id');
+            }
+            return false;
+        }
+
+        function addWaypointMarkerToLayer(layerGroup, wpt, mode, trackId) {
+            if (!layerGroup || !wpt || !Number.isFinite(Number(wpt.lat)) || !Number.isFinite(Number(wpt.lng))) return;
+            const canDel = mode === 'recording'
+                || isAdminUser()
+                || (state.crew && wpt.uid && wpt.uid === state.crew.uid);
+            const icon = L.divIcon({
+                className: 'tag-marker-wrap',
+                html: `<div class="wpt-pin">${wpt.photo ? '📷' : '💬'}</div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+            const commentText = wpt.comment || wpt.text || '';
+            const authorText = wpt.author || wpt.nick || 'Экипаж';
+            const delBtn = canDel
+                ? `<button type="button" onclick="deleteTrackWaypoint('${mode}', '${escapeHtml(trackId || '')}', '${escapeHtml(wpt.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 text-[11px] font-bold">Удалить заметку</button>`
+                : '';
+
+            const popupHtml = `
+                <div class="space-y-2 text-xs min-w-[200px] max-w-[260px]">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-amber-300">${escapeHtml(authorText)}</span>
+                        <span class="text-[10px] text-emerald-200/60">${formatTimeShort(wpt.createdAt || wpt.created_at)}</span>
+                    </div>
+                    ${wpt.photo ? `<img src="${escapeHtml(wpt.photo)}" alt="Фото участка" class="w-full max-h-40 object-cover rounded-xl border border-forest-700">` : ''}
+                    <div class="text-white leading-snug bg-forest-950/90 p-2 rounded-xl border border-amber-500/25">${escapeHtml(commentText)}</div>
+                    ${delBtn}
+                </div>
+            `;
+            L.marker([Number(wpt.lat), Number(wpt.lng)], { icon, zIndexOffset: 420 })
+                .bindPopup(popupHtml)
+                .addTo(layerGroup);
+        }
+
+        async function deleteTrackWaypoint(mode, trackId, wptId) {
+            if (mode === 'recording') {
+                state.recording.waypoints = (state.recording.waypoints || []).filter(w => String(w.id) !== String(wptId));
+                renderRecordingPolyline();
+                updateTrackPanelUi();
+                showToast('Заметка удалена', 'info');
+                return;
+            }
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr || !Array.isArray(tr.waypoints)) return;
+            tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wptId));
+            saveLocalState();
+            showTrackOnMap(tr.id, false);
+            renderTracksList();
+            renderProfileTracks();
+            showToast('Заметка удалена', 'info');
+
+            await safeSupabaseWrite('tracks', {
+                id: tr.id,
+                name: tr.title,
+                cls: tr.vehicleClass,
+                description: tr.description,
+                nick: tr.author,
+                uid: tr.uid,
+                distance_km: tr.distanceKm,
+                duration_sec: tr.durationSec,
+                points: tr.points,
+                waypoints: tr.waypoints,
+                created_at: tr.createdAt
+            }, 'upsert', 'id');
+        }
+
+        function showTrackOnMap(trackId, shouldFit = true) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr || !Array.isArray(tr.points) || tr.points.length < 2 || !map || !activeTrackLayerGroup) return;
+
+            state.activeTrackId = tr.id;
+            activeTrackLayerGroup.clearLayers();
+
+            const line = L.polyline(tr.points, { color: '#38bdf8', weight: 4.5, opacity: 0.92 }).addTo(activeTrackLayerGroup);
+            const startPt = tr.points[0];
+            const endPt = tr.points[tr.points.length - 1];
+
+            L.circleMarker(startPt, { radius: 7, fillColor: '#22c55e', color: '#fff', weight: 2, fillOpacity: 1 })
+                .bindPopup(`<div class="text-xs font-bold text-emerald-300">Старт: ${escapeHtml(tr.title)}</div>`)
+                .addTo(activeTrackLayerGroup);
+
+            L.circleMarker(endPt, { radius: 7, fillColor: '#ef4444', color: '#fff', weight: 2, fillOpacity: 1 })
+                .bindPopup(`<div class="text-xs font-bold text-red-300">Финиш: ${escapeHtml(tr.title)}</div>`)
+                .addTo(activeTrackLayerGroup);
+
+            const wpts = Array.isArray(tr.waypoints) ? tr.waypoints : [];
+            wpts.forEach(w => addWaypointMarkerToLayer(activeTrackLayerGroup, w, 'saved_track', tr.id));
+
+            document.getElementById('active-track-title').textContent = tr.title;
+            document.getElementById('active-track-meta').textContent = `${Number(tr.distanceKm || 0).toFixed(2)} км • ${wpts.length} заметок`;
+            document.getElementById('active-track-banner').classList.remove('hidden');
+
+            if (shouldFit) {
+                switchTab('map');
+                setTimeout(() => {
+                    map.invalidateSize();
+                    map.fitBounds(line.getBounds(), { padding: [55, 55] });
+                }, 90);
+            }
+            safeCreateIcons();
+        }
+
+        function clearActiveTrackFromMap() {
+            state.activeTrackId = null;
+            toggleWaypointPickMode(false);
+            if (activeTrackLayerGroup) activeTrackLayerGroup.clearLayers();
+            document.getElementById('active-track-banner').classList.add('hidden');
+        }
+
+        function exportTrackToGpx(trackId) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr || !Array.isArray(tr.points) || tr.points.length === 0) return;
+
+            const wpts = (Array.isArray(tr.waypoints) ? tr.waypoints : []).map(wp =>
+                `  <wpt lat="${wp.lat}" lon="${wp.lng}">\n    <name>${escapeHtml(wp.author || wp.nick || 'Заметка')}</name>\n    <desc>${escapeHtml(wp.comment || wp.text || '')}</desc>\n  </wpt>`
+            ).join('\n');
+            const trkpts = tr.points.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n');
+            const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Student Offroad NN" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts ? wpts + '\n' : ''}  <trk>\n    <name>${escapeHtml(tr.title)}</name>\n    <desc>${escapeHtml(tr.description || tr.vehicleClass || '')}</desc>\n    <trkseg>\n${trkpts}\n    </trkseg>\n  </trk>\n</gpx>`;
+
+            const blob = new Blob([gpx], { type: 'application/gpx+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${(tr.title || 'track').replace(/[^a-zA-Z0-9а-яА-Я_-]/g, '_')}.gpx`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('GPX-файл скачан (подходит для AlpineQuest)', 'success');
+        }
+
+        function renderTracksList() {
+            const box = document.getElementById('tracks-list-container');
+            if (!box) return;
+            if (!state.tracks.length) {
+                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-xs text-emerald-200/60">Пока нет сохранённых маршрутов. Нажмите «+ Записать трек», чтобы записать первый!</div>`;
+                return;
+            }
+            box.innerHTML = state.tracks.map(tr => {
+                const wpCount = Array.isArray(tr.waypoints) ? tr.waypoints.length : 0;
+                const canDel = isAdminUser() || (state.crew && tr.uid && tr.uid === state.crew.uid);
+                return `
+                    <div class="bg-forest-900 border border-sky-500/35 rounded-3xl p-4 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-black text-white truncate">${escapeHtml(tr.title)}</div>
+                                <div class="text-[11px] text-emerald-200/65">${escapeHtml(tr.author)} • ${escapeHtml(tr.vehicleClass || 'Стандарт')}</div>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-mono font-bold shrink-0">${Number(tr.distanceKm || 0).toFixed(2)} км</span>
+                        </div>
+                        ${tr.description ? `<p class="text-xs text-emerald-100/80">${escapeHtml(tr.description)}</p>` : ''}
+                        <div class="text-[11px] font-mono text-emerald-300/70">Время: ${formatDuration(tr.durationSec || 0)} • Точек: ${Array.isArray(tr.points) ? tr.points.length : 0} • Заметок: ${wpCount}</div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">Открыть на карте</button>
+                            <button type="button" onclick="exportTrackToGpx('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">.GPX</button>
+                            ${canDel ? `<button type="button" onclick="deleteTrack('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold transition">✕</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderProfileTracks() {
+            const box = document.getElementById('profile-tracks-list');
+            const stat = document.getElementById('profile-tracks-stat');
+            if (!state.crew) return;
+            const myTracks = state.tracks.filter(t => t.uid === state.crew.uid || (t.author && t.author === state.crew.nick));
+            const totalKm = myTracks.reduce((sum, t) => sum + Number(t.distanceKm || 0), 0);
+            if (stat) stat.textContent = `${myTracks.length} треков • ${totalKm.toFixed(1)} км`;
+            if (!box) return;
+            if (!myTracks.length) {
+                box.innerHTML = `<div class="text-xs text-emerald-200/55">Вы ещё не записали ни одного маршрута.</div>`;
+                return;
+            }
+            box.innerHTML = myTracks.map(tr => `
+                <div class="bg-forest-950 border border-forest-800 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${escapeHtml(tr.title)}</div>
+                        <div class="text-[10px] text-sky-300 font-mono">${Number(tr.distanceKm || 0).toFixed(2)} км • ${Array.isArray(tr.waypoints) ? tr.waypoints.length : 0} заметок</div>
+                    </div>
+                    <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="px-2.5 py-1 rounded-xl bg-sky-600/25 hover:bg-sky-600/45 text-sky-200 font-bold shrink-0">На карте</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteTrack(trackId) {
+            openConfirmModal('Удалить маршрут?', 'Трек и все заметки на нём будут удалены.', async () => {
+                state.tracks = state.tracks.filter(t => String(t.id) !== String(trackId));
+                if (String(state.activeTrackId) === String(trackId)) clearActiveTrackFromMap();
+                saveLocalState();
+                renderTracksList();
+                renderProfileTracks();
+                updateBadges();
+                await safeSupabaseDelete('tracks', trackId);
+                showToast('Маршрут удалён', 'info');
+            });
+        }
+
+        /* =====================================================================
+         * 13. ДРУЗЬЯ И ТРАНСЛЯЦИЯ ГЕОПОЗИЦИИ
+         * ===================================================================== */
         function getAcceptedFriendUids() {
             if (!state.crew) return new Set();
             const myUid = state.crew.uid;
@@ -3103,6 +3345,26 @@
                 { enableHighAccuracy: true, maximumAge: 15000 }
             );
         }
+
+        function stopShareLocationWatch() {
+            if (shareLocWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(shareLocWatchId);
+                shareLocWatchId = null;
+            }
+        }
+
+        function renderFriendsTab() {
+            const box = document.getElementById('friends-content-container');
+            if (!box) return;
+            if (!state.crew) {
+                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-6 text-center text-xs text-emerald-200/60">Войдите в аккаунт, чтобы видеть друзей и экипажи клуба.</div>`;
+                return;
+            }
+            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
+            const incoming = getIncomingFriendRequests();
+            const acceptedSet = getAcceptedFriendUids();
+            let html = '';
+
             if (incoming.length) {
                 html += `<div class="space-y-2"><h3 class="text-xs font-black text-purple-300 uppercase">Входящие заявки (${incoming.length})</h3>`;
                 incoming.forEach(req => {
@@ -3172,6 +3434,24 @@
             renderFriendsTab();
             await safeSupabaseWrite('friendships', rel, 'upsert', 'id');
             showToast('Заявка в друзья отправлена', 'success');
+        }
+
+        async function respondFriendRequest(reqId, newStatus) {
+            const rel = state.friends.find(f => String(f.id) === String(reqId));
+            if (!rel) return;
+            rel.status = newStatus;
+            saveLocalState();
+            renderFriendsTab();
+            renderFriendMarkers();
+            updateBadges();
+            await safeSupabaseWrite('friendships', {
+                id: rel.id,
+                from_uid: rel.from_uid || rel.requester_uid,
+                to_uid: rel.to_uid || rel.addressee_uid,
+                status: rel.status,
+                created_at: rel.created_at || Date.now()
+            }, 'upsert', 'id');
+            showToast('Заявка принята! Теперь вы друзья.', 'success');
         }
 
         async function deleteFriendship(id) {
@@ -3399,12 +3679,11 @@
             initSupabaseClient();
             initMap();
             renderAllUi();
+            fetchAllData();
+            subscribeRealtime();
 
             if (!state.crew) {
                 openAuthModal();
-            } else {
-                fetchAllData();
-                subscribeRealtime();
             }
 
             // Периодическая синхронизация каждые 5 сек (резерв к Realtime)
