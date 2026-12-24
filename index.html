@@ -277,75 +277,77 @@
                 <!-- Контейнер карты Leaflet -->
                 <div id="map" class="w-full h-full z-0"></div>
 
-                <!-- Верхние тулбары (слои, статусы, классы, кнопки) -->
-                <div class="absolute top-3 left-3 right-3 z-[500] flex items-start justify-between gap-2 pointer-events-none">
-                    <!-- Левая группа: выпадающие тулбары -->
-                    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-[calc(100%-96px)] md:max-w-[78%]">
-                        <select id="map-layer-select" onchange="setMapLayer(this.value)" aria-label="Слой карты" class="map-select bg-forest-900/95 hover:bg-forest-800 text-amber-300 border border-amber-400/50 rounded-xl px-2.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-amber-400 cursor-pointer">
-                            <option value="yandex_map">🗺 Яндекс Схема</option>
-                            <option value="satellite">🛰 Спутник</option>
-                            <option value="topo">⛰ Topo (AlpineQuest)</option>
-                            <option value="osm">🧭 OSM</option>
-                        </select>
+                <!-- Верхний оверлей: тулбары + плашка открытого трека (без перекрытий) -->
+                <div class="absolute top-3 left-3 right-3 z-[500] flex flex-col gap-2 pointer-events-none">
+                    <div class="flex items-start justify-between gap-2">
+                        <!-- Левая группа: выпадающие тулбары -->
+                        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto flex-1 min-w-0">
+                            <select id="map-layer-select" onchange="setMapLayer(this.value)" aria-label="Слой карты" class="map-select bg-forest-900/95 hover:bg-forest-800 text-amber-300 border border-amber-400/50 rounded-xl px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-amber-400 cursor-pointer">
+                                <option value="yandex_map">🗺 Яндекс Схема</option>
+                                <option value="satellite">🛰 Спутник</option>
+                                <option value="topo">⛰ Topo (AlpineQuest)</option>
+                                <option value="osm">🧭 OSM</option>
+                            </select>
 
-                        <select id="status-filter-select" onchange="setStatusFilter(this.value)" aria-label="Статус меток" class="map-select bg-forest-900/95 hover:bg-forest-800 text-emerald-100 border border-forest-600/80 rounded-xl px-2.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-emerald-400 cursor-pointer">
-                            <option value="all">Все статусы</option>
-                            <option value="free">🟢 Свободна</option>
-                            <option value="taken">🟠 На руках</option>
-                            <option value="review">🔵 Проверка</option>
-                        </select>
+                            <select id="status-filter-select" onchange="setStatusFilter(this.value)" aria-label="Статус меток" class="map-select bg-forest-900/95 hover:bg-forest-800 text-emerald-100 border border-forest-600/80 rounded-xl px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-emerald-400 cursor-pointer">
+                                <option value="all">Все статусы</option>
+                                <option value="free">🟢 Свободна</option>
+                                <option value="taken">🟠 На руках</option>
+                                <option value="review">🔵 Проверка</option>
+                            </select>
 
-                        <select id="class-filter-select" onchange="setClassFilter(this.value)" aria-label="Класс техники" class="map-select bg-forest-900/95 hover:bg-forest-800 text-emerald-200 border border-emerald-500/45 rounded-xl px-2.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-emerald-400 cursor-pointer">
-                            <option value="all">🚙 Все классы</option>
-                            <option value="Стандарт">Стандарт</option>
-                            <option value="Стандарт +">Стандарт +</option>
-                            <option value="Модернизированный">Модернизированный</option>
-                            <option value="Абсолютный">Абсолютный</option>
-                        </select>
+                            <select id="class-filter-select" onchange="setClassFilter(this.value)" aria-label="Класс техники" class="map-select bg-forest-900/95 hover:bg-forest-800 text-emerald-200 border border-emerald-500/45 rounded-xl px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-emerald-400 cursor-pointer">
+                                <option value="all">🚙 Все классы</option>
+                                <option value="Стандарт">Стандарт</option>
+                                <option value="Стандарт +">Стандарт +</option>
+                                <option value="Модернизированный">Модернизированный</option>
+                                <option value="Абсолютный">Абсолютный</option>
+                            </select>
 
-                        <!-- Быстрая кнопка рейтинга на телефоне -->
-                        <button type="button" onclick="switchTab('rating')" title="Рейтинг экипажей" class="md:hidden px-2.5 py-2 rounded-xl bg-forest-900/95 border border-amber-500/45 text-amber-300 shadow-lg backdrop-blur-md flex items-center gap-1 text-xs font-bold">
-                            <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <!-- Правая группа: +Метка (админ) и Правила (с легендой) -->
-                    <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
-                        <button id="admin-add-tag-btn" type="button" onclick="openAdminTagModal()" class="hidden px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-lg transition flex items-center gap-1">
-                            <span>+ Метка</span>
-                        </button>
-                        <button type="button" onclick="openRulesModal()" class="px-3 py-2 rounded-xl bg-forest-900/95 hover:bg-forest-800 border border-forest-600/80 text-emerald-100 text-xs font-bold shadow-lg backdrop-blur-md transition flex items-center gap-1.5">
-                            <i data-lucide="book-open" class="w-3.5 h-3.5 text-emerald-400"></i>
-                            <span class="hidden sm:inline">Правила</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Плашка открытого сохранённого трека на карте -->
-                <div id="active-track-banner" class="hidden absolute top-[62px] sm:top-16 left-1/2 -translate-x-1/2 z-[510] w-[calc(100%-1.5rem)] max-w-lg bg-forest-900/95 border border-sky-400/55 rounded-2xl px-3.5 py-2.5 shadow-2xl backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5">
-                            <i data-lucide="route" class="w-4 h-4 text-sky-400 shrink-0"></i>
-                            <span id="active-track-title" class="text-xs font-black text-white truncate">Маршрут</span>
+                            <!-- Быстрая кнопка рейтинга на телефоне -->
+                            <button type="button" onclick="switchTab('rating')" title="Рейтинг экипажей" class="md:hidden px-2.5 py-1.5 rounded-xl bg-forest-900/95 border border-amber-500/45 text-amber-300 shadow-lg backdrop-blur-md flex items-center gap-1 text-xs font-bold">
+                                <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
+                            </button>
                         </div>
-                        <div id="active-track-meta" class="text-[11px] text-sky-200/80 font-mono truncate">0.0 км • 0 заметок</div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="toggleWaypointPickMode()" id="add-wpt-to-track-btn" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black transition flex items-center gap-1">
-                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                            <span>+ Заметка</span>
-                        </button>
-                        <button type="button" onclick="exportTrackToGpx(state.activeTrackId)" class="px-2.5 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/45 text-sky-200 text-[11px] font-bold transition">.GPX</button>
-                        <button type="button" onclick="clearActiveTrackFromMap()" class="p-1.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-200/80" title="Закрыть трек">
-                            <i data-lucide="x" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
 
-                <!-- Подсказка режима выбора точки на маршруте для заметки с фото -->
-                <div id="waypoint-pick-banner" class="hidden absolute top-[128px] sm:top-[124px] left-1/2 -translate-x-1/2 z-[515] w-[calc(100%-1.5rem)] max-w-md bg-amber-500 text-slate-950 rounded-2xl px-3.5 py-2 shadow-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
-                    <span>Кликните на карте в нужном месте маршрута для заметки с фото</span>
-                    <button type="button" onclick="toggleWaypointPickMode(false)" class="px-2 py-1 rounded-lg bg-slate-950/20 hover:bg-slate-950/30 text-slate-950 shrink-0">Отмена</button>
+                        <!-- Правая группа: +Метка (админ) и Правила (с легендой) -->
+                        <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+                            <button id="admin-add-tag-btn" type="button" onclick="openAdminTagModal()" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black shadow-lg transition flex items-center gap-1">
+                                <span>+ Метка</span>
+                            </button>
+                            <button type="button" onclick="openRulesModal()" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-forest-900/95 hover:bg-forest-800 border border-forest-600/80 text-emerald-100 text-xs font-bold shadow-lg backdrop-blur-md transition flex items-center gap-1.5">
+                                <i data-lucide="book-open" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                <span class="hidden sm:inline">Правила</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Плашка открытого сохранённого трека на карте (автоматически идёт под тулбарами) -->
+                    <div id="active-track-banner" class="hidden pointer-events-auto w-full max-w-lg sm:self-center bg-forest-900/95 border border-sky-400/55 rounded-2xl px-3.5 py-2.5 shadow-2xl backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="route" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                                <span id="active-track-title" class="text-xs font-black text-white truncate">Маршрут</span>
+                            </div>
+                            <div id="active-track-meta" class="text-[11px] text-sky-200/80 font-mono truncate">0.0 км • 0 заметок</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="toggleWaypointPickMode()" id="add-wpt-to-track-btn" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black transition flex items-center gap-1">
+                                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                <span>+ Заметка</span>
+                            </button>
+                            <button type="button" onclick="exportTrackToGpx(state.activeTrackId)" class="px-2.5 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/45 text-sky-200 text-[11px] font-bold transition">.GPX</button>
+                            <button type="button" onclick="clearActiveTrackFromMap()" class="p-1.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-200/80" title="Закрыть трек">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Подсказка режима выбора точки на маршруте для заметки с фото -->
+                    <div id="waypoint-pick-banner" class="hidden pointer-events-auto w-full max-w-md sm:self-center bg-amber-500 text-slate-950 rounded-2xl px-3.5 py-2 shadow-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
+                        <span>Кликните на карте в нужном месте маршрута для заметки с фото</span>
+                        <button type="button" onclick="toggleWaypointPickMode(false)" class="px-2 py-1 rounded-lg bg-slate-950/20 hover:bg-slate-950/30 text-slate-950 shrink-0">Отмена</button>
+                    </div>
                 </div>
 
                 <!-- Подсказка долгого нажатия (легенда перенесена в окно Правил) -->
@@ -556,37 +558,94 @@
                     </div>
 
                     <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-4 space-y-3 text-xs">
-                        <h3 class="text-sm font-extrabold text-white">Автомобиль и класс</h3>
+                        <h3 class="text-sm font-extrabold text-white">Автомобиль</h3>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <input id="profile-car-input" type="text" placeholder="Марка и модель (Нива / УАЗ)" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
                             <input id="profile-plate-input" type="text" placeholder="Госномер / борт" class="bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
                         </div>
-                        <select id="profile-class-select" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
-                            <option value="Стандарт">Стандарт</option>
-                            <option value="Стандарт +">Стандарт +</option>
-                            <option value="Модернизированный">Модернизированный</option>
-                            <option value="Абсолютный">Абсолютный</option>
-                        </select>
-                        <button type="button" onclick="saveProfileVehicle()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Сохранить изменения</button>
+                        <button type="button" onclick="saveProfileVehicle()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Сохранить автомобиль</button>
+                    </div>
+
+                    <!-- Классификация автомобиля (калькулятор подготовки 4×4) -->
+                    <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-4 space-y-3 text-xs">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                                    <i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i>
+                                    <span>Классификация автомобиля</span>
+                                </h3>
+                                <p id="calc-score-text" class="text-[11px] text-emerald-200/65 mt-0.5">Индекс подготовки: 0 баллов</p>
+                            </div>
+                            <span id="calc-result-badge" class="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-500/45 text-amber-300 font-black text-xs">Стандарт</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-emerald-200/75 font-semibold mb-1">Размерность колёс</label>
+                                <select id="calc-wheels" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                                    <option value="0">Штатные (до 29")</option>
+                                    <option value="1">30" – 31"</option>
+                                    <option value="2">32" – 33"</option>
+                                    <option value="4">34" – 35"</option>
+                                    <option value="6">36" и больше</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-emerald-200/75 font-semibold mb-1">Тип резины</label>
+                                <select id="calc-tires" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                                    <option value="0">Шоссейная / A/T</option>
+                                    <option value="1">Грязевая (M/T)</option>
+                                    <option value="3">Экстрим (X/T, Simex, трактор)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-emerald-200/75 font-semibold mb-1">Лифт подвески / кузова</label>
+                                <select id="calc-lift" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                                    <option value="0">Без лифта (сток)</option>
+                                    <option value="1">До 50 мм (до 2")</option>
+                                    <option value="2">50 – 100 мм (2"–4")</option>
+                                    <option value="4">Свыше 100 мм / портальные мосты</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-emerald-200/75 font-semibold mb-1">Наличие лебёдки</label>
+                                <select id="calc-winch" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                                    <option value="0">Нет лебёдки</option>
+                                    <option value="2">Одна электрическая</option>
+                                    <option value="4">Две / механика / гидравлика</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-emerald-200/75 font-semibold mb-1">Блокировки дифференциалов</label>
+                                <select id="calc-locks" onchange="calculateCarClass()" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white">
+                                    <option value="0">Только штатный межосевой / без блокировок</option>
+                                    <option value="1">Одна межколёсная (самоблок / принудительная)</option>
+                                    <option value="3">Две межколёсные (перед + зад)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                            <label class="flex items-center gap-2 bg-forest-950 border border-forest-700/80 rounded-xl px-3 py-2 cursor-pointer hover:border-emerald-500/50 transition">
+                                <input id="calc-snorkel" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500 w-4 h-4 rounded">
+                                <span class="text-emerald-100 font-semibold">Шноркель</span>
+                            </label>
+                            <label class="flex items-center gap-2 bg-forest-950 border border-forest-700/80 rounded-xl px-3 py-2 cursor-pointer hover:border-emerald-500/50 transition">
+                                <input id="calc-bumper" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500 w-4 h-4 rounded">
+                                <span class="text-emerald-100 font-semibold">Силовой бампер</span>
+                            </label>
+                            <label class="flex items-center gap-2 bg-forest-950 border border-forest-700/80 rounded-xl px-3 py-2 cursor-pointer hover:border-emerald-500/50 transition">
+                                <input id="calc-cage" type="checkbox" onchange="calculateCarClass()" class="accent-emerald-500 w-4 h-4 rounded">
+                                <span class="text-emerald-100 font-semibold">Каркас / котлета</span>
+                            </label>
+                        </div>
+
+                        <button type="button" onclick="applyCalculatedClass()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition">Применить класс к профилю</button>
                     </div>
 
                     <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-4 space-y-2.5">
                         <h3 class="text-sm font-extrabold text-white">Мои маршруты</h3>
                         <div id="profile-tracks-list" class="space-y-2"></div>
-                    </div>
-
-                    <!-- Статус облака Supabase -->
-                    <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-4 space-y-2.5 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <h3 class="text-sm font-extrabold text-white">Синхронизация (Supabase)</h3>
-                            <span id="supabase-status-badge" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/20 text-amber-300">Локальный режим</span>
-                        </div>
-                        <div id="supabase-config-box" class="hidden space-y-2 pt-1">
-                            <p class="text-[11px] text-emerald-200/65">Вставьте URL и Anon Key вашего проекта Supabase (или пропишите их прямо в начале &lt;script&gt;):</p>
-                            <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono text-[11px]">
-                            <input id="cfg-sb-key" type="text" placeholder="eyJhbGciOi..." class="w-full bg-forest-950 border border-forest-700 rounded-xl px-3 py-2 text-white font-mono text-[11px]">
-                            <button type="button" onclick="saveSupabaseConfigFromUi()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold">Подключить Supabase</button>
-                        </div>
                     </div>
 
                     <button type="button" onclick="logoutCrew()" class="w-full py-3 rounded-2xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/35 text-red-300 text-xs font-extrabold transition">Выйти из аккаунта</button>
@@ -2123,16 +2182,77 @@
 
             document.getElementById('profile-car-input').value = c.car || '';
             document.getElementById('profile-plate-input').value = c.plate || '';
-            document.getElementById('profile-class-select').value = c.vehicleClass || 'Стандарт +';
+
+            // Восстанавливаем параметры калькулятора подготовки авто
+            if (c.carSpecs) {
+                const s = c.carSpecs;
+                const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = String(val); };
+                const setChk = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.checked = Boolean(val); };
+                setVal('calc-wheels', s.wheels);
+                setVal('calc-tires', s.tires);
+                setVal('calc-lift', s.lift);
+                setVal('calc-winch', s.winch);
+                setVal('calc-locks', s.locks);
+                setChk('calc-snorkel', s.snorkel);
+                setChk('calc-bumper', s.bumper);
+                setChk('calc-cage', s.cage);
+            }
+            calculateCarClass();
 
             renderProfileTracks();
         }
 
+        function calculateCarClass() {
+            const wheels = Number(document.getElementById('calc-wheels')?.value || 0);
+            const tires = Number(document.getElementById('calc-tires')?.value || 0);
+            const lift = Number(document.getElementById('calc-lift')?.value || 0);
+            const winch = Number(document.getElementById('calc-winch')?.value || 0);
+            const locks = Number(document.getElementById('calc-locks')?.value || 0);
+            const snorkel = document.getElementById('calc-snorkel')?.checked ? 1 : 0;
+            const bumper = document.getElementById('calc-bumper')?.checked ? 1 : 0;
+            const cage = document.getElementById('calc-cage')?.checked ? 3 : 0;
+
+            const score = wheels + tires + lift + winch + locks + snorkel + bumper + cage;
+            let cls = 'Стандарт';
+            if (score >= 13 || wheels >= 6 || cage > 0) cls = 'Абсолютный';
+            else if (score >= 7 || wheels >= 4 || winch >= 2) cls = 'Модернизированный';
+            else if (score >= 3) cls = 'Стандарт +';
+
+            const badge = document.getElementById('calc-result-badge');
+            const scoreText = document.getElementById('calc-score-text');
+            if (badge) badge.textContent = cls;
+            if (scoreText) scoreText.textContent = `Индекс подготовки: ${score} баллов`;
+            return cls;
+        }
+
+        async function applyCalculatedClass() {
+            if (!state.crew) return;
+            const cls = calculateCarClass();
+            state.crew.vehicleClass = cls;
+            state.crew.carSpecs = {
+                wheels: Number(document.getElementById('calc-wheels')?.value || 0),
+                tires: Number(document.getElementById('calc-tires')?.value || 0),
+                lift: Number(document.getElementById('calc-lift')?.value || 0),
+                winch: Number(document.getElementById('calc-winch')?.value || 0),
+                locks: Number(document.getElementById('calc-locks')?.value || 0),
+                snorkel: Boolean(document.getElementById('calc-snorkel')?.checked),
+                bumper: Boolean(document.getElementById('calc-bumper')?.checked),
+                cage: Boolean(document.getElementById('calc-cage')?.checked)
+            };
+            const p = state.players.find(pl => pl.uid === state.crew.uid);
+            if (p) p.vehicleClass = cls;
+            saveLocalState();
+            renderProfile();
+            renderRating();
+            await syncCrewToSupabase();
+            showToast(`Установлен класс: ${cls}`, 'success');
+        }
+
         async function handleAvatarUpload(e) {
-            const file = e.target.files && e.target.files[0];
+            const file = e.target && e.target.files ? e.target.files[0] : null;
             if (!file || !state.crew) return;
-            showToast('Загрузка аватарки...', 'info');
             try {
+                showToast('Загрузка аватарки...', 'info');
                 const url = await uploadImageToStorage(file, 'avatars', 360);
                 state.crew.avatar = url;
                 const p = state.players.find(pl => pl.uid === state.crew.uid);
@@ -2143,7 +2263,7 @@
                 await syncCrewToSupabase();
                 showToast('Аватарка обновлена', 'success');
             } catch (err) {
-                showToast('Ошибка обработки фото', 'error');
+                showToast('Не удалось загрузить аватарку', 'error');
             }
             e.target.value = '';
         }
@@ -2152,12 +2272,10 @@
             if (!state.crew) return;
             state.crew.car = (document.getElementById('profile-car-input').value || '').trim();
             state.crew.plate = (document.getElementById('profile-plate-input').value || '').trim();
-            state.crew.vehicleClass = document.getElementById('profile-class-select').value || 'Стандарт +';
             const p = state.players.find(pl => pl.uid === state.crew.uid);
             if (p) {
                 p.car = state.crew.car;
                 p.plate = state.crew.plate;
-                p.vehicleClass = state.crew.vehicleClass;
             }
             saveLocalState();
             renderProfile();
@@ -2166,33 +2284,45 @@
         }
 
         function logoutCrew() {
-            openConfirmModal('Выход из аккаунта', 'Вы действительно хотите выйти из текущего профиля?', () => {
-                stopShareLocationWatch();
-                localStorage.removeItem(STORAGE_KEYS.crew);
-                state.crew = null;
-                openAuthModal();
-            });
+            openConfirmModal(
+                'Выйти из аккаунта?',
+                'Вы сможете снова войти по своей электронной почте — все очки и маршруты сохранятся.',
+                () => {
+                    stopShareLocationWatch();
+                    state.crew = null;
+                    localStorage.removeItem(STORAGE_KEYS.crew);
+                    openAuthModal();
+                    showToast('Вы вышли из аккаунта', 'info');
+                }
+            );
         }
 
         /* =====================================================================
-         * 9. МЕНЮ ДОЛГОГО НАЖАТИЯ НА КАРТЕ
+         * 9. КОНТЕКСТНОЕ МЕНЮ КАРТЫ (ДОЛГОЕ НАЖАТИЕ / ПКМ)
          * ===================================================================== */
+        function getMyHeldTag() {
+            if (!state.crew || !state.crew.nick) return null;
+            const myNick = state.crew.nick.trim().toLowerCase();
+            return state.tags.find(t => t.status === 'taken' && String(t.holder || '').trim().toLowerCase() === myNick) || null;
+        }
+
         function openMapActionModal(lat, lng) {
-            state.contextCoords = { lat, lng };
+            state.contextCoords = { lat: Number(lat), lng: Number(lng) };
             document.getElementById('map-action-coords').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 
-            const heldTag = state.crew
-                ? state.tags.find(t => t.status === 'taken' && t.holder && t.holder.toLowerCase() === state.crew.nick.toLowerCase())
-                : null;
+            const held = getMyHeldTag();
             const placeBtn = document.getElementById('map-action-place-tag-btn');
-            if (heldTag) {
+            const placeLbl = document.getElementById('map-action-place-tag-label');
+            if (held && placeBtn && placeLbl) {
+                placeLbl.textContent = `Поставить взятую метку #${held.number} здесь`;
                 placeBtn.classList.remove('hidden');
-                document.getElementById('map-action-place-tag-label').textContent = `Поставить метку #${heldTag.number} здесь`;
-            } else {
+            } else if (placeBtn) {
                 placeBtn.classList.add('hidden');
             }
 
-            document.getElementById('map-action-admin-add-btn').classList.toggle('hidden', !isAdminUser());
+            const adminBtn = document.getElementById('map-action-admin-add-btn');
+            if (adminBtn) adminBtn.classList.toggle('hidden', !isAdminUser());
+
             document.getElementById('map-action-modal').classList.remove('hidden');
             safeCreateIcons();
         }
@@ -2201,37 +2331,35 @@
             document.getElementById('map-action-modal').classList.add('hidden');
         }
 
+        function triggerSosFromContext() {
+            const coords = state.contextCoords;
+            closeMapActionModal();
+            openSosModal(coords);
+        }
+
+        function triggerPlaceHeldTagFromContext() {
+            const coords = state.contextCoords;
+            const held = getMyHeldTag();
+            closeMapActionModal();
+            if (held) openTagDetailModal(held.id, coords);
+        }
+
+        function triggerAdminTagFromContext() {
+            const coords = state.contextCoords;
+            closeMapActionModal();
+            openAdminTagModal(null, coords);
+        }
+
         function copyContextCoords() {
             if (!state.contextCoords) return;
             copyToClipboard(`${state.contextCoords.lat.toFixed(6)}, ${state.contextCoords.lng.toFixed(6)}`);
             closeMapActionModal();
         }
 
-        function triggerSosFromContext() {
-            const c = state.contextCoords;
-            closeMapActionModal();
-            openSosModal(c ? c.lat : null, c ? c.lng : null);
-        }
-
-        function triggerPlaceHeldTagFromContext() {
-            const c = state.contextCoords;
-            closeMapActionModal();
-            if (!state.crew) return;
-            const heldTag = state.tags.find(t => t.status === 'taken' && t.holder && t.holder.toLowerCase() === state.crew.nick.toLowerCase());
-            if (!heldTag) return;
-            openTagDetailModal(heldTag.id, c);
-        }
-
-        function triggerAdminTagFromContext() {
-            const c = state.contextCoords;
-            closeMapActionModal();
-            openAdminTagModal(null, c);
-        }
-
         /* =====================================================================
-         * 10. КАРТОЧКА МЕТКИ И АДМИН-РЕДАКТОР
+         * 10. КАРТОЧКА МЕТКИ И АДМИН-РЕДАКТОР МЕТОК
          * ===================================================================== */
-        function openTagDetailModal(tagId, presetCoords = null) {
+        function openTagDetailModal(tagId, prefillCoords = null) {
             const tag = state.tags.find(t => String(t.id) === String(tagId));
             if (!tag) return;
 
@@ -2240,25 +2368,27 @@
             state.pendingTagPhotoPreview = '';
 
             document.getElementById('tag-modal-title').textContent = `Метка #${tag.number}`;
-            const statusEl = document.getElementById('tag-modal-status');
-            if (tag.status === 'free') {
-                statusEl.textContent = 'Свободна';
-                statusEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-            } else if (tag.status === 'taken') {
-                statusEl.textContent = 'На руках';
-                statusEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+
+            const statusBadge = document.getElementById('tag-modal-status');
+            if (tag.status === 'taken') {
+                statusBadge.textContent = 'На руках';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+            } else if (tag.status === 'review') {
+                statusBadge.textContent = 'Проверка';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40';
             } else {
-                statusEl.textContent = 'Проверка';
-                statusEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40';
+                statusBadge.textContent = 'Свободна';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
             }
 
             document.getElementById('tag-modal-class').textContent = `Класс: ${tag.vehicleClass || 'Стандарт'}`;
-            document.getElementById('tag-modal-coords').textContent = `${tag.lat.toFixed(6)}, ${tag.lng.toFixed(6)}`;
+            document.getElementById('tag-modal-coords').textContent = `${tag.lat.toFixed(5)}, ${tag.lng.toFixed(5)}`;
+            document.getElementById('tag-modal-desc').textContent = tag.description || 'Описание участка не указано.';
 
             const holderRow = document.getElementById('tag-modal-holder-row');
             if (tag.holder) {
-                holderRow.classList.remove('hidden');
                 document.getElementById('tag-modal-holder').textContent = tag.holder;
+                holderRow.classList.remove('hidden');
             } else {
                 holderRow.classList.add('hidden');
             }
@@ -2269,67 +2399,58 @@
                 photoImg.src = tag.photo;
                 photoWrap.classList.remove('hidden');
             } else {
+                photoImg.src = '';
                 photoWrap.classList.add('hidden');
             }
 
-            document.getElementById('tag-modal-desc').textContent = tag.description || 'Описание пока не добавлено.';
+            // Сбрасываем форму фото
+            const fileInp = document.getElementById('tag-action-photo');
+            const previewImg = document.getElementById('tag-action-photo-preview');
+            if (fileInp) fileInp.value = '';
+            if (previewImg) { previewImg.src = ''; previewImg.classList.add('hidden'); }
+            document.getElementById('tag-photo-label').textContent = 'Прикрепить фото (необязательно)';
 
-            // Сброс превью
-            const prevImg = document.getElementById('tag-action-photo-preview');
-            prevImg.classList.add('hidden');
-            prevImg.src = '';
-            document.getElementById('tag-action-photo').value = '';
-
-            // Логика доступного действия
+            // Кнопка действия: взять или поставить
             const actionBox = document.getElementById('tag-action-box');
             const placeFields = document.getElementById('tag-place-fields');
             const submitBtn = document.getElementById('tag-action-submit-btn');
-
-            const isHolder = !!(state.crew && tag.holder && tag.holder.toLowerCase() === state.crew.nick.toLowerCase());
+            const isMine = state.crew && tag.holder && tag.holder.trim().toLowerCase() === state.crew.nick.trim().toLowerCase();
 
             if (tag.status === 'free') {
                 actionBox.classList.remove('hidden');
                 placeFields.classList.add('hidden');
                 submitBtn.textContent = 'Взять метку (+50 очков)';
                 submitBtn.className = 'w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition';
-            } else if (tag.status === 'taken' && (isHolder || isAdminUser())) {
+            } else if (tag.status === 'taken' && (isMine || isAdminUser())) {
                 actionBox.classList.remove('hidden');
                 placeFields.classList.remove('hidden');
-                const latVal = presetCoords ? presetCoords.lat : (state.userCoords ? state.userCoords.lat : tag.lat);
-                const lngVal = presetCoords ? presetCoords.lng : (state.userCoords ? state.userCoords.lng : tag.lng);
-                document.getElementById('tag-place-lat').value = latVal.toFixed(6);
-                document.getElementById('tag-place-lng').value = lngVal.toFixed(6);
+                const c = prefillCoords || state.userCoords || { lat: tag.lat, lng: tag.lng };
+                document.getElementById('tag-place-lat').value = Number(c.lat).toFixed(6);
+                document.getElementById('tag-place-lng').value = Number(c.lng).toFixed(6);
                 document.getElementById('tag-place-desc').value = '';
-                submitBtn.textContent = 'Разместить метку (+50 очков)';
+                submitBtn.textContent = 'Поставить метку в новое место (+50 очков)';
                 submitBtn.className = 'w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg transition';
-            } else if (tag.status === 'review' && isAdminUser()) {
-                actionBox.classList.remove('hidden');
-                placeFields.classList.add('hidden');
-                submitBtn.textContent = 'Одобрить и открыть метку';
-                submitBtn.className = 'w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-lg transition';
             } else {
                 actionBox.classList.add('hidden');
             }
 
-            const adminRow = document.getElementById('tag-admin-actions');
-            adminRow.classList.toggle('hidden', !isAdminUser());
-
+            document.getElementById('tag-admin-actions').classList.toggle('hidden', !isAdminUser());
             document.getElementById('tag-detail-modal').classList.remove('hidden');
             safeCreateIcons();
         }
 
         function closeTagDetailModal() {
             document.getElementById('tag-detail-modal').classList.add('hidden');
+            state.selectedTagId = null;
         }
 
         function copySelectedTagCoords() {
             const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId));
-            if (!tag) return;
-            copyToClipboard(`${tag.lat.toFixed(6)}, ${tag.lng.toFixed(6)}`);
+            if (tag) copyToClipboard(`${tag.lat.toFixed(6)}, ${tag.lng.toFixed(6)}`);
         }
 
         function handleTagPhotoSelect(e) {
-            const file = e.target.files && e.target.files[0];
+            const file = e.target && e.target.files ? e.target.files[0] : null;
             if (!file) return;
             state.pendingTagPhotoFile = file;
             const reader = new FileReader();
@@ -2338,75 +2459,94 @@
                 const img = document.getElementById('tag-action-photo-preview');
                 img.src = reader.result;
                 img.classList.remove('hidden');
+                document.getElementById('tag-photo-label').textContent = 'Фото выбрано (нажмите для замены)';
             };
             reader.readAsDataURL(file);
         }
 
         async function submitTagAction() {
-            if (!state.crew) { openAuthModal(); return; }
+            if (!state.crew) {
+                openAuthModal();
+                return;
+            }
             const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId));
             if (!tag) return;
 
-            let uploadedPhoto = tag.photo || '';
-            if (state.pendingTagPhotoFile) {
-                showToast('Загрузка фото...', 'info');
-                uploadedPhoto = await uploadImageToStorage(state.pendingTagPhotoFile, 'tags', 1000);
-            }
+            const btn = document.getElementById('tag-action-submit-btn');
+            if (btn) btn.disabled = true;
 
-            if (tag.status === 'free') {
-                tag.status = 'taken';
-                tag.holder = state.crew.nick;
-                if (uploadedPhoto) tag.photo = uploadedPhoto;
-                tag.updatedAt = Date.now();
-                state.crew.points = (state.crew.points || 0) + 50;
-                state.crew.tagsTaken = (state.crew.tagsTaken || 0) + 1;
-                showToast(`Метка #${tag.number} взята! +50 очков`, 'success');
-            } else if (tag.status === 'taken') {
-                const newLat = parseCoord(document.getElementById('tag-place-lat').value);
-                const newLng = parseCoord(document.getElementById('tag-place-lng').value);
-                if (!Number.isFinite(newLat) || !Number.isFinite(newLng)) {
-                    showToast('Укажите корректные координаты', 'warning');
-                    return;
+            try {
+                let uploadedPhoto = tag.photo || '';
+                if (state.pendingTagPhotoFile) {
+                    uploadedPhoto = await uploadImageToStorage(state.pendingTagPhotoFile, 'tags', 1000);
                 }
-                tag.lat = newLat;
-                tag.lng = newLng;
-                tag.status = isAdminUser() ? 'free' : 'review';
-                tag.holder = '';
-                const newDesc = (document.getElementById('tag-place-desc').value || '').trim();
-                if (newDesc) tag.description = newDesc;
-                if (uploadedPhoto) tag.photo = uploadedPhoto;
-                tag.updatedAt = Date.now();
-                state.crew.points = (state.crew.points || 0) + 50;
-                showToast(isAdminUser() ? `Метка #${tag.number} установлена!` : `Метка #${tag.number} отправлена на проверку! +50 очков`, 'success');
-            } else if (tag.status === 'review' && isAdminUser()) {
-                tag.status = 'free';
-                tag.holder = '';
-                tag.updatedAt = Date.now();
-                showToast(`Метка #${tag.number} одобрена и открыта`, 'success');
+
+                if (tag.status === 'free') {
+                    const existingHeld = getMyHeldTag();
+                    if (existingHeld && String(existingHeld.id) !== String(tag.id) && !isAdminUser()) {
+                        showToast(`У вас уже на руках метка #${existingHeld.number}. Сначала перепрячьте её!`, 'warning');
+                        return;
+                    }
+                    tag.status = 'taken';
+                    tag.holder = state.crew.nick;
+                    tag.photo = uploadedPhoto;
+                    tag.updatedAt = Date.now();
+
+                    state.crew.points = (state.crew.points || 0) + 50;
+                    state.crew.tagsTaken = (state.crew.tagsTaken || 0) + 1;
+                    showToast(`Метка #${tag.number} взята! +50 очков`, 'success');
+                } else if (tag.status === 'taken') {
+                    const newLat = parseCoord(document.getElementById('tag-place-lat').value);
+                    const newLng = parseCoord(document.getElementById('tag-place-lng').value);
+                    if (!Number.isFinite(newLat) || !Number.isFinite(newLng)) {
+                        showToast('Введите корректные координаты установки', 'warning');
+                        return;
+                    }
+                    const newDesc = (document.getElementById('tag-place-desc').value || '').trim();
+                    tag.lat = newLat;
+                    tag.lng = newLng;
+                    tag.status = 'free';
+                    tag.holder = '';
+                    if (newDesc) tag.description = newDesc;
+                    tag.photo = uploadedPhoto;
+                    tag.updatedAt = Date.now();
+
+                    state.crew.points = (state.crew.points || 0) + 50;
+                    showToast(`Метка #${tag.number} установлена на новое место! +50 очков`, 'success');
+                }
+
+                const me = state.players.find(p => p.uid === state.crew.uid);
+                if (me) {
+                    me.points = state.crew.points;
+                    me.tagsTaken = state.crew.tagsTaken;
+                }
+
+                saveLocalState();
+                closeTagDetailModal();
+                renderAllUi();
+
+                await safeSupabaseWrite('tags', {
+                    id: tag.id,
+                    number: tag.number,
+                    status: tag.status === 'review' ? 'check' : tag.status,
+                    cls: tag.vehicleClass,
+                    lat: tag.lat,
+                    lng: tag.lng,
+                    holder: tag.holder || '',
+                    description: tag.description || '',
+                    photo: tag.photo || '',
+                    updated_at: Date.now()
+                }, 'upsert', 'id');
+
+                await syncCrewToSupabase();
+            } catch (err) {
+                showToast('Ошибка сохранения метки', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
             }
-
-            saveLocalState();
-            renderMapMarkers();
-            renderProfile();
-            renderRating();
-            closeTagDetailModal();
-
-            await safeSupabaseWrite('tags', {
-                id: tag.id,
-                number: tag.number,
-                status: tag.status === 'review' ? 'check' : tag.status,
-                cls: tag.vehicleClass,
-                lat: tag.lat,
-                lng: tag.lng,
-                holder: tag.holder,
-                description: tag.description,
-                photo: tag.photo,
-                updated_at: tag.updatedAt
-            }, 'upsert', 'id');
-            await syncCrewToSupabase();
         }
 
-        function openAdminTagModal(editTagId = null, presetCoords = null) {
+        function openAdminTagModal(editTagId = null, prefillCoords = null) {
             if (!isAdminUser()) {
                 showToast('Доступно только администраторам', 'warning');
                 return;
@@ -2415,32 +2555,33 @@
             state.pendingAdminPhotoFile = null;
             state.pendingAdminPhotoPreview = '';
 
-            const editTag = editTagId !== null ? state.tags.find(t => String(t.id) === String(editTagId)) : null;
-            document.getElementById('admin-tag-modal-title').textContent = editTag ? `Редактировать метку #${editTag.number}` : 'Добавить метку';
-            document.getElementById('admin-tag-edit-id').value = editTag ? editTag.id : '';
+            const tag = editTagId != null ? state.tags.find(t => String(t.id) === String(editTagId)) : null;
+            document.getElementById('admin-tag-modal-title').textContent = tag ? `Редактировать метку #${tag.number}` : 'Новая метка';
+            document.getElementById('admin-tag-edit-id').value = tag ? String(tag.id) : '';
 
-            const maxNum = state.tags.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0);
-            document.getElementById('admin-tag-number').value = editTag ? editTag.number : (maxNum + 1);
-            document.getElementById('admin-tag-status').value = editTag ? editTag.status : 'free';
-            document.getElementById('admin-tag-class').value = editTag ? (editTag.vehicleClass || 'Стандарт') : 'Стандарт';
-            document.getElementById('admin-tag-holder').value = editTag ? (editTag.holder || '') : '';
+            const nextNum = state.tags.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0) + 1;
+            document.getElementById('admin-tag-number').value = tag ? tag.number : nextNum;
+            document.getElementById('admin-tag-status').value = tag ? tag.status : 'free';
+            document.getElementById('admin-tag-class').value = tag ? (tag.vehicleClass || 'Стандарт') : 'Стандарт';
+            document.getElementById('admin-tag-holder').value = tag ? (tag.holder || '') : '';
 
-            const center = map ? map.getCenter() : { lat: NN_CENTER[0], lng: NN_CENTER[1] };
-            const lat = editTag ? editTag.lat : (presetCoords ? presetCoords.lat : center.lat);
-            const lng = editTag ? editTag.lng : (presetCoords ? presetCoords.lng : center.lng);
-            document.getElementById('admin-tag-lat').value = lat.toFixed(6);
-            document.getElementById('admin-tag-lng').value = lng.toFixed(6);
-            document.getElementById('admin-tag-desc').value = editTag ? (editTag.description || '') : '';
+            const coords = tag
+                ? { lat: tag.lat, lng: tag.lng }
+                : (prefillCoords || state.userCoords || (map ? map.getCenter() : { lat: NN_CENTER[0], lng: NN_CENTER[1] }));
+            document.getElementById('admin-tag-lat').value = Number(coords.lat).toFixed(6);
+            document.getElementById('admin-tag-lng').value = Number(coords.lng).toFixed(6);
+            document.getElementById('admin-tag-desc').value = tag ? (tag.description || '') : '';
 
             const prev = document.getElementById('admin-tag-photo-preview');
-            if (editTag && editTag.photo) {
-                prev.src = editTag.photo;
+            document.getElementById('admin-tag-photo-input').value = '';
+            if (tag && tag.photo) {
+                prev.src = tag.photo;
                 prev.classList.remove('hidden');
             } else {
                 prev.src = '';
                 prev.classList.add('hidden');
             }
-            document.getElementById('admin-tag-photo-input').value = '';
+
             document.getElementById('admin-tag-modal').classList.remove('hidden');
             safeCreateIcons();
         }
@@ -2450,7 +2591,7 @@
         }
 
         function handleAdminTagPhotoSelect(e) {
-            const file = e.target.files && e.target.files[0];
+            const file = e.target && e.target.files ? e.target.files[0] : null;
             if (!file) return;
             state.pendingAdminPhotoFile = file;
             const reader = new FileReader();
@@ -2465,8 +2606,10 @@
 
         async function saveAdminTag(e) {
             e.preventDefault();
+            if (!isAdminUser()) return false;
+
             const editId = document.getElementById('admin-tag-edit-id').value;
-            const number = Number(document.getElementById('admin-tag-number').value);
+            const number = parseInt(document.getElementById('admin-tag-number').value, 10);
             const status = document.getElementById('admin-tag-status').value || 'free';
             const vehicleClass = document.getElementById('admin-tag-class').value || 'Стандарт';
             const holder = (document.getElementById('admin-tag-holder').value || '').trim();
@@ -2474,85 +2617,96 @@
             const lng = parseCoord(document.getElementById('admin-tag-lng').value);
             const description = (document.getElementById('admin-tag-desc').value || '').trim();
 
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-                showToast('Некорректные координаты', 'warning');
+            if (!Number.isFinite(number) || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+                showToast('Проверьте номер и координаты метки', 'warning');
                 return false;
             }
 
-            let existing = editId ? state.tags.find(t => String(t.id) === String(editId)) : null;
-            let photoUrl = existing ? (existing.photo || '') : '';
+            let tag = editId ? state.tags.find(t => String(t.id) === String(editId)) : null;
+            let photoUrl = tag ? (tag.photo || '') : '';
             if (state.pendingAdminPhotoFile) {
-                showToast('Загрузка фото метки...', 'info');
                 photoUrl = await uploadImageToStorage(state.pendingAdminPhotoFile, 'tags', 1000);
             }
 
-            const tagObj = {
-                id: existing ? existing.id : generateNumericId(),
-                number,
-                status,
-                vehicleClass,
-                holder,
-                lat,
-                lng,
-                description,
-                photo: photoUrl,
-                updatedAt: Date.now()
-            };
-
-            if (existing) {
-                Object.assign(existing, tagObj);
+            const isNew = !tag;
+            if (isNew) {
+                tag = {
+                    id: generateNumericId(),
+                    number,
+                    status,
+                    vehicleClass,
+                    holder,
+                    lat,
+                    lng,
+                    description,
+                    photo: photoUrl,
+                    updatedAt: Date.now()
+                };
+                state.tags.push(tag);
             } else {
-                state.tags.push(tagObj);
+                tag.number = number;
+                tag.status = status;
+                tag.vehicleClass = vehicleClass;
+                tag.holder = holder;
+                tag.lat = lat;
+                tag.lng = lng;
+                tag.description = description;
+                tag.photo = photoUrl;
+                tag.updatedAt = Date.now();
             }
 
+            state.tags.sort((a, b) => Number(a.number || 0) - Number(b.number || 0));
             saveLocalState();
-            renderMapMarkers();
             closeAdminTagModal();
+            renderMapMarkers();
             showToast(`Метка #${number} сохранена`, 'success');
 
             const res = await safeSupabaseWrite('tags', {
-                id: tagObj.id,
-                number: tagObj.number,
-                status: tagObj.status === 'review' ? 'check' : tagObj.status,
-                cls: tagObj.vehicleClass,
-                lat: tagObj.lat,
-                lng: tagObj.lng,
-                holder: tagObj.holder,
-                description: tagObj.description,
-                photo: tagObj.photo,
-                updated_at: tagObj.updatedAt
-            }, existing ? 'upsert' : 'insert', 'id');
+                id: tag.id,
+                number: tag.number,
+                status: tag.status === 'review' ? 'check' : tag.status,
+                cls: tag.vehicleClass,
+                lat: tag.lat,
+                lng: tag.lng,
+                holder: tag.holder || '',
+                description: tag.description || '',
+                photo: tag.photo || '',
+                updated_at: Date.now()
+            }, isNew ? 'insert' : 'upsert', 'id');
 
             if (res.ok && res.data && res.data.id !== undefined) {
-                tagObj.id = res.data.id;
+                tag.id = res.data.id;
                 saveLocalState();
+                renderMapMarkers();
             }
             return false;
         }
 
         function confirmDeleteTag(tagId) {
+            if (!isAdminUser()) return;
             const tag = state.tags.find(t => String(t.id) === String(tagId));
             if (!tag) return;
-            openConfirmModal(`Удалить метку #${tag.number}?`, 'Метка будет удалена с карты для всех участников.', async () => {
-                state.tags = state.tags.filter(t => String(t.id) !== String(tagId));
-                saveLocalState();
-                closeTagDetailModal();
-                renderMapMarkers();
-                await safeSupabaseDelete('tags', tag.id);
-                showToast(`Метка #${tag.number} удалена`, 'info');
-            });
+            openConfirmModal(
+                `Удалить метку #${tag.number}?`,
+                'Метка будет безвозвратно удалена с карты для всех участников.',
+                async () => {
+                    state.tags = state.tags.filter(t => String(t.id) !== String(tagId));
+                    saveLocalState();
+                    closeTagDetailModal();
+                    renderMapMarkers();
+                    await safeSupabaseDelete('tags', tag.id);
+                    showToast(`Метка #${tag.number} удалена`, 'info');
+                }
+            );
         }
 
         /* =====================================================================
-         * 11. СИСТЕМА SOS
+         * 11. СИСТЕМА ПОМОЩИ SOS
          * ===================================================================== */
-        function openSosModal(lat = null, lng = null) {
-            if (!state.crew) { openAuthModal(); return; }
-            const center = map ? map.getCenter() : { lat: NN_CENTER[0], lng: NN_CENTER[1] };
-            const useLat = Number.isFinite(lat) ? lat : (state.userCoords ? state.userCoords.lat : center.lat);
-            const useLng = Number.isFinite(lng) ? lng : (state.userCoords ? state.userCoords.lng : center.lng);
-            document.getElementById('sos-lat').value = useLat.toFixed(6);
-            document.getElementById('sos-lng').value = useLng.toFixed(6);
+        function openSosModal(prefillCoords = null) {
+            const c = prefillCoords || state.userCoords || (map ? map.getCenter() : { lat: NN_CENTER[0], lng: NN_CENTER[1] });
+            document.getElementById('sos-lat').value = Number(c.lat).toFixed(6);
+            document.getElementById('sos-lng').value = Number(c.lng).toFixed(6);
             document.getElementById('sos-desc').value = '';
             document.getElementById('sos-contact').value = '';
             document.getElementById('sos-modal').classList.remove('hidden');
@@ -2565,21 +2719,21 @@
 
         async function submitSos(e) {
             e.preventDefault();
-            if (!state.crew) return false;
             const lat = parseCoord(document.getElementById('sos-lat').value);
             const lng = parseCoord(document.getElementById('sos-lng').value);
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
                 showToast('Укажите корректные координаты', 'warning');
                 return false;
             }
-            const description = (document.getElementById('sos-desc').value || '').trim() || 'Нужна помощь в лесу!';
-            const contact = (document.getElementById('sos-contact').value || '').trim() || 'Связь в клубном чате';
 
-            const sosItem = {
+            const description = (document.getElementById('sos-desc').value || '').trim() || 'Нужна помощь на маршруте!';
+            const contact = (document.getElementById('sos-contact').value || '').trim() || 'Связь в чате клуба';
+
+            const item = {
                 id: generateNumericId(),
-                uid: state.crew.uid,
-                author: state.crew.nick,
-                car: state.crew.car || '',
+                uid: state.crew ? state.crew.uid : getOrCreateUid(),
+                author: state.crew ? state.crew.nick : 'Экипаж',
+                car: state.crew ? (state.crew.car || '') : '',
                 lat,
                 lng,
                 description,
@@ -2588,32 +2742,42 @@
                 createdAt: Date.now()
             };
 
-            state.sos.unshift(sosItem);
+            state.sos.unshift(item);
             saveLocalState();
             closeSosModal();
             renderSosMarkers();
             renderSosList();
-            updateBadges();
+            updateNavBadges();
             showToast('Сигнал SOS отправлен на карту!', 'warning');
 
             const res = await safeSupabaseWrite('sos', {
-                id: sosItem.id,
-                uid: sosItem.uid,
-                nick: sosItem.author,
-                car: sosItem.car,
-                lat: sosItem.lat,
-                lng: sosItem.lng,
-                coords: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-                problem: sosItem.description,
-                contact: sosItem.contact,
-                created_at: sosItem.createdAt
+                id: item.id,
+                uid: item.uid,
+                nick: item.author,
+                car: item.car,
+                lat: item.lat,
+                lng: item.lng,
+                coords: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+                problem: item.description,
+                contact: item.contact,
+                created_at: item.createdAt
             }, 'insert', 'id');
 
             if (res.ok && res.data && res.data.id !== undefined) {
-                sosItem.id = res.data.id;
+                item.id = res.data.id;
                 saveLocalState();
+                renderSosMarkers();
+                renderSosList();
             }
             return false;
+        }
+
+        function canRemoveSos(item) {
+            if (!item) return false;
+            if (isAdminUser()) return true;
+            if (!state.crew) return false;
+            return (item.uid && item.uid === state.crew.uid) ||
+                   (item.author && item.author === state.crew.nick);
         }
 
         function renderSosMarkers() {
@@ -2621,25 +2785,31 @@
             sosLayerGroup.clearLayers();
             pruneOldSos();
 
-            state.sos.forEach(s => {
-                if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
+            state.sos.forEach(item => {
+                if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
                 const icon = L.divIcon({
                     className: 'tag-marker-wrap',
                     html: '<div class="sos-pin">SOS</div>',
                     iconSize: [36, 36],
                     iconAnchor: [18, 18]
                 });
-                const marker = L.marker([s.lat, s.lng], { icon, zIndexOffset: 500 });
-                marker.bindPopup(`
-                    <div class="space-y-1.5 text-xs min-w-[200px]">
-                        <div class="font-black text-red-400">SOS • ${escapeHtml(s.author)}</div>
-                        ${s.car ? `<div class="text-emerald-200/75">${escapeHtml(s.car)}</div>` : ''}
-                        <div class="text-white">${escapeHtml(s.description)}</div>
-                        <div class="text-sky-300 font-mono text-[11px]">${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}</div>
-                        <div class="text-amber-300 text-[11px]">Контакт: ${escapeHtml(s.contact)}</div>
+                const removable = canRemoveSos(item);
+                const popupHtml = `
+                    <div class="min-w-[210px] space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-black text-red-400">SOS • ${escapeHtml(item.author)}</span>
+                            <span class="text-[10px] text-emerald-200/60">${formatTimeShort(item.createdAt)}</span>
+                        </div>
+                        ${item.car ? `<div class="text-[11px] text-emerald-200/75">${escapeHtml(item.car)}</div>` : ''}
+                        <div class="bg-forest-950/90 border border-red-500/30 rounded-xl p-2 text-white leading-snug">${escapeHtml(item.description)}</div>
+                        <div class="text-amber-300 font-semibold">Контакт: ${escapeHtml(item.contact)}</div>
+                        <div class="text-[10px] font-mono text-emerald-300/75">${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}</div>
+                        ${removable ? `<button type="button" onclick="resolveSos('${escapeHtml(item.id)}')" class="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">Решено / убрать SOS</button>` : ''}
                     </div>
-                `);
-                marker.addTo(sosLayerGroup);
+                `;
+                L.marker([item.lat, item.lng], { icon, zIndexOffset: 600 })
+                    .bindPopup(popupHtml)
+                    .addTo(sosLayerGroup);
             });
         }
 
@@ -2647,66 +2817,81 @@
             const box = document.getElementById('sos-list-container');
             if (!box) return;
             pruneOldSos();
+
             if (!state.sos.length) {
-                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-xs text-emerald-200/60">Активных сигналов SOS нет. Все экипажи на ходу!</div>`;
+                box.innerHTML = `
+                    <div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center space-y-2">
+                        <i data-lucide="shield-check" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                        <div class="text-sm font-black text-white">Активных сигналов SOS нет</div>
+                        <p class="text-xs text-emerald-200/60">Все экипажи на ходу. Для экстренного вызова нажмите «Создать SOS» или удерживайте точку на карте.</p>
+                    </div>
+                `;
+                safeCreateIcons();
                 return;
             }
-            box.innerHTML = state.sos.map(s => {
-                const canDelete = isAdminUser() || (state.crew && s.uid === state.crew.uid);
+
+            box.innerHTML = state.sos.map(item => {
+                const removable = canRemoveSos(item);
                 return `
-                    <div class="bg-forest-900 border border-red-500/40 rounded-3xl p-4 space-y-2.5">
+                    <div class="bg-forest-900 border border-red-500/40 rounded-3xl p-4 space-y-2.5 shadow-lg">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <div class="text-sm font-black text-white flex items-center gap-2">
-                                    <span class="px-2 py-0.5 rounded-lg bg-red-600 text-white text-[10px]">SOS</span>
-                                    <span>${escapeHtml(s.author)}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-lg bg-red-600 text-white text-[10px] font-black">SOS</span>
+                                    <span class="text-sm font-black text-white">${escapeHtml(item.author)}</span>
                                 </div>
-                                <div class="text-[11px] text-emerald-200/60 mt-0.5">${escapeHtml(s.car || 'Авто не указано')} • ${formatTimeShort(s.createdAt)}</div>
+                                ${item.car ? `<div class="text-xs text-emerald-200/70 mt-0.5">${escapeHtml(item.car)}</div>` : ''}
                             </div>
-                            ${canDelete ? `<button type="button" onclick="deleteSos('${s.id}')" class="px-2.5 py-1 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-[11px] font-bold">Снять</button>` : ''}
+                            <span class="text-[11px] text-emerald-200/60 font-mono">${formatTimeShort(item.createdAt)}</span>
                         </div>
-                        <p class="text-xs text-emerald-50 bg-forest-950 border border-forest-800 rounded-xl p-2.5">${escapeHtml(s.description)}</p>
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span class="text-amber-300 font-semibold">Контакт: ${escapeHtml(s.contact)}</span>
-                            <span class="font-mono text-sky-300">${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}</span>
+                        <p class="text-xs text-emerald-50 bg-forest-950 border border-forest-800 rounded-2xl p-3 leading-relaxed">${escapeHtml(item.description)}</p>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-amber-300 font-bold">Контакт: ${escapeHtml(item.contact)}</span>
+                            <button type="button" onclick="copyToClipboard('${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}')" class="font-mono text-[11px] text-sky-300 hover:text-sky-200">${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}</button>
                         </div>
-                        <div class="flex flex-wrap gap-2 pt-1">
-                            <button type="button" onclick="focusPointOnMap(${s.lat}, ${s.lng})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Показать на карте</button>
-                            <button type="button" onclick="copyToClipboard('${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}')" class="px-3 py-1.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-200 text-xs font-bold">Скопировать GPS</button>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="focusSosOnMap('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">Показать на карте</button>
+                            ${removable ? `<button type="button" onclick="resolveSos('${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">Решено / Убрать</button>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
+            safeCreateIcons();
         }
 
-        function deleteSos(id) {
-            openConfirmModal('Снять сигнал SOS?', 'Заявка будет удалена с карты и из списка.', async () => {
-                state.sos = state.sos.filter(s => String(s.id) !== String(id));
-                saveLocalState();
-                renderSosMarkers();
-                renderSosList();
-                updateBadges();
-                await safeSupabaseDelete('sos', id);
-                showToast('Сигнал SOS снят', 'info');
-            });
-        }
-
-        function focusPointOnMap(lat, lng) {
+        function focusSosOnMap(sosId) {
+            const item = state.sos.find(s => String(s.id) === String(sosId));
+            if (!item || !map) return;
             switchTab('map');
-            if (map) {
-                setTimeout(() => {
-                    map.invalidateSize();
-                    map.setView([lat, lng], 14);
-                }, 80);
+            setTimeout(() => {
+                map.setView([item.lat, item.lng], 14);
+            }, 100);
+        }
+
+        async function resolveSos(sosId) {
+            const item = state.sos.find(s => String(s.id) === String(sosId));
+            if (!item || !canRemoveSos(item)) {
+                showToast('Убрать сигнал может только автор или администратор', 'warning');
+                return;
             }
+            state.sos = state.sos.filter(s => String(s.id) !== String(sosId));
+            saveLocalState();
+            renderSosMarkers();
+            renderSosList();
+            updateNavBadges();
+            await safeSupabaseDelete('sos', item.id);
+            showToast('Сигнал SOS закрыт', 'success');
         }
 
         /* =====================================================================
-         * 12. ЗАПИСЬ GPS-ТРЕКА (СВОРАЧИВАЕМАЯ) И ЗАМЕТКИ С ФОТО НА МАРШРУТЕ
+         * 12. ЗАПИСЬ GPS-ТРЕКОВ, ЗАМЕТКИ С ФОТО НА МАРШРУТЕ И ЭКСПОРТ .GPX
          * ===================================================================== */
         function startOrToggleTrackRecorder(forceStart = false) {
-            if (!state.crew) { openAuthModal(); return; }
             const panel = document.getElementById('track-recorder-panel');
+            if (state.recording.active && !forceStart) {
+                panel.classList.toggle('hidden');
+                return;
+            }
             if (!state.recording.active) {
                 state.recording = {
                     active: true,
@@ -2719,150 +2904,178 @@
                     elapsedSec: 0,
                     lastTickMs: Date.now()
                 };
-                panel.classList.remove('hidden');
-                updateTrackPanelUi();
-                startTrackGpsWatch();
-                startTrackTimer();
-                document.getElementById('map-track-btn').classList.add('border-sky-400', 'bg-sky-500/20');
-                showToast('Запись GPS-трека начата!', 'success');
-            } else if (!forceStart) {
-                toggleTrackPanelCollapse();
+
+                if (state.userCoords) {
+                    addTrackPoint(state.userCoords.lat, state.userCoords.lng, true);
+                }
+
+                if (navigator.geolocation) {
+                    gpsWatchId = navigator.geolocation.watchPosition(
+                        (pos) => {
+                            const { latitude, longitude } = pos.coords;
+                            updateUserLocationMarker(latitude, longitude);
+                            if (state.recording.active && !state.recording.paused && state.recording.mode === 'gps') {
+                                addTrackPoint(latitude, longitude, false);
+                            }
+                        },
+                        () => {},
+                        { enableHighAccuracy: true, maximumAge: 3000 }
+                    );
+                }
+
+                if (trackRecTimer) clearInterval(trackRecTimer);
+                trackRecTimer = setInterval(() => {
+                    if (!state.recording.active || state.recording.paused) return;
+                    const now = Date.now();
+                    const dt = Math.floor((now - state.recording.lastTickMs) / 1000);
+                    if (dt >= 1) {
+                        state.recording.elapsedSec += dt;
+                        state.recording.lastTickMs = now;
+                        updateRecordingUi();
+                    }
+                }, 1000);
+
+                document.getElementById('map-track-btn')?.classList.add('ring-2', 'ring-red-500');
+                showToast('Запись маршрута начата!', 'info');
             }
-            safeCreateIcons();
+            panel.classList.remove('hidden');
+            updateRecordingUi();
         }
 
         function toggleTrackPanelCollapse() {
             state.recording.collapsed = !state.recording.collapsed;
-            updateTrackPanelUi();
-        }
-
-        function updateTrackPanelUi() {
-            const r = state.recording;
-            const expanded = document.getElementById('track-expanded-body');
-            const compact = document.getElementById('rec-compact-summary');
-            const btn = document.getElementById('track-collapse-btn');
-            const dot = document.getElementById('rec-dot');
-
-            expanded.classList.toggle('hidden', r.collapsed);
-            compact.classList.toggle('hidden', !r.collapsed);
-            btn.textContent = r.collapsed ? 'Развернуть' : 'Свернуть';
-            compact.textContent = `${r.distanceKm.toFixed(2)} км • ${formatDuration(r.elapsedSec)}`;
-
-            document.getElementById('rec-dist').textContent = `${r.distanceKm.toFixed(2)} км`;
-            document.getElementById('rec-pts').textContent = String(r.points.length);
-            document.getElementById('rec-time').textContent = formatDuration(r.elapsedSec);
-            document.getElementById('rec-wpts').textContent = String(r.waypoints.length);
-
-            document.getElementById('rec-pause-btn').textContent = r.paused ? 'Продолжить' : 'Пауза';
-            dot.className = r.paused
-                ? 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'
-                : 'w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0';
-
-            const isClick = r.mode === 'click';
-            document.getElementById('rec-mode-btn').textContent = isClick ? 'Режим: Клик' : 'Режим: GPS';
-            document.getElementById('rec-mode-hint').textContent = isClick
-                ? 'Кликайте по карте для прокладки линии'
-                : 'Точки пишутся автоматически (от 5 м)';
+            updateRecordingUi();
         }
 
         function toggleTrackRecMode() {
             state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps';
-            updateTrackPanelUi();
+            updateRecordingUi();
         }
 
         function togglePauseTrack() {
+            if (!state.recording.active) return;
             state.recording.paused = !state.recording.paused;
             state.recording.lastTickMs = Date.now();
-            updateTrackPanelUi();
+            updateRecordingUi();
         }
 
-        function startTrackTimer() {
-            if (trackRecTimer) clearInterval(trackRecTimer);
-            trackRecTimer = setInterval(() => {
-                if (!state.recording.active || state.recording.paused) return;
-                state.recording.elapsedSec += 1;
-                updateTrackPanelUi();
-            }, 1000);
-        }
-
-        function startTrackGpsWatch() {
-            if (!navigator.geolocation) return;
-            if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
-            gpsWatchId = navigator.geolocation.watchPosition(
-                (pos) => {
-                    const { latitude, longitude } = pos.coords;
-                    updateUserLocationMarker(latitude, longitude);
-                    if (state.recording.active && !state.recording.paused && state.recording.mode === 'gps') {
-                        addTrackPoint(latitude, longitude, false);
-                    }
-                },
-                () => {},
-                { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
-            );
-        }
-
-        function stopTrackGpsWatch() {
-            if (gpsWatchId !== null && navigator.geolocation) {
-                navigator.geolocation.clearWatch(gpsWatchId);
-                gpsWatchId = null;
-            }
-            if (trackRecTimer) {
-                clearInterval(trackRecTimer);
-                trackRecTimer = null;
-            }
-        }
-
-        function addTrackPoint(lat, lng, force = false) {
+        function addTrackPoint(lat, lng, isManual = false) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
             const pts = state.recording.points;
             if (pts.length > 0) {
-                const prev = pts[pts.length - 1];
-                const distM = haversineMeters(prev[0], prev[1], lat, lng);
-                if (!force && distM < 5) return;
+                const last = pts[pts.length - 1];
+                const distM = haversineMeters(last[0], last[1], lat, lng);
+                if (!isManual && distM < 5) return;
                 state.recording.distanceKm += distM / 1000;
             }
-            pts.push([lat, lng]);
+            pts.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
             renderRecordingPolyline();
-            updateTrackPanelUi();
+            updateRecordingUi();
         }
 
         function renderRecordingPolyline() {
             if (!recTrackLayerGroup) return;
             recTrackLayerGroup.clearLayers();
-            const pts = state.recording.points;
-            if (pts.length >= 2) {
-                L.polyline(pts, { color: '#38bdf8', weight: 4, dashArray: '8, 6' }).addTo(recTrackLayerGroup);
-            } else if (pts.length === 1) {
-                L.circleMarker(pts[0], { radius: 6, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.9 }).addTo(recTrackLayerGroup);
+            if (state.recording.points.length >= 2) {
+                L.polyline(state.recording.points, {
+                    color: '#38bdf8',
+                    weight: 4,
+                    dashArray: '6, 6'
+                }).addTo(recTrackLayerGroup);
+            } else if (state.recording.points.length === 1) {
+                L.circleMarker(state.recording.points[0], {
+                    radius: 6,
+                    color: '#ffffff',
+                    fillColor: '#38bdf8',
+                    fillOpacity: 1
+                }).addTo(recTrackLayerGroup);
             }
-            // Рисуем путевые точки, добавленные во время записи
-            (state.recording.waypoints || []).forEach(wpt => {
-                addWaypointMarkerToLayer(recTrackLayerGroup, wpt, 'recording', null);
+
+            state.recording.waypoints.forEach(wp => {
+                const icon = L.divIcon({
+                    className: 'tag-marker-wrap',
+                    html: `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                const popup = `
+                    <div class="min-w-[180px] max-w-[240px] space-y-1.5 text-xs">
+                        <div class="font-black text-amber-300">Заметка (черновик)</div>
+                        ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото" class="w-full max-h-36 object-cover rounded-xl border border-forest-700">` : ''}
+                        <div class="text-white">${escapeHtml(wp.comment)}</div>
+                    </div>
+                `;
+                L.marker([wp.lat, wp.lng], { icon, zIndexOffset: 550 })
+                    .bindPopup(popup)
+                    .addTo(recTrackLayerGroup);
             });
         }
 
+        function updateRecordingUi() {
+            const rec = state.recording;
+            const distText = `${rec.distanceKm.toFixed(2)} км`;
+            const timeText = formatDuration(rec.elapsedSec);
+
+            document.getElementById('rec-dist').textContent = distText;
+            document.getElementById('rec-pts').textContent = String(rec.points.length);
+            document.getElementById('rec-time').textContent = timeText;
+            document.getElementById('rec-wpts').textContent = String(rec.waypoints.length);
+
+            const compact = document.getElementById('rec-compact-summary');
+            compact.textContent = `${distText} • ${timeText}`;
+            compact.classList.toggle('hidden', !rec.collapsed);
+
+            document.getElementById('track-expanded-body').classList.toggle('hidden', rec.collapsed);
+            document.getElementById('track-collapse-btn').textContent = rec.collapsed ? 'Развернуть' : 'Свернуть';
+
+            const dot = document.getElementById('rec-dot');
+            dot.className = rec.paused
+                ? 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'
+                : 'w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0';
+
+            document.getElementById('rec-pause-btn').textContent = rec.paused ? 'Продолжить' : 'Пауза';
+            document.getElementById('rec-mode-btn').textContent = rec.mode === 'gps' ? 'Режим: GPS' : 'Режим: Клик по карте';
+            document.getElementById('rec-mode-hint').textContent = rec.mode === 'gps'
+                ? 'Точки пишутся автоматически (от 5 м)'
+                : 'Нажимайте на карту для прокладки линии';
+        }
+
+        function stopRecorderInternals() {
+            state.recording.active = false;
+            state.recording.paused = false;
+            state.recording.collapsed = false;
+            if (trackRecTimer) { clearInterval(trackRecTimer); trackRecTimer = null; }
+            if (gpsWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+                gpsWatchId = null;
+            }
+            if (recTrackLayerGroup) recTrackLayerGroup.clearLayers();
+            document.getElementById('track-recorder-panel').classList.add('hidden');
+            document.getElementById('map-track-btn')?.classList.remove('ring-2', 'ring-red-500');
+        }
+
         function cancelTrackRecording() {
-            openConfirmModal('Отменить запись трека?', 'Несохранённые точки и заметки этого маршрута будут удалены.', () => {
-                stopTrackGpsWatch();
-                state.recording.active = false;
-                state.recording.points = [];
-                state.recording.waypoints = [];
-                if (recTrackLayerGroup) recTrackLayerGroup.clearLayers();
-                document.getElementById('track-recorder-panel').classList.add('hidden');
-                document.getElementById('map-track-btn').classList.remove('border-sky-400', 'bg-sky-500/20');
-                showToast('Запись трека отменена', 'info');
-            });
+            openConfirmModal(
+                'Отменить запись маршрута?',
+                'Все записанные точки и черновые заметки этого трека будут удалены.',
+                () => {
+                    stopRecorderInternals();
+                    showToast('Запись трека отменена', 'info');
+                }
+            );
         }
 
         function openSaveTrackModal() {
             if (state.recording.points.length < 2) {
-                showToast('Нужно минимум 2 точки на маршруте', 'warning');
+                showToast('Нужно минимум 2 точки маршрута (включите «Клик по карте» или пройдите участок)', 'warning');
                 return;
             }
+            state.recording.paused = true;
+            updateRecordingUi();
             document.getElementById('track-title-input').value = '';
+            document.getElementById('track-class-input').value = state.crew ? (state.crew.vehicleClass || 'Стандарт +') : 'Стандарт +';
             document.getElementById('track-desc-input').value = '';
-            document.getElementById('track-class-input').value = (state.crew && state.crew.vehicleClass) || 'Стандарт +';
             document.getElementById('save-track-modal').classList.remove('hidden');
-            safeCreateIcons();
         }
 
         function closeSaveTrackModal() {
@@ -2873,46 +3086,39 @@
             e.preventDefault();
             const title = (document.getElementById('track-title-input').value || '').trim();
             if (!title) return false;
-            const vehicleClass = document.getElementById('track-class-input').value || 'Стандарт +';
-            const description = (document.getElementById('track-desc-input').value || '').trim();
 
             const track = {
-                id: generateNumericId(),
+                id: 'trk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                 title,
-                vehicleClass,
-                description,
+                vehicleClass: document.getElementById('track-class-input').value || 'Стандарт',
+                description: (document.getElementById('track-desc-input').value || '').trim(),
                 author: state.crew ? state.crew.nick : 'Экипаж',
-                uid: state.crew ? state.crew.uid : '',
+                uid: state.crew ? state.crew.uid : getOrCreateUid(),
                 distanceKm: Number(state.recording.distanceKm.toFixed(2)),
                 durationSec: state.recording.elapsedSec,
-                points: [...state.recording.points],
-                waypoints: [...state.recording.waypoints],
+                points: state.recording.points.slice(),
+                waypoints: state.recording.waypoints.slice(),
                 createdAt: Date.now()
             };
 
-            stopTrackGpsWatch();
-            state.recording.active = false;
-            if (recTrackLayerGroup) recTrackLayerGroup.clearLayers();
-            document.getElementById('track-recorder-panel').classList.add('hidden');
-            document.getElementById('map-track-btn').classList.remove('border-sky-400', 'bg-sky-500/20');
-            closeSaveTrackModal();
-
             state.tracks.unshift(track);
             saveLocalState();
+            closeSaveTrackModal();
+            stopRecorderInternals();
             renderTracksList();
             renderProfileTracks();
-            updateBadges();
+            updateNavBadges();
             showTrackOnMap(track.id, true);
-            showToast(`Трек «${title}» сохранён!`, 'success');
+            showToast(`Маршрут «${title}» сохранён!`, 'success');
 
-            const res = await safeSupabaseWrite('tracks', {
-                id: 'trk-' + track.id,
+            await safeSupabaseWrite('tracks', {
+                id: track.id,
+                uid: track.uid,
+                nick: track.author,
+                car: state.crew ? (state.crew.car || '') : '',
                 name: track.title,
                 cls: track.vehicleClass,
                 description: track.description,
-                nick: track.author,
-                car: state.crew ? (state.crew.car || '') : '',
-                uid: track.uid,
                 distance_km: track.distanceKm,
                 duration_sec: track.durationSec,
                 points: track.points,
@@ -2920,17 +3126,12 @@
                 created_at: track.createdAt
             }, 'upsert', 'id');
 
-            if (res.ok && res.data && res.data.id !== undefined) {
-                track.id = res.data.id;
-                state.activeTrackId = track.id;
-                saveLocalState();
-            }
             return false;
         }
 
-        /* --- Путевые точки (заметки с фото) на маршруте --- */
         function openWaypointModalForRecording() {
-            let lat, lng;
+            let lat = NN_CENTER[0];
+            let lng = NN_CENTER[1];
             if (state.userCoords) {
                 lat = state.userCoords.lat;
                 lng = state.userCoords.lng;
@@ -2942,34 +3143,31 @@
                 const c = map.getCenter();
                 lat = c.lat;
                 lng = c.lng;
-            } else {
-                lat = NN_CENTER[0];
-                lng = NN_CENTER[1];
             }
             openWaypointModal('recording', lat, lng);
         }
 
-        function toggleWaypointPickMode(force = null) {
-            state.pickingWaypointOnMap = force !== null ? force : !state.pickingWaypointOnMap;
+        function toggleWaypointPickMode(forceState = null) {
+            state.pickingWaypointOnMap = forceState === null ? !state.pickingWaypointOnMap : Boolean(forceState);
             document.getElementById('waypoint-pick-banner').classList.toggle('hidden', !state.pickingWaypointOnMap);
             if (map) {
                 map.getContainer().style.cursor = state.pickingWaypointOnMap ? 'crosshair' : '';
             }
         }
 
-        function openWaypointModal(mode, lat, lng) {
-            if (!state.crew) { openAuthModal(); return; }
-            state.wptTargetMode = mode;
-            state.wptCoords = { lat, lng };
+        function openWaypointModal(targetMode, lat, lng) {
+            state.wptTargetMode = targetMode;
+            state.wptCoords = { lat: Number(lat), lng: Number(lng) };
             state.pendingWptPhotoFile = null;
             state.pendingWptPhotoPreview = '';
 
-            document.getElementById('wpt-coords-label').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            document.getElementById('wpt-coords-label').textContent = `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
             document.getElementById('wpt-comment-input').value = '';
             document.getElementById('wpt-photo-input').value = '';
             const prev = document.getElementById('wpt-photo-preview');
             prev.src = '';
             prev.classList.add('hidden');
+            document.getElementById('wpt-photo-label').textContent = 'Прикрепить фото участка';
             document.getElementById('waypoint-modal').classList.remove('hidden');
             safeCreateIcons();
         }
@@ -2979,7 +3177,7 @@
         }
 
         function handleWaypointPhotoSelect(e) {
-            const file = e.target.files && e.target.files[0];
+            const file = e.target && e.target.files ? e.target.files[0] : null;
             if (!file) return;
             state.pendingWptPhotoFile = file;
             const reader = new FileReader();
@@ -2988,174 +3186,151 @@
                 const prev = document.getElementById('wpt-photo-preview');
                 prev.src = reader.result;
                 prev.classList.remove('hidden');
+                document.getElementById('wpt-photo-label').textContent = 'Фото выбрано (нажмите для замены)';
             };
             reader.readAsDataURL(file);
         }
 
         async function saveWaypoint(e) {
             e.preventDefault();
-            if (!state.wptCoords) return false;
             const comment = (document.getElementById('wpt-comment-input').value || '').trim();
-            if (!comment) return false;
+            if (!comment || !state.wptCoords) return false;
 
-            const submitBtn = document.getElementById('wpt-submit-btn');
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Сохранение...';
+            const btn = document.getElementById('wpt-submit-btn');
+            if (btn) btn.disabled = true;
 
-            let photoUrl = '';
-            if (state.pendingWptPhotoFile) {
-                photoUrl = await uploadImageToStorage(state.pendingWptPhotoFile, 'waypoints', 1000);
-            }
+            try {
+                let photoUrl = '';
+                if (state.pendingWptPhotoFile) {
+                    photoUrl = await uploadImageToStorage(state.pendingWptPhotoFile, 'waypoints', 1000);
+                }
 
-            const wpt = {
-                id: 'wp-' + generateNumericId(),
-                lat: state.wptCoords.lat,
-                lng: state.wptCoords.lng,
-                comment,
-                text: comment,
-                photo: photoUrl,
-                author: state.crew ? state.crew.nick : 'Экипаж',
-                nick: state.crew ? state.crew.nick : 'Экипаж',
-                uid: state.crew ? state.crew.uid : '',
-                createdAt: Date.now(),
-                created_at: Date.now()
-            };
+                const wp = {
+                    id: 'wp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    lat: Number(state.wptCoords.lat.toFixed(6)),
+                    lng: Number(state.wptCoords.lng.toFixed(6)),
+                    comment,
+                    text: comment,
+                    photo: photoUrl,
+                    author: state.crew ? state.crew.nick : 'Экипаж',
+                    nick: state.crew ? state.crew.nick : 'Экипаж',
+                    uid: state.crew ? state.crew.uid : getOrCreateUid(),
+                    createdAt: Date.now(),
+                    created_at: Date.now()
+                };
 
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Добавить точку на маршрут';
-            closeWaypointModal();
+                closeWaypointModal();
 
-            if (state.wptTargetMode === 'recording') {
-                state.recording.waypoints.push(wpt);
-                renderRecordingPolyline();
-                updateTrackPanelUi();
-                showToast('Заметка с фото добавлена к треку!', 'success');
-            } else if (state.wptTargetMode === 'saved_track' && state.activeTrackId) {
-                const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
-                if (!tr) return false;
-                if (!Array.isArray(tr.waypoints)) tr.waypoints = [];
-                tr.waypoints.push(wpt);
-                saveLocalState();
-                showTrackOnMap(tr.id, false);
-                renderTracksList();
-                renderProfileTracks();
-                showToast('Заметка добавлена на маршрут!', 'success');
+                if (state.wptTargetMode === 'recording') {
+                    state.recording.waypoints.push(wp);
+                    renderRecordingPolyline();
+                    updateRecordingUi();
+                    showToast('Путевая точка добавлена к треку!', 'success');
+                } else if (state.activeTrackId) {
+                    const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
+                    if (tr) {
+                        if (!Array.isArray(tr.waypoints)) tr.waypoints = [];
+                        tr.waypoints.push(wp);
+                        saveLocalState();
+                        showTrackOnMap(tr.id, false);
+                        renderTracksList();
+                        renderProfileTracks();
+                        showToast('Заметка с фото добавлена на маршрут!', 'success');
 
-                await safeSupabaseWrite('tracks', {
-                    id: tr.id,
-                    name: tr.title,
-                    cls: tr.vehicleClass,
-                    description: tr.description,
-                    nick: tr.author,
-                    uid: tr.uid,
-                    distance_km: tr.distanceKm,
-                    duration_sec: tr.durationSec,
-                    points: tr.points,
-                    waypoints: tr.waypoints,
-                    created_at: tr.createdAt
-                }, 'upsert', 'id');
+                        await safeSupabaseWrite('tracks', {
+                            id: tr.id,
+                            waypoints: tr.waypoints
+                        }, 'update', 'id');
+                    }
+                }
+            } catch (err) {
+                showToast('Не удалось сохранить заметку', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
             }
             return false;
         }
 
-        function addWaypointMarkerToLayer(layerGroup, wpt, mode, trackId) {
-            if (!layerGroup || !wpt || !Number.isFinite(Number(wpt.lat)) || !Number.isFinite(Number(wpt.lng))) return;
-            const canDel = mode === 'recording'
-                || isAdminUser()
-                || (state.crew && wpt.uid && wpt.uid === state.crew.uid);
-            const icon = L.divIcon({
-                className: 'tag-marker-wrap',
-                html: `<div class="wpt-pin">${wpt.photo ? '📷' : '💬'}</div>`,
-                iconSize: [30, 30],
-                iconAnchor: [15, 15]
-            });
-            const commentText = wpt.comment || wpt.text || '';
-            const authorText = wpt.author || wpt.nick || 'Экипаж';
-            const delBtn = canDel
-                ? `<button type="button" onclick="deleteTrackWaypoint('${mode}', '${escapeHtml(trackId || '')}', '${escapeHtml(wpt.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 text-[11px] font-bold">Удалить заметку</button>`
-                : '';
-
-            const popupHtml = `
-                <div class="space-y-2 text-xs min-w-[200px] max-w-[260px]">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-black text-amber-300">${escapeHtml(authorText)}</span>
-                        <span class="text-[10px] text-emerald-200/60">${formatTimeShort(wpt.createdAt || wpt.created_at)}</span>
-                    </div>
-                    ${wpt.photo ? `<img src="${escapeHtml(wpt.photo)}" alt="Фото участка" class="w-full max-h-40 object-cover rounded-xl border border-forest-700">` : ''}
-                    <div class="text-white leading-snug bg-forest-950/90 p-2 rounded-xl border border-amber-500/25">${escapeHtml(commentText)}</div>
-                    ${delBtn}
-                </div>
-            `;
-            L.marker([Number(wpt.lat), Number(wpt.lng)], { icon, zIndexOffset: 420 })
-                .bindPopup(popupHtml)
-                .addTo(layerGroup);
-        }
-
-        async function deleteTrackWaypoint(mode, trackId, wptId) {
-            if (mode === 'recording') {
-                state.recording.waypoints = (state.recording.waypoints || []).filter(w => String(w.id) !== String(wptId));
-                renderRecordingPolyline();
-                updateTrackPanelUi();
-                showToast('Заметка удалена', 'info');
-                return;
-            }
+        async function deleteWaypoint(trackId, wpId) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !Array.isArray(tr.waypoints)) return;
-            tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wptId));
+            tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wpId));
             saveLocalState();
             showTrackOnMap(tr.id, false);
             renderTracksList();
             renderProfileTracks();
+            await safeSupabaseWrite('tracks', { id: tr.id, waypoints: tr.waypoints }, 'update', 'id');
             showToast('Заметка удалена', 'info');
-
-            await safeSupabaseWrite('tracks', {
-                id: tr.id,
-                name: tr.title,
-                cls: tr.vehicleClass,
-                description: tr.description,
-                nick: tr.author,
-                uid: tr.uid,
-                distance_km: tr.distanceKm,
-                duration_sec: tr.durationSec,
-                points: tr.points,
-                waypoints: tr.waypoints,
-                created_at: tr.createdAt
-            }, 'upsert', 'id');
         }
 
         function showTrackOnMap(trackId, shouldFit = true) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.points) || tr.points.length < 2 || !map || !activeTrackLayerGroup) return;
+            if (!tr || !activeTrackLayerGroup || !map) return;
 
+            if (state.activeTab !== 'map') switchTab('map');
             state.activeTrackId = tr.id;
             activeTrackLayerGroup.clearLayers();
 
-            const line = L.polyline(tr.points, { color: '#38bdf8', weight: 4.5, opacity: 0.92 }).addTo(activeTrackLayerGroup);
-            const startPt = tr.points[0];
-            const endPt = tr.points[tr.points.length - 1];
+            if (Array.isArray(tr.points) && tr.points.length >= 2) {
+                const poly = L.polyline(tr.points, {
+                    color: '#38bdf8',
+                    weight: 4.5,
+                    opacity: 0.95
+                }).addTo(activeTrackLayerGroup);
 
-            L.circleMarker(startPt, { radius: 7, fillColor: '#22c55e', color: '#fff', weight: 2, fillOpacity: 1 })
-                .bindPopup(`<div class="text-xs font-bold text-emerald-300">Старт: ${escapeHtml(tr.title)}</div>`)
-                .addTo(activeTrackLayerGroup);
+                L.circleMarker(tr.points[0], {
+                    radius: 7,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: '#10b981',
+                    fillOpacity: 1
+                }).bindPopup(`<div class="text-xs font-bold text-emerald-300">Старт: ${escapeHtml(tr.title)}</div>`).addTo(activeTrackLayerGroup);
 
-            L.circleMarker(endPt, { radius: 7, fillColor: '#ef4444', color: '#fff', weight: 2, fillOpacity: 1 })
-                .bindPopup(`<div class="text-xs font-bold text-red-300">Финиш: ${escapeHtml(tr.title)}</div>`)
-                .addTo(activeTrackLayerGroup);
+                L.circleMarker(tr.points[tr.points.length - 1], {
+                    radius: 7,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: '#ef4444',
+                    fillOpacity: 1
+                }).bindPopup(`<div class="text-xs font-bold text-red-300">Финиш: ${escapeHtml(tr.title)}</div>`).addTo(activeTrackLayerGroup);
+
+                if (shouldFit) {
+                    setTimeout(() => {
+                        map.invalidateSize();
+                        map.fitBounds(poly.getBounds(), { padding: [55, 55] });
+                    }, 80);
+                }
+            }
 
             const wpts = Array.isArray(tr.waypoints) ? tr.waypoints : [];
-            wpts.forEach(w => addWaypointMarkerToLayer(activeTrackLayerGroup, w, 'saved_track', tr.id));
+            wpts.forEach(wp => {
+                if (!Number.isFinite(wp.lat) || !Number.isFinite(wp.lng)) return;
+                const canDel = isAdminUser() || (state.crew && (wp.uid === state.crew.uid || tr.uid === state.crew.uid));
+                const icon = L.divIcon({
+                    className: 'tag-marker-wrap',
+                    html: `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                const popupHtml = `
+                    <div class="min-w-[200px] max-w-[260px] space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-black text-amber-300">${escapeHtml(wp.author || wp.nick || 'Экипаж')}</span>
+                            <span class="text-[10px] text-emerald-200/60">${formatTimeShort(wp.createdAt)}</span>
+                        </div>
+                        ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото участка" class="w-full max-h-44 object-cover rounded-xl border border-forest-700">` : ''}
+                        <div class="text-white leading-snug bg-forest-950/90 border border-amber-500/25 rounded-xl p-2">${escapeHtml(wp.comment || wp.text || '')}</div>
+                        ${canDel ? `<button type="button" onclick="deleteWaypoint('${escapeHtml(tr.id)}', '${escapeHtml(wp.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 font-bold text-[11px]">Удалить заметку</button>` : ''}
+                    </div>
+                `;
+                L.marker([wp.lat, wp.lng], { icon, zIndexOffset: 560 })
+                    .bindPopup(popupHtml)
+                    .addTo(activeTrackLayerGroup);
+            });
 
             document.getElementById('active-track-title').textContent = tr.title;
             document.getElementById('active-track-meta').textContent = `${Number(tr.distanceKm || 0).toFixed(2)} км • ${wpts.length} заметок`;
             document.getElementById('active-track-banner').classList.remove('hidden');
-
-            if (shouldFit) {
-                switchTab('map');
-                setTimeout(() => {
-                    map.invalidateSize();
-                    map.fitBounds(line.getBounds(), { padding: [55, 55] });
-                }, 90);
-            }
             safeCreateIcons();
         }
 
@@ -3168,13 +3343,15 @@
 
         function exportTrackToGpx(trackId) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.points) || tr.points.length === 0) return;
-
-            const wpts = (Array.isArray(tr.waypoints) ? tr.waypoints : []).map(wp =>
-                `  <wpt lat="${wp.lat}" lon="${wp.lng}">\n    <name>${escapeHtml(wp.author || wp.nick || 'Заметка')}</name>\n    <desc>${escapeHtml(wp.comment || wp.text || '')}</desc>\n  </wpt>`
+            if (!tr || !Array.isArray(tr.points) || !tr.points.length) {
+                showToast('Нет точек для экспорта', 'warning');
+                return;
+            }
+            const wptsXml = (tr.waypoints || []).map(w =>
+                `  <wpt lat="${w.lat}" lon="${w.lng}"><name>${escapeHtml(w.author || 'Заметка')}</name><desc>${escapeHtml(w.comment || w.text || '')}</desc></wpt>`
             ).join('\n');
-            const trkpts = tr.points.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n');
-            const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Student Offroad NN" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts ? wpts + '\n' : ''}  <trk>\n    <name>${escapeHtml(tr.title)}</name>\n    <desc>${escapeHtml(tr.description || tr.vehicleClass || '')}</desc>\n    <trkseg>\n${trkpts}\n    </trkseg>\n  </trk>\n</gpx>`;
+            const trkptsXml = tr.points.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n');
+            const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Student Offroad NN" xmlns="http://www.topografix.com/GPX/1/1">\n${wptsXml ? wptsXml + '\n' : ''}  <trk>\n    <name>${escapeHtml(tr.title)}</name>\n    <desc>${escapeHtml(tr.description || tr.vehicleClass || '')}</desc>\n    <trkseg>\n${trkptsXml}\n    </trkseg>\n  </trk>\n</gpx>`;
 
             const blob = new Blob([gpx], { type: 'application/gpx+xml' });
             const url = URL.createObjectURL(blob);
@@ -3192,25 +3369,25 @@
             const box = document.getElementById('tracks-list-container');
             if (!box) return;
             if (!state.tracks.length) {
-                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-xs text-emerald-200/60">Пока нет сохранённых маршрутов. Нажмите «+ Записать трек», чтобы записать первый!</div>`;
+                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-xs text-emerald-200/60">Пока нет сохранённых маршрутов. Нажмите «+ Записать трек», чтобы проложить первый!</div>`;
                 return;
             }
             box.innerHTML = state.tracks.map(tr => {
-                const wpCount = Array.isArray(tr.waypoints) ? tr.waypoints.length : 0;
-                const canDel = isAdminUser() || (state.crew && tr.uid && tr.uid === state.crew.uid);
+                const wptCount = Array.isArray(tr.waypoints) ? tr.waypoints.length : 0;
+                const canDel = isAdminUser() || (state.crew && tr.uid === state.crew.uid);
                 return `
-                    <div class="bg-forest-900 border border-sky-500/35 rounded-3xl p-4 space-y-2.5">
+                    <div class="bg-forest-900 border border-sky-500/30 rounded-3xl p-4 space-y-2.5 shadow-lg">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <div class="text-sm font-black text-white truncate">${escapeHtml(tr.title)}</div>
-                                <div class="text-[11px] text-emerald-200/65">${escapeHtml(tr.author)} • ${escapeHtml(tr.vehicleClass || 'Стандарт')}</div>
+                                <div class="text-[11px] text-emerald-200/70">${escapeHtml(tr.author)} • ${escapeHtml(tr.vehicleClass)}</div>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-mono font-bold shrink-0">${Number(tr.distanceKm || 0).toFixed(2)} км</span>
+                            <span class="px-2.5 py-1 rounded-xl bg-sky-500/20 text-sky-300 text-[11px] font-mono font-bold shrink-0">${Number(tr.distanceKm || 0).toFixed(2)} км</span>
                         </div>
                         ${tr.description ? `<p class="text-xs text-emerald-100/80">${escapeHtml(tr.description)}</p>` : ''}
-                        <div class="text-[11px] font-mono text-emerald-300/70">Время: ${formatDuration(tr.durationSec || 0)} • Точек: ${Array.isArray(tr.points) ? tr.points.length : 0} • Заметок: ${wpCount}</div>
-                        <div class="flex flex-wrap gap-2 pt-1">
-                            <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">Открыть на карте</button>
+                        <div class="text-[11px] text-emerald-200/65 font-mono">Время: ${formatDuration(tr.durationSec)} • Точек: ${tr.points.length} • Заметок: ${wptCount}</div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition">Открыть на карте</button>
                             <button type="button" onclick="exportTrackToGpx('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">.GPX</button>
                             ${canDel ? `<button type="button" onclick="deleteTrack('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold transition">✕</button>` : ''}
                         </div>
@@ -3222,128 +3399,113 @@
         function renderProfileTracks() {
             const box = document.getElementById('profile-tracks-list');
             const stat = document.getElementById('profile-tracks-stat');
-            if (!state.crew) return;
-            const myTracks = state.tracks.filter(t => t.uid === state.crew.uid || (t.author && t.author === state.crew.nick));
+            const myTracks = state.crew
+                ? state.tracks.filter(t => t.uid === state.crew.uid || (t.author && t.author === state.crew.nick))
+                : [];
             const totalKm = myTracks.reduce((sum, t) => sum + Number(t.distanceKm || 0), 0);
             if (stat) stat.textContent = `${myTracks.length} треков • ${totalKm.toFixed(1)} км`;
             if (!box) return;
+
             if (!myTracks.length) {
-                box.innerHTML = `<div class="text-xs text-emerald-200/55">Вы ещё не записали ни одного маршрута.</div>`;
+                box.innerHTML = `<div class="text-xs text-emerald-200/55 py-2">Вы ещё не записали ни одного маршрута.</div>`;
                 return;
             }
             box.innerHTML = myTracks.map(tr => `
-                <div class="bg-forest-950 border border-forest-800 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center justify-between gap-2 bg-forest-950 border border-forest-800 rounded-xl px-3 py-2 text-xs">
                     <div class="min-w-0">
                         <div class="font-bold text-white truncate">${escapeHtml(tr.title)}</div>
-                        <div class="text-[10px] text-sky-300 font-mono">${Number(tr.distanceKm || 0).toFixed(2)} км • ${Array.isArray(tr.waypoints) ? tr.waypoints.length : 0} заметок</div>
+                        <div class="text-[10px] text-sky-300 font-mono">${Number(tr.distanceKm || 0).toFixed(2)} км • ${(tr.waypoints || []).length} заметок</div>
                     </div>
-                    <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="px-2.5 py-1 rounded-xl bg-sky-600/25 hover:bg-sky-600/45 text-sky-200 font-bold shrink-0">На карте</button>
+                    <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 font-bold shrink-0">Открыть</button>
                 </div>
             `).join('');
         }
 
         function deleteTrack(trackId) {
-            openConfirmModal('Удалить маршрут?', 'Трек и все заметки на нём будут удалены.', async () => {
-                state.tracks = state.tracks.filter(t => String(t.id) !== String(trackId));
-                if (String(state.activeTrackId) === String(trackId)) clearActiveTrackFromMap();
-                saveLocalState();
-                renderTracksList();
-                renderProfileTracks();
-                updateBadges();
-                await safeSupabaseDelete('tracks', trackId);
-                showToast('Маршрут удалён', 'info');
-            });
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr) return;
+            openConfirmModal(
+                `Удалить маршрут «${tr.title}»?`,
+                'Маршрут и все его путевые заметки будут удалены.',
+                async () => {
+                    state.tracks = state.tracks.filter(t => String(t.id) !== String(trackId));
+                    if (String(state.activeTrackId) === String(trackId)) clearActiveTrackFromMap();
+                    saveLocalState();
+                    renderTracksList();
+                    renderProfileTracks();
+                    updateNavBadges();
+                    await safeSupabaseDelete('tracks', tr.id);
+                    showToast('Маршрут удалён', 'info');
+                }
+            );
         }
 
         /* =====================================================================
-         * 13. ДРУЗЬЯ И ТРАНСЛЯЦИЯ ГЕОПОЗИЦИИ
+         * 13. ДРУЗЬЯ И ГЕОПОЗИЦИЯ НА КАРТЕ
          * ===================================================================== */
+        function getIncomingFriendRequests() {
+            if (!state.crew) return [];
+            return state.friends.filter(f => f.status === 'pending' && f.to_uid === state.crew.uid);
+        }
+
         function getAcceptedFriendUids() {
-            if (!state.crew) return new Set();
-            const myUid = state.crew.uid;
             const set = new Set();
-            (state.friends || []).forEach(f => {
+            if (!state.crew) return set;
+            state.friends.forEach(f => {
                 if (f.status !== 'accepted') return;
-                const fromUid = f.from_uid || f.requester_uid;
-                const toUid = f.to_uid || f.addressee_uid;
-                if (fromUid === myUid && toUid) set.add(toUid);
-                if (toUid === myUid && fromUid) set.add(fromUid);
+                if (f.from_uid === state.crew.uid && f.to_uid) set.add(f.to_uid);
+                if (f.to_uid === state.crew.uid && f.from_uid) set.add(f.from_uid);
             });
             return set;
         }
 
-        function getIncomingFriendRequests() {
-            if (!state.crew) return [];
-            return (state.friends || []).filter(f => f.status === 'pending' && (f.to_uid || f.addressee_uid) === state.crew.uid);
+        function getFriendsWithActiveLocation() {
+            const uids = getAcceptedFriendUids();
+            return state.players.filter(p =>
+                uids.has(p.uid) &&
+                p.shareLocation &&
+                Number.isFinite(p.lat) &&
+                Number.isFinite(p.lng)
+            );
         }
 
         function toggleFriendsOnMap() {
             state.showFriendsOnMap = !state.showFriendsOnMap;
             const btn = document.getElementById('map-friends-btn');
-            btn.classList.toggle('bg-purple-600/30', state.showFriendsOnMap);
-            btn.classList.toggle('border-purple-400', state.showFriendsOnMap);
+            if (btn) {
+                btn.classList.toggle('bg-purple-600', state.showFriendsOnMap);
+                btn.classList.toggle('text-white', state.showFriendsOnMap);
+                btn.classList.toggle('bg-forest-900/95', !state.showFriendsOnMap);
+                btn.classList.toggle('text-purple-300', !state.showFriendsOnMap);
+            }
             renderFriendMarkers();
-            showToast(state.showFriendsOnMap ? 'Друзья на карте включены' : 'Друзья на карте скрыты', 'info');
-        }
-
-        function renderFriendMarkers() {
-            if (!friendsLayerGroup) return;
-            friendsLayerGroup.clearLayers();
-            if (!state.showFriendsOnMap || !state.crew) return;
-            const friendUids = getAcceptedFriendUids();
-
-            state.players.forEach(p => {
-                if (!friendUids.has(p.uid)) return;
-                if (!p.shareLocation) return;
-                if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
-                const icon = L.divIcon({
-                    className: 'tag-marker-wrap',
-                    html: `<div class="friend-pin-box"><div class="friend-pin-dot"></div><div class="friend-pin-name">${escapeHtml(p.nick)}</div></div>`,
-                    iconSize: [80, 36],
-                    iconAnchor: [40, 8]
-                });
-                L.marker([p.lat, p.lng], { icon, zIndexOffset: 320 })
-                    .bindPopup(`<div class="text-xs"><strong class="text-purple-300">${escapeHtml(p.nick)}</strong><br>${escapeHtml(p.car || '')}</div>`)
-                    .addTo(friendsLayerGroup);
-            });
-        }
-
-        function toggleShareLocation() {
-            state.shareLocation = !state.shareLocation;
-            const label = document.getElementById('share-loc-label');
-            const btn = document.getElementById('share-loc-toggle-btn');
-            if (state.shareLocation) {
-                label.textContent = 'Делиться GPS: ВКЛ';
-                btn.classList.add('border-purple-400', 'text-purple-200', 'bg-purple-500/20');
-                startShareLocationWatch();
-                showToast('Трансляция геопозиции друзьям включена', 'success');
+            if (state.showFriendsOnMap) {
+                const count = getFriendsWithActiveLocation().length;
+                showToast(count ? `Друзей с GPS на карте: ${count}` : 'Пока никто из друзей не делится GPS', 'info');
             } else {
-                label.textContent = 'Делиться GPS: ВЫКЛ';
-                btn.classList.remove('border-purple-400', 'text-purple-200', 'bg-purple-500/20');
-                stopShareLocationWatch();
-                syncCrewToSupabase();
-                showToast('Трансляция геопозиции выключена', 'info');
+                showToast('Маркеры друзей скрыты', 'info');
             }
         }
 
-        function startShareLocationWatch() {
-            if (!navigator.geolocation || !state.crew) return;
-            stopShareLocationWatch();
+        function startShareLocationWatch(notify = true) {
+            if (!navigator.geolocation) {
+                if (notify) showToast('Геолокация не поддерживается', 'warning');
+                return;
+            }
+            if (shareLocWatchId !== null) {
+                navigator.geolocation.clearWatch(shareLocWatchId);
+                shareLocWatchId = null;
+            }
             shareLocWatchId = navigator.geolocation.watchPosition(
-                async (pos) => {
+                (pos) => {
                     const { latitude, longitude } = pos.coords;
                     updateUserLocationMarker(latitude, longitude);
-                    await safeSupabaseWrite('players', {
-                        uid: state.crew.uid,
-                        last_lat: latitude,
-                        last_lng: longitude,
-                        last_seen: Date.now(),
-                        share_location: true
-                    }, 'upsert', 'uid');
+                    if (state.shareLocation) syncCrewToSupabase();
                 },
                 () => {},
-                { enableHighAccuracy: true, maximumAge: 15000 }
+                { enableHighAccuracy: true, maximumAge: 5000 }
             );
+            if (notify) showToast('Трансляция геопозиции друзьям включена', 'success');
         }
 
         function stopShareLocationWatch() {
@@ -3353,115 +3515,198 @@
             }
         }
 
-        function renderFriendsTab() {
-            const box = document.getElementById('friends-content-container');
-            if (!box) return;
-            if (!state.crew) {
-                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-6 text-center text-xs text-emerald-200/60">Войдите в аккаунт, чтобы видеть друзей и экипажи клуба.</div>`;
-                return;
-            }
-            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
-            const incoming = getIncomingFriendRequests();
-            const acceptedSet = getAcceptedFriendUids();
-            let html = '';
-
-            if (incoming.length) {
-                html += `<div class="space-y-2"><h3 class="text-xs font-black text-purple-300 uppercase">Входящие заявки (${incoming.length})</h3>`;
-                incoming.forEach(req => {
-                    const fromUid = req.from_uid || req.requester_uid;
-                    const sender = state.players.find(p => p.uid === fromUid) || { nick: fromUid };
-                    html += `
-                        <div class="bg-forest-900 border border-purple-500/40 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs">
-                            <span class="font-bold text-white">${escapeHtml(sender.nick)}</span>
-                            <div class="flex gap-1.5">
-                                <button type="button" onclick="respondFriendRequest('${req.id}', 'accepted')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Принять</button>
-                                <button type="button" onclick="deleteFriendship('${req.id}')" class="px-2.5 py-1 rounded-lg bg-forest-800 text-red-300 font-bold">Отклонить</button>
-                            </div>
-                        </div>`;
-                });
-                html += `</div>`;
-            }
-
-            const others = state.players.filter(p => {
-                if (p.uid === state.crew.uid) return false;
-                if (!q) return true;
-                return (p.nick || '').toLowerCase().includes(q) || (p.car || '').toLowerCase().includes(q);
-            });
-
-            html += `<div class="space-y-2"><h3 class="text-xs font-black text-emerald-300 uppercase">Экипажи клуба (${others.length})</h3>`;
-            if (!others.length) {
-                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-6 text-center text-xs text-emerald-200/55">Экипажи не найдены.</div>`;
+        function updateShareLocationUi() {
+            const btn = document.getElementById('share-loc-toggle-btn');
+            const lbl = document.getElementById('share-loc-label');
+            if (!btn || !lbl) return;
+            if (state.shareLocation) {
+                btn.className = 'px-3 py-2 rounded-xl border border-emerald-400/55 bg-emerald-600/25 text-emerald-200 text-xs font-bold flex items-center gap-1.5 transition';
+                lbl.textContent = 'Делиться GPS: ВКЛ';
             } else {
-                others.forEach(p => {
-                    const isFriend = acceptedSet.has(p.uid);
-                    const rel = state.friends.find(f => {
-                        const fFrom = f.from_uid || f.requester_uid;
-                        const fTo = f.to_uid || f.addressee_uid;
-                        return (fFrom === state.crew.uid && fTo === p.uid) || (fTo === state.crew.uid && fFrom === p.uid);
-                    });
-                    let actionHtml = `<button type="button" onclick="sendFriendRequest('${escapeHtml(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold">Добавить</button>`;
-                    if (isFriend && rel) {
-                        actionHtml = `<button type="button" onclick="deleteFriendship('${rel.id}')" class="px-3 py-1.5 rounded-xl bg-forest-800 hover:bg-red-500/20 text-emerald-200 hover:text-red-300 text-[11px] font-bold">В друзьях ✕</button>`;
-                    } else if (rel && rel.status === 'pending') {
-                        actionHtml = `<span class="text-[11px] text-amber-300 font-bold">Заявка отправлена</span>`;
-                    }
-
-                    html += `
-                        <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs">
-                            <div class="min-w-0">
-                                <div class="font-extrabold text-white truncate">${escapeHtml(p.nick)}</div>
-                                <div class="text-[11px] text-emerald-200/60 truncate">${escapeHtml(p.car || 'Авто не указано')} • ${escapeHtml(p.vehicleClass || 'Стандарт +')}</div>
-                            </div>
-                            <div class="shrink-0">${actionHtml}</div>
-                        </div>`;
-                });
+                btn.className = 'px-3 py-2 rounded-xl border border-forest-700 bg-forest-900 text-emerald-200/75 text-xs font-bold flex items-center gap-1.5 transition';
+                lbl.textContent = 'Делиться GPS: ВЫКЛ';
             }
-            html += `</div>`;
-            box.innerHTML = html;
         }
 
-        async function sendFriendRequest(targetUid) {
-            if (!state.crew) return;
-            const rel = {
+        function toggleShareLocation() {
+            state.shareLocation = !state.shareLocation;
+            localStorage.setItem('so_share_loc', state.shareLocation ? '1' : '0');
+            updateShareLocationUi();
+            if (state.shareLocation) {
+                startShareLocationWatch(true);
+                locateMe(false);
+            } else {
+                stopShareLocationWatch();
+                syncCrewToSupabase();
+                showToast('Трансляция GPS выключена', 'info');
+            }
+        }
+
+        function renderFriendMarkers() {
+            if (!friendsLayerGroup) return;
+            friendsLayerGroup.clearLayers();
+            if (!state.showFriendsOnMap) return;
+
+            getFriendsWithActiveLocation().forEach(f => {
+                const icon = L.divIcon({
+                    className: 'tag-marker-wrap',
+                    html: `<div class="friend-pin-box"><div class="friend-pin-dot"></div><div class="friend-pin-name">${escapeHtml(f.nick)}</div></div>`,
+                    iconSize: [80, 36],
+                    iconAnchor: [40, 12]
+                });
+                const dist = state.userCoords
+                    ? `${(haversineMeters(state.userCoords.lat, state.userCoords.lng, f.lat, f.lng) / 1000).toFixed(1)} км от вас`
+                    : 'GPS активен';
+                L.marker([f.lat, f.lng], { icon, zIndexOffset: 500 })
+                    .bindPopup(`<div class="text-xs space-y-1"><div class="font-black text-purple-300">${escapeHtml(f.nick)}</div><div class="text-emerald-100/80">${escapeHtml(f.car || '4×4')}</div><div class="text-amber-300 font-bold">${dist}</div></div>`)
+                    .addTo(friendsLayerGroup);
+            });
+        }
+
+        function focusFriendOnMap(uid) {
+            const f = state.players.find(p => p.uid === uid);
+            if (!f || !Number.isFinite(f.lat) || !Number.isFinite(f.lng)) {
+                showToast('У друга сейчас нет активных координат', 'info');
+                return;
+            }
+            if (!state.showFriendsOnMap) toggleFriendsOnMap();
+            switchTab('map');
+            setTimeout(() => {
+                if (map) map.setView([f.lat, f.lng], 14);
+            }, 100);
+        }
+
+        async function sendFriendRequest(toUid) {
+            if (!state.crew || !toUid || toUid === state.crew.uid) return;
+            const req = {
                 id: 'fr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                 from_uid: state.crew.uid,
-                to_uid: targetUid,
+                to_uid: toUid,
                 status: 'pending',
                 created_at: Date.now()
             };
-            state.friends.push(rel);
+            state.friends.push(req);
             saveLocalState();
             renderFriendsTab();
-            await safeSupabaseWrite('friendships', rel, 'upsert', 'id');
-            showToast('Заявка в друзья отправлена', 'success');
+            await safeSupabaseWrite('friendships', req, 'upsert', 'id');
+            showToast('Заявка в друзья отправлена!', 'success');
         }
 
-        async function respondFriendRequest(reqId, newStatus) {
-            const rel = state.friends.find(f => String(f.id) === String(reqId));
-            if (!rel) return;
-            rel.status = newStatus;
+        async function respondFriendRequest(reqId, accept) {
+            const req = state.friends.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            if (accept) {
+                req.status = 'accepted';
+                await safeSupabaseWrite('friendships', { id: req.id, status: 'accepted' }, 'update', 'id');
+                showToast('Заявка принята!', 'success');
+            } else {
+                state.friends = state.friends.filter(f => String(f.id) !== String(reqId));
+                await safeSupabaseDelete('friendships', req.id);
+                showToast('Заявка отклонена', 'info');
+            }
             saveLocalState();
             renderFriendsTab();
             renderFriendMarkers();
-            updateBadges();
-            await safeSupabaseWrite('friendships', {
-                id: rel.id,
-                from_uid: rel.from_uid || rel.requester_uid,
-                to_uid: rel.to_uid || rel.addressee_uid,
-                status: rel.status,
-                created_at: rel.created_at || Date.now()
-            }, 'upsert', 'id');
-            showToast('Заявка принята! Теперь вы друзья.', 'success');
+            updateNavBadges();
         }
 
-        async function deleteFriendship(id) {
-            state.friends = state.friends.filter(f => String(f.id) !== String(id));
+        async function removeFriend(reqId) {
+            const req = state.friends.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            state.friends = state.friends.filter(f => String(f.id) !== String(reqId));
             saveLocalState();
             renderFriendsTab();
             renderFriendMarkers();
-            updateBadges();
-            await safeSupabaseDelete('friendships', id);
-            showToast('Удалено из друзей', 'info');
+            await safeSupabaseDelete('friendships', req.id);
+            showToast('Удалено из списка друзей', 'info');
+        }
+
+        function renderFriendsTab() {
+            const box = document.getElementById('friends-content-container');
+            if (!box) return;
+            updateShareLocationUi();
+
+            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
+            const incoming = getIncomingFriendRequests();
+            const acceptedUids = getAcceptedFriendUids();
+            const friends = state.players.filter(p => acceptedUids.has(p.uid));
+            const others = state.players.filter(p => {
+                if (state.crew && p.uid === state.crew.uid) return false;
+                if (acceptedUids.has(p.uid)) return false;
+                if (q && !`${p.nick} ${p.car}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            let html = '';
+
+            if (incoming.length) {
+                html += `<div class="space-y-2"><h3 class="text-xs font-black uppercase tracking-wider text-purple-300">Входящие заявки (${incoming.length})</h3>`;
+                html += incoming.map(req => {
+                    const sender = state.players.find(p => p.uid === req.from_uid) || { nick: 'Экипаж', car: '4×4' };
+                    return `
+                        <div class="bg-forest-900 border border-purple-500/45 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(sender.nick)}</div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(sender.car || '4×4')}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="respondFriendRequest('${escapeHtml(req.id)}', true)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Принять</button>
+                                <button type="button" onclick="respondFriendRequest('${escapeHtml(req.id)}', false)" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold">✕</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('') + `</div>`;
+            }
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-black uppercase tracking-wider text-emerald-300">Мои друзья (${friends.length})</h3>`;
+            if (!friends.length) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-5 text-center text-xs text-emerald-200/60">Список друзей пока пуст. Добавьте экипажи ниже.</div>`;
+            } else {
+                html += friends.map(f => {
+                    const rel = state.friends.find(r => r.status === 'accepted' && state.crew &&
+                        ((r.from_uid === state.crew.uid && r.to_uid === f.uid) || (r.to_uid === state.crew.uid && r.from_uid === f.uid)));
+                    const online = f.shareLocation && Number.isFinite(f.lat) && Number.isFinite(f.lng);
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full ${online ? 'bg-purple-400 animate-pulse' : 'bg-slate-600'}"></span>
+                                    <span class="text-sm font-bold text-white truncate">${escapeHtml(f.nick)}</span>
+                                </div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(f.car || '4×4')} • ${online ? 'GPS онлайн' : 'GPS скрыт'}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${online ? `<button type="button" onclick="focusFriendOnMap('${escapeHtml(f.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">На карте</button>` : ''}
+                                ${rel ? `<button type="button" onclick="removeFriend('${escapeHtml(rel.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 text-xs font-bold">✕</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-black uppercase tracking-wider text-sky-300">Экипажи клуба</h3>`;
+            if (!others.length) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-4 text-center text-xs text-emerald-200/60">Подходящих экипажей не найдено.</div>`;
+            } else {
+                html += others.map(p => {
+                    const sent = state.crew && state.friends.find(r => r.status === 'pending' && r.from_uid === state.crew.uid && r.to_uid === p.uid);
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(p.nick)}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.vehicleClass)}</div>
+                            </div>
+                            ${sent
+                                ? `<span class="px-3 py-1.5 rounded-xl bg-forest-800 text-emerald-200/70 text-[11px] font-bold shrink-0">Заявка отправлена</span>`
+                                : `<button type="button" onclick="sendFriendRequest('${escapeHtml(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/45 border border-purple-500/40 text-purple-200 text-xs font-bold shrink-0">Добавить</button>`
+                            }
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+            box.innerHTML = html;
         }
 
         /* =====================================================================
@@ -3470,7 +3715,7 @@
         function renderRating() {
             const box = document.getElementById('rating-list-container');
             if (!box) return;
-            const list = [...state.players].sort((a, b) => (b.points || 0) - (a.points || 0));
+            const list = state.players.slice().sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
             if (!list.length) {
                 box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-3xl p-8 text-center text-xs text-emerald-200/60">Рейтинг пока пуст.</div>`;
                 return;
@@ -3479,16 +3724,16 @@
                 const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
                 const isMe = state.crew && p.uid === state.crew.uid;
                 return `
-                    <div class="bg-forest-900 border ${isMe ? 'border-emerald-500/60' : 'border-forest-700/60'} rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="bg-forest-900 border ${isMe ? 'border-emerald-500/65' : 'border-forest-700/60'} rounded-2xl p-3.5 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-8 text-center text-sm font-black text-amber-300 shrink-0">${medal}</div>
+                            <div class="w-9 h-9 rounded-xl bg-forest-950 border border-forest-700 flex items-center justify-center font-black text-sm shrink-0">${medal}</div>
                             <div class="min-w-0">
-                                <div class="text-xs font-extrabold text-white truncate">${escapeHtml(p.nick)} ${isMe ? '<span class="text-emerald-400">(Вы)</span>' : ''}</div>
-                                <div class="text-[11px] text-emerald-200/60 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.vehicleClass || 'Стандарт +')}</div>
+                                <div class="text-sm font-extrabold text-white truncate">${escapeHtml(p.nick)}${isMe ? ' (вы)' : ''}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.vehicleClass)}</div>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
-                            <div class="text-sm font-black text-amber-300">${p.points || 0}</div>
+                            <div class="text-sm font-black text-amber-400 font-mono">${Number(p.points || 0)}</div>
                             <div class="text-[10px] text-emerald-200/55">очков</div>
                         </div>
                     </div>
@@ -3497,7 +3742,7 @@
         }
 
         /* =====================================================================
-         * 15. ЧАТ КЛУБА (УДАЛЕНИЕ СООБЩЕНИЙ И КОЛОКОЛЬЧИК УВЕДОМЛЕНИЙ)
+         * 15. ЧАТ КЛУБА, УДАЛЕНИЕ СООБЩЕНИЙ И ОТКЛЮЧЕНИЕ ПУШ-УВЕДОМЛЕНИЙ
          * ===================================================================== */
         function switchChatRoom(room) {
             state.chatRoom = room;
@@ -3512,17 +3757,17 @@
 
         function updateChatPushUi() {
             const btn = document.getElementById('chat-push-toggle-btn');
-            const label = document.getElementById('chat-push-label');
             const icon = document.getElementById('chat-push-icon');
+            const lbl = document.getElementById('chat-push-label');
             if (!btn) return;
             if (state.chatPushEnabled) {
                 btn.className = 'px-2.5 py-1 rounded-lg border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center gap-1 transition';
-                if (label) label.textContent = 'Уведомления: ВКЛ';
                 if (icon) icon.setAttribute('data-lucide', 'bell');
+                if (lbl) lbl.textContent = 'Уведомления: ВКЛ';
             } else {
                 btn.className = 'px-2.5 py-1 rounded-lg border border-forest-700 bg-forest-950 text-emerald-200/50 text-xs font-bold flex items-center gap-1 transition';
-                if (label) label.textContent = 'Уведомления: ВЫКЛ';
                 if (icon) icon.setAttribute('data-lucide', 'bell-off');
+                if (lbl) lbl.textContent = 'Уведомления: ВЫКЛ';
             }
             safeCreateIcons();
         }
@@ -3531,48 +3776,53 @@
             state.chatPushEnabled = !state.chatPushEnabled;
             localStorage.setItem(STORAGE_KEYS.chatPush, state.chatPushEnabled ? '1' : '0');
             updateChatPushUi();
-            showToast(state.chatPushEnabled ? 'Пуш-уведомления чата включены' : 'Пуш-уведомления чата отключены', 'info');
+            showToast(state.chatPushEnabled ? 'Уведомления чата включены' : 'Уведомления чата отключены', 'info');
         }
 
-        function renderChat(scrollBottom = false) {
+        function renderChat(scrollToBottom = false) {
             const box = document.getElementById('chat-messages');
             if (!box) return;
             const msgs = state.chat.filter(m => (m.room || 'general') === state.chatRoom);
+
             if (!msgs.length) {
-                box.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-emerald-200/50">В этом чате пока нет сообщений. Напишите первым!</div>`;
+                box.innerHTML = `<div class="text-center text-xs text-emerald-200/50 py-10">В этой комнате пока нет сообщений. Напишите первым!</div>`;
                 return;
             }
+
+            const wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 100;
             box.innerHTML = msgs.map(m => {
-                const isMine = !!(state.crew && (m.uid === state.crew.uid || m.author === state.crew.nick));
-                const canDelete = isMine || isAdminUser();
+                const isMe = state.crew && ((m.uid && m.uid === state.crew.uid) || (!m.uid && m.author === state.crew.nick));
+                const canDel = isMe || isAdminUser();
                 return `
-                    <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
-                        <div class="max-w-[85%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 text-xs ${isMine ? 'bg-emerald-600/25 border border-emerald-500/45 text-emerald-50' : 'bg-forest-900 border border-forest-700/70 text-emerald-100'}">
-                            <div class="flex items-center justify-between gap-3 mb-1">
-                                <span class="font-extrabold ${isMine ? 'text-emerald-300' : 'text-amber-300'} text-[11px]">${escapeHtml(m.author)}</span>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-[10px] text-emerald-200/50">${formatTimeShort(m.createdAt)}</span>
-                                    ${canDelete ? `<button type="button" onclick="deleteChatMessage('${m.id}')" title="Удалить сообщение" class="text-emerald-200/50 hover:text-red-400 font-bold leading-none px-1">✕</button>` : ''}
-                                </div>
+                    <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow ${isMe ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
+                            <div class="flex items-center justify-between gap-3 text-[10px] mb-0.5 ${isMe ? 'text-emerald-100/85' : 'text-emerald-400'} font-bold">
+                                <span>${escapeHtml(m.author)}</span>
+                                <span class="flex items-center gap-1.5 font-normal opacity-80">
+                                    <span>${formatTimeShort(m.createdAt)}</span>
+                                    ${canDel ? `<button type="button" onclick="deleteChatMessage('${escapeHtml(m.id)}', ${Number(m.createdAt || 0)})" class="hover:text-red-300 font-black" title="Удалить сообщение">✕</button>` : ''}
+                                </span>
                             </div>
-                            <div class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+                            <div class="text-sm break-words leading-snug">${escapeHtml(m.text)}</div>
                         </div>
                     </div>
                 `;
             }).join('');
 
-            if (scrollBottom) {
+            if (scrollToBottom || wasNearBottom) {
                 box.scrollTop = box.scrollHeight;
             }
         }
 
         async function sendChatMessage(e) {
             e.preventDefault();
-            if (!state.crew) { openAuthModal(); return false; }
-            const input = document.getElementById('chat-input');
-            const text = (input.value || '').trim();
+            const inp = document.getElementById('chat-input');
+            const text = (inp.value || '').trim();
             if (!text) return false;
-            input.value = '';
+            if (!state.crew) {
+                openAuthModal();
+                return false;
+            }
 
             const msg = {
                 id: generateNumericId(),
@@ -3585,6 +3835,7 @@
 
             state.chat.push(msg);
             lastChatCount = state.chat.length;
+            inp.value = '';
             saveLocalState();
             renderChat(true);
 
@@ -3600,23 +3851,25 @@
             if (res.ok && res.data && res.data.id !== undefined) {
                 msg.id = res.data.id;
                 saveLocalState();
+                renderChat(false);
             }
             return false;
         }
 
-        function deleteChatMessage(msgId) {
-            openConfirmModal('Удалить сообщение?', 'Сообщение будет удалено из чата.', async () => {
-                state.chat = state.chat.filter(m => String(m.id) !== String(msgId));
-                lastChatCount = state.chat.length;
-                saveLocalState();
-                renderChat(false);
-                await safeSupabaseDelete('chat', msgId);
-                showToast('Сообщение удалено', 'info');
+        async function deleteChatMessage(msgId, createdAt) {
+            state.chat = state.chat.filter(m => {
+                if (msgId && m.id != null) return String(m.id) !== String(msgId);
+                return Number(m.createdAt) !== Number(createdAt);
             });
+            lastChatCount = state.chat.length;
+            saveLocalState();
+            renderChat(false);
+            if (msgId) await safeSupabaseDelete('chat', msgId);
+            showToast('Сообщение удалено', 'info');
         }
 
         /* =====================================================================
-         * 16. ПРАВИЛА, БЕЙДЖИ И ОБЩИЙ РЕНДЕР
+         * 16. ПРАВИЛА, БЕЙДЖИ И ОБЩИЙ ЗАПУСК
          * ===================================================================== */
         function openRulesModal() {
             document.getElementById('rules-modal').classList.remove('hidden');
@@ -3627,73 +3880,74 @@
             document.getElementById('rules-modal').classList.add('hidden');
         }
 
-        function updateBadges() {
-            pruneOldSos();
+        function updateNavBadges() {
             const sosCount = state.sos.length;
-            const trackCount = state.tracks.length;
-            const reqCount = getIncomingFriendRequests().length;
+            const trkCount = state.tracks.length;
+            const frCount = getIncomingFriendRequests().length;
 
             const navSos = document.getElementById('nav-sos-badge');
             const mobSos = document.getElementById('mob-sos-badge');
-            if (navSos) navSos.textContent = String(sosCount);
+            if (navSos) navSos.textContent = sosCount;
             if (mobSos) {
-                mobSos.textContent = String(sosCount);
+                mobSos.textContent = sosCount;
                 mobSos.classList.toggle('hidden', sosCount === 0);
             }
 
-            const navTracks = document.getElementById('nav-tracks-badge');
-            if (navTracks) navTracks.textContent = String(trackCount);
+            const navTrk = document.getElementById('nav-tracks-badge');
+            if (navTrk) navTrk.textContent = trkCount;
 
             const navFr = document.getElementById('nav-friends-badge');
             const mobFr = document.getElementById('mob-friends-badge');
-            if (navFr) {
-                navFr.textContent = String(reqCount);
-                navFr.classList.toggle('hidden', reqCount === 0);
-            }
-            if (mobFr) {
-                mobFr.textContent = String(reqCount);
-                mobFr.classList.toggle('hidden', reqCount === 0);
-            }
+            [navFr, mobFr].forEach(b => {
+                if (!b) return;
+                b.textContent = frCount;
+                b.classList.toggle('hidden', frCount === 0);
+            });
         }
 
         function renderAllUi() {
-            renderProfile();
             renderMapMarkers();
             renderSosMarkers();
-            renderSosList();
-            renderTracksList();
-            renderFriendsTab();
             renderFriendMarkers();
-            renderRating();
-            renderChat(false);
+            updateNavBadges();
             updateChatPushUi();
-            updateBadges();
+            if (state.crew) renderProfile();
+            if (state.activeTab === 'sos') renderSosList();
+            if (state.activeTab === 'tracks') renderTracksList();
+            if (state.activeTab === 'friends') renderFriendsTab();
+            if (state.activeTab === 'rating') renderRating();
+            if (state.activeTab === 'chat') renderChat(false);
             safeCreateIcons();
         }
 
-        /* =====================================================================
-         * 17. ЗАПУСК ПРИЛОЖЕНИЯ
-         * ===================================================================== */
         window.addEventListener('DOMContentLoaded', () => {
-            loadLocalState();
+            safeCreateIcons();
             initSupabaseClient();
+            loadLocalState();
+            try {
+                state.shareLocation = localStorage.getItem('so_share_loc') === '1';
+            } catch (e) {}
+
             initMap();
+            window.addEventListener('resize', () => {
+                if (map) map.invalidateSize();
+            });
+
             renderAllUi();
-            fetchAllData();
-            subscribeRealtime();
+            switchTab('map');
 
             if (!state.crew) {
                 openAuthModal();
+            } else {
+                syncCrewToSupabase();
+                if (state.shareLocation) startShareLocationWatch(false);
             }
 
-            // Периодическая синхронизация каждые 5 сек (резерв к Realtime)
+            fetchAllData();
+            subscribeRealtime();
             setInterval(() => {
-                if (sbClient && state.crew) fetchAllData();
-            }, 5000);
-        });
-
-        window.addEventListener('resize', () => {
-            if (map) map.invalidateSize();
+                if (sbClient) fetchAllData();
+            }, 10000);
         });
     </script>
 </body>
