@@ -37,130 +37,130 @@
                 }
             }
         };
-    </script>
-
-    <!-- OpenLayers v10 (основной CDN; при сбое JS подгрузит резервные CDN) -->
-    <link id="ol-css-primary" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.11.0/ol.css">
-
-    <style>
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
+        /* Стилизация верхнего тулбара и анимированного выпадающего меню */
+        .toolbar-scroll-track {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 2px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-x;
+            overscroll-behavior-x: contain;
+            cursor: grab;
         }
-        html, body {
-            height: 100%;
-            height: 100dvh;
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background: radial-gradient(circle at 20% 0%, #0d2418 0%, #06120c 55%, #040b07 100%);
-            color: #ecfdf5;
-            font-family: 'Inter', system-ui, sans-serif;
+        .toolbar-scroll-track.is-dragging {
+            cursor: grabbing;
         }
-
-        /* Карта OpenLayers на весь контейнер, скрытие встроенной атрибуции */
-        #map {
-            width: 100%;
-            height: 100%;
-            background: #07140d;
-            touch-action: none;
+        .toolbar-scroll-track.fade-right {
+            -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
+            mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
         }
-        .ol-attribution,
-        .ol-control.ol-attribution,
-        .ol-zoom {
-            display: none !important;
+        .toolbar-scroll-track.fade-left {
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 100%);
         }
-
-        /* Воздушные полупрозрачные поверхности (Glassmorphism) */
-        .glass-sidebar {
-            background: rgba(8, 23, 15, 0.74);
-            backdrop-filter: blur(24px) saturate(145%);
-            -webkit-backdrop-filter: blur(24px) saturate(145%);
-            border-right: 1px solid rgba(167, 243, 208, 0.12);
+        .toolbar-scroll-track.fade-left.fade-right {
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 calc(100% - 26px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 26px, #000 calc(100% - 26px), transparent 100%);
         }
-        .glass-toolbar {
-            background: rgba(8, 22, 15, 0.78);
-            backdrop-filter: blur(24px) saturate(155%);
-            -webkit-backdrop-filter: blur(24px) saturate(155%);
-            border: 1px solid rgba(167, 243, 208, 0.16);
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        .map-dd-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            white-space: nowrap;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 13px;
+            cursor: pointer;
+            touch-action: pan-x;
+            transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
         }
-        .glass-panel {
-            background: rgba(9, 25, 17, 0.78);
-            backdrop-filter: blur(22px) saturate(150%);
-            -webkit-backdrop-filter: blur(22px) saturate(150%);
-            border: 1px solid rgba(167, 243, 208, 0.16);
-            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        .map-dd-trigger:hover {
+            background-color: rgba(255, 255, 255, 0.08);
         }
-        .glass-card {
-            background: rgba(11, 29, 20, 0.7);
-            backdrop-filter: blur(18px) saturate(140%);
-            -webkit-backdrop-filter: blur(18px) saturate(140%);
-            border: 1px solid rgba(167, 243, 208, 0.13);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-        }
-        .glass-modal {
-            background: rgba(10, 27, 18, 0.88);
-            backdrop-filter: blur(28px) saturate(155%);
-            -webkit-backdrop-filter: blur(28px) saturate(155%);
-            border: 1px solid rgba(167, 243, 208, 0.22);
-            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .glass-input {
-            background: rgba(4, 13, 8, 0.62);
-            border: 1px solid rgba(167, 243, 208, 0.16);
-            color: #ecfdf5;
-            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-        }
-        .glass-input::placeholder {
-            color: rgba(167, 243, 208, 0.38);
-        }
-        .glass-input:focus {
+        .map-dd-trigger:focus {
             outline: none;
-            background: rgba(4, 13, 8, 0.84);
-            border-color: rgba(52, 211, 153, 0.65);
-            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
         }
-        .glass-input option {
-            background: #0b1d14;
-            color: #ecfdf5;
+        .map-dd-trigger.is-open {
+            background-color: rgba(255, 255, 255, 0.11);
+            border-color: rgba(167, 243, 208, 0.18);
         }
-        .glass-fab {
-            background: rgba(9, 25, 17, 0.78);
-            backdrop-filter: blur(18px) saturate(145%);
-            -webkit-backdrop-filter: blur(18px) saturate(145%);
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        .map-dd-chevron {
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .glass-nav-mobile {
-            background: rgba(8, 22, 15, 0.84);
-            backdrop-filter: blur(24px) saturate(155%);
-            -webkit-backdrop-filter: blur(24px) saturate(155%);
-            border: 1px solid rgba(167, 243, 208, 0.16);
-            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        .map-dd-trigger.is-open .map-dd-chevron {
+            transform: rotate(180deg);
         }
-
-        /* Кастомный скроллбар */
-        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scroll::-webkit-scrollbar-track { background: rgba(6, 18, 12, 0.3); }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.28); border-radius: 999px; }
-        .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 153, 0.52); }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        /* Стилизация выпадающих тулбаров карты */
-        .map-select {
-            appearance: none;
-            -webkit-appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a7f3d0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 8px center;
-            background-color: transparent;
+        .map-dd-panel {
+            background: rgba(9, 26, 17, 0.88);
+            backdrop-filter: blur(26px) saturate(160%);
+            -webkit-backdrop-filter: blur(26px) saturate(160%);
+            border: 1px solid rgba(167, 243, 208, 0.2);
+            border-radius: 20px;
+            padding: 6px;
+            box-shadow: 0 20px 46px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+            transform-origin: top left;
+            will-change: transform, opacity;
         }
-        .map-select option {
-            background: #0b1d14;
-            color: #ecfdf5;
+        .map-dd-panel.is-opening {
+            animation: ddSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .map-dd-panel.is-closing {
+            animation: ddSlideOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
+            pointer-events: none;
+        }
+        @keyframes ddSlideIn {
+            from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes ddSlideOut {
+            from { opacity: 1; transform: translateY(0) scale(1); }
+            to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+        }
+        @keyframes ddOptionIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .map-dd-option {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 13px;
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(236, 253, 245, 0.9);
+            background: transparent;
+            border: 1px solid transparent;
+            text-align: left;
+            cursor: pointer;
+            opacity: 0;
+            animation: ddOptionIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+        }
+        .map-dd-option:hover {
+            background: rgba(255, 255, 255, 0.09);
+            color: #ffffff;
+        }
+        .map-dd-option:active {
+            transform: scale(0.98);
+        }
+        .map-dd-option.is-active {
+            background: rgba(52, 211, 153, 0.16);
+            border-color: rgba(52, 211, 153, 0.3);
+            color: #a7f3d0;
+            font-weight: 700;
+        }
+        .map-dd-option.is-active-amber {
+            background: rgba(251, 191, 36, 0.16);
+            border-color: rgba(251, 191, 36, 0.34);
+            color: #fde68a;
+            font-weight: 700;
         }
         .toolbar-divider {
             width: 1px;
@@ -490,33 +490,24 @@
                 <!-- Верхний оверлей: тулбары, плашка взятой метки, плашка трека, тулбар маршрута -->
                 <div class="absolute top-3 left-3 right-3 z-[450] flex flex-col gap-2 pointer-events-none">
                     <div class="toolbar-row-anim flex items-center justify-between gap-2">
-                        <!-- Единая капсула слоёв и фильтров (горизонтальный скролл на узких экранах без рваных переносов) -->
-                        <div class="glass-toolbar rounded-2xl p-1 flex items-center gap-0.5 pointer-events-auto overflow-x-auto no-scrollbar max-w-full min-w-0">
-                            <select id="map-layer-select" onchange="setMapLayer(this.value)" aria-label="Слой карты" class="map-select shrink-0 h-8 sm:h-9 pl-2.5 pr-6 rounded-xl text-[11px] sm:text-xs font-bold text-amber-300 cursor-pointer">
-                                <option value="yandex_map">🗺 Яндекс Схема</option>
-                                <option value="yandex_sat">🛰 Яндекс Спутник</option>
-                                <option value="dgis">🏙 2ГИС Карта</option>
-                                <option value="topo">⛰ Topo (AlpineQuest)</option>
-                                <option value="satellite">🌍 Спутник (Esri)</option>
-                                <option value="osm">🧭 OSM</option>
-                            </select>
-                            <span class="toolbar-divider"></span>
-                            <select id="status-filter-select" onchange="setStatusFilter(this.value)" aria-label="Статус меток" class="map-select shrink-0 h-8 sm:h-9 pl-2.5 pr-6 rounded-xl text-[11px] sm:text-xs font-semibold text-emerald-50 cursor-pointer">
-                                <option value="all">Все статусы</option>
-                                <option value="free">🟢 Свободна</option>
-                                <option value="taken">🟠 На руках</option>
-                                <option value="review">🔵 Проверка</option>
-                            </select>
-                            <span class="toolbar-divider"></span>
-                            <select id="class-filter-select" onchange="setClassFilter(this.value)" aria-label="Категория техники" class="map-select shrink-0 h-8 sm:h-9 pl-2.5 pr-6 rounded-xl text-[11px] sm:text-xs font-semibold text-emerald-200 cursor-pointer">
-                                <option value="all">🚙 Все классы</option>
-                                <option value="Стандарт">Стандарт</option>
-                                <option value="Стандарт +">Стандарт +</option>
-                                <option value="Модернизированный">Модернизированный</option>
-                                <option value="Абсолютный">Абсолютный</option>
-                                <option value="Мотоциклы">🏍 Мотоциклы</option>
-                                <option value="Квадроциклы">🛞 Квадроциклы</option>
-                            </select>
+                        <!-- Единая капсула слоёв и фильтров (плавный свайп без нативных select) -->
+                        <div class="glass-toolbar rounded-2xl p-1 pointer-events-auto overflow-hidden max-w-full min-w-0">
+                            <div id="map-toolbar-scroll" class="toolbar-scroll-track no-scrollbar">
+                                <button id="map-dd-btn-layer" type="button" data-dd-trigger="layer" onclick="toggleMapDropdown('layer', this)" aria-haspopup="listbox" aria-expanded="false" class="map-dd-trigger h-8 sm:h-9 px-2.5 text-[11px] sm:text-xs font-bold text-amber-300">
+                                    <span id="map-dd-label-layer" class="flex items-center gap-1.5">🗺 Яндекс Схема</span>
+                                    <i data-lucide="chevron-down" class="map-dd-chevron w-3.5 h-3.5 opacity-80 shrink-0"></i>
+                                </button>
+                                <span class="toolbar-divider"></span>
+                                <button id="map-dd-btn-status" type="button" data-dd-trigger="status" onclick="toggleMapDropdown('status', this)" aria-haspopup="listbox" aria-expanded="false" class="map-dd-trigger h-8 sm:h-9 px-2.5 text-[11px] sm:text-xs font-semibold text-emerald-50">
+                                    <span id="map-dd-label-status" class="flex items-center gap-1.5">Все статусы</span>
+                                    <i data-lucide="chevron-down" class="map-dd-chevron w-3.5 h-3.5 opacity-80 shrink-0"></i>
+                                </button>
+                                <span class="toolbar-divider"></span>
+                                <button id="map-dd-btn-class" type="button" data-dd-trigger="class" onclick="toggleMapDropdown('class', this)" aria-haspopup="listbox" aria-expanded="false" class="map-dd-trigger h-8 sm:h-9 px-2.5 text-[11px] sm:text-xs font-semibold text-emerald-200">
+                                    <span id="map-dd-label-class" class="flex items-center gap-1.5">🚙 Все классы</span>
+                                    <i data-lucide="chevron-down" class="map-dd-chevron w-3.5 h-3.5 opacity-80 shrink-0"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Правая капсула быстрых действий -->
@@ -650,6 +641,9 @@
                         SOS
                     </button>
                 </div>
+
+                <!-- Плавающее выпадающее меню верхнего тулбара -->
+                <div id="map-dd-panel" class="map-dd-panel hidden fixed z-[490] overflow-y-auto custom-scroll" role="listbox"></div>
 
                 <!-- Сворачиваемая панель записи GPS-трека -->
                 <div id="track-recorder-panel" class="hidden panel-up-anim absolute bottom-[82px] md:bottom-5 left-3 right-[66px] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-md z-[480] glass-toolbar border-sky-400/35 rounded-2xl overflow-hidden">
@@ -1332,7 +1326,7 @@
                 <div>
                     <label id="tag-photo-dropzone" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-black/25 hover:bg-white/10 border border-dashed border-emerald-400/40 text-emerald-200 text-xs font-semibold cursor-pointer transition">
                         <i data-lucide="camera" class="w-4 h-4 text-emerald-400"></i>
-                        <span id="tag-photo-label">Прикрепить фото (необязательно)</span>
+                        <span id="tag-photo-label">Прикрепить фото взятой точки (обязательно) *</span>
                         <input id="tag-action-photo" type="file" accept="image/*" onchange="handleTagPhotoSelect(event)" class="hidden">
                     </label>
                     <img id="tag-action-photo-preview" src="" alt="Превью" class="hidden mt-2 w-full max-h-40 object-cover rounded-xl border border-white/15">
@@ -1643,7 +1637,7 @@
                 <div class="bg-emerald-500/10 border border-emerald-400/30 rounded-2xl p-3 text-emerald-100">
                     <strong class="text-emerald-300">Быстрое меню на карте:</strong> удерживайте палец в нужной точке на экране (на телефоне) или нажмите правую кнопку мыши — <strong>ПКМ</strong> (на ПК), чтобы построить маршрут, создать SOS, поставить взятую метку, добавить новую метку (админам) или скопировать координаты.
                 </div>
-                <p><strong class="text-emerald-300">1. Взятие метки (+50 очков):</strong> выберите свободный зелёный флажок, прикрепите фото по желанию и нажмите «Взять метку».</p>
+                <p><strong class="text-emerald-300">1. Взятие метки (+50 очков):</strong> выберите свободный зелёный флажок, <strong>обязательно прикрепите фото со взятой точкой</strong> и нажмите «Взять метку».</p>
                 <p><strong class="text-amber-300">2. Установка метки (+30 очков):</strong> перепрячьте взятый флажок в новом интересном месте и укажите координаты. <strong>Фото установленной точки обязательно!</strong></p>
                 <p><strong class="text-red-300">3. Сигнал SOS:</strong> застряли в лесу? Удерживайте точку на карте или нажмите красную кнопку SOS — все участники увидят координаты и смогут построить маршрут на помощь.</p>
                 <p><strong class="text-sky-300">4. Треки и обсуждения:</strong> записывайте маршруты по GPS (с направлением стрелками, оценкой сложности и заметками с фото), сохраняйте в избранное, обсуждайте прямо под карточкой с фото и делитесь треками в чате клуба.</p>
@@ -1704,6 +1698,8 @@
             'award': '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
             'send': '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
             'chevron-up': '<polyline points="18 15 12 9 6 15"/>',
+            'chevron-down': '<polyline points="6 9 12 15 18 9"/>',
+            'check': '<polyline points="20 6 9 17 4 12"/>',
             'flag': '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>'
         };
 
@@ -1805,10 +1801,10 @@
         let hydratedSpecsForUid = null;
         let openTrackCommentsId = null;
         let pendingCommentPhotos = {}; // trackId -> { file, preview }
-
-        const state = {
-            activeTab: 'map',
-            authMode: 'login',
+        let activeMapDropdown = null;
+        let ddCloseTimer = null;
+        let ddOpenedScrollLeft = 0;
+        let suppressNextToolbarClick = false;
             mapLayer: 'yandex_map',
             statusFilter: 'all',
             classFilter: 'all',
@@ -3288,6 +3284,7 @@
          * ===================================================================== */
         function switchTab(tabName) {
             state.activeTab = tabName;
+            closeMapDropdown(true);
             document.querySelectorAll('.tab-section').forEach(sec => {
                 sec.classList.add('hidden');
                 sec.classList.remove('flex');
@@ -3374,229 +3371,241 @@
         }
 
         /* =====================================================================
-         * 10. КАРТА OPENLAYERS v10, ПРОЕКЦИЯ EPSG:3395 (ЯНДЕКС) И СЛОИ РФ
+         * 10.1. КАСТОМНЫЕ ВЫПАДАЮЩИЕ МЕНЮ И ПЛАВНЫЙ СКРОЛЛ ВЕРХНЕГО ТУЛБАРА
          * ===================================================================== */
-        function registerYandexProjection() {
-            if (!window.ol || ol.proj.get('EPSG:3395')) return;
-            const proj3395 = new ol.proj.Projection({
-                code: 'EPSG:3395',
-                units: 'm',
-                extent: WORLD_EXTENT,
-                worldExtent: [-180, -85.08405905, 180, 85.08405905],
-                global: true
-            });
-            ol.proj.addProjection(proj3395);
-
-            const A = 6378137.0;
-            const E = 0.08181919084262149;
-
-            const to3395 = (c) => {
-                const lng = c[0];
-                const lat = Math.max(-85.084059, Math.min(85.084059, c[1]));
-                const rLng = lng * Math.PI / 180;
-                const rLat = lat * Math.PI / 180;
-                const esin = E * Math.sin(rLat);
-                const t = Math.tan(Math.PI / 4 + rLat / 2) * Math.pow((1 - esin) / (1 + esin), E / 2);
-                return [A * rLng, A * Math.log(t)];
-            };
-
-            const from3395 = (c) => {
-                const lng = (c[0] / A) * 180 / Math.PI;
-                const t = Math.exp(-c[1] / A);
-                let phi = Math.PI / 2 - 2 * Math.atan(t);
-                for (let i = 0; i < 8; i++) {
-                    const esin = E * Math.sin(phi);
-                    phi = Math.PI / 2 - 2 * Math.atan(t * Math.pow((1 - esin) / (1 + esin), E / 2));
-                }
-                return [lng, phi * 180 / Math.PI];
-            };
-
-            ol.proj.addCoordinateTransforms('EPSG:4326', 'EPSG:3395', to3395, from3395);
-            ol.proj.addCoordinateTransforms(
-                'EPSG:3857',
-                'EPSG:3395',
-                (c) => to3395(ol.proj.toLonLat(c, 'EPSG:3857')),
-                (c) => ol.proj.fromLonLat(from3395(c), 'EPSG:3857')
-            );
-            yandexTileGrid = ol.tilegrid.createXYZ({ extent: WORLD_EXTENT, maxZoom: 19, tileSize: 256 });
-        }
-
-        function getViewProj() {
-            return (state.mapLayer === 'yandex_map' || state.mapLayer === 'yandex_sat') ? 'EPSG:3395' : 'EPSG:3857';
-        }
-        function toMapCoord(lat, lng) {
-            return ol.proj.transform([Number(lng), Number(lat)], 'EPSG:4326', getViewProj());
-        }
-        function fromMapCoord(coord) {
-            const ll = ol.proj.transform(coord, getViewProj(), 'EPSG:4326');
-            return { lng: ll[0], lat: ll[1] };
-        }
-
-        function createArrowStyleFn(color, width = 4, lineDash = undefined, arrowSpacingPx = 85) {
-            return (feature, resolution) => {
-                const geom = feature.getGeometry();
-                const styles = [
-                    new ol.style.Style({
-                        stroke: new ol.style.Stroke({ color: 'rgba(0,0,0,0.45)', width: width + 2.5, lineDash, lineCap: 'round', lineJoin: 'round' })
-                    }),
-                    new ol.style.Style({
-                        stroke: new ol.style.Stroke({ color, width, lineDash, lineCap: 'round', lineJoin: 'round' })
-                    })
-                ];
-                if (!geom || geom.getType() !== 'LineString') return styles;
-                const coords = geom.getCoordinates();
-                if (coords.length < 2) return styles;
-
-                const spacing = Math.max(arrowSpacingPx * resolution, 1);
-                let distSinceLast = spacing * 0.45;
-                const arrowSvg = encodeURIComponent(
-                    `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">` +
-                    `<path d="M3 2.5L13 8L3 13.5L6.2 8Z" fill="${color}" stroke="#06120c" stroke-width="1.3" stroke-linejoin="round"/>` +
-                    `</svg>`
-                );
-                const arrowIcon = new ol.style.Icon({
-                    src: `data:image/svg+xml;charset=utf-8,${arrowSvg}`,
-                    anchor: [0.5, 0.5],
-                    rotateWithView: true,
-                    scale: 0.95
-                });
-
-                let count = 0;
-                for (let i = 1; i < coords.length && count < 45; i++) {
-                    const p1 = coords[i - 1];
-                    const p2 = coords[i];
-                    const dx = p2[0] - p1[0];
-                    const dy = p2[1] - p1[1];
-                    const segLen = Math.hypot(dx, dy);
-                    if (segLen < 0.001) continue;
-                    const rot = -Math.atan2(dy, dx);
-                    let pos = spacing - distSinceLast;
-                    while (pos <= segLen && count < 45) {
-                        const t = pos / segLen;
-                        styles.push(new ol.style.Style({
-                            geometry: new ol.geom.Point([p1[0] + dx * t, p1[1] + dy * t]),
-                            image: new ol.style.Icon({
-                                src: arrowIcon.getSrc(),
-                                anchor: [0.5, 0.5],
-                                rotation: rot,
-                                rotateWithView: true,
-                                scale: 0.95
-                            })
-                        }));
-                        count++;
-                        pos += spacing;
-                    }
-                    distSinceLast = (distSinceLast + segLen) % spacing;
-                }
-                return styles;
-            };
-        }
-
-        function attachTileFallbackWatcher(source, layerId) {
-            source.on('tileloadend', () => { tileLoadSuccessCount++; });
-            source.on('tileloaderror', () => {
-                tileErrorCount++;
-                if (tileLoadSuccessCount === 0 && tileErrorCount >= 6 && tileErrorNotifiedFor !== layerId) {
-                    tileErrorNotifiedFor = layerId;
-                    showToast('Слой медленно отвечает — попробуйте переключить карту (Яндекс / 2ГИС / OSM)', 'warning');
-                }
-            });
-        }
-
-        function buildBaseLayers(layerId) {
-            tileErrorCount = 0;
-            tileLoadSuccessCount = 0;
-            const layers = [];
-
-            if (layerId === 'yandex_map') {
-                const src = new ol.source.XYZ({
-                    projection: 'EPSG:3395',
-                    tileGrid: yandexTileGrid,
-                    url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
-                    maxZoom: 19
-                });
-                attachTileFallbackWatcher(src, layerId);
-                layers.push(new ol.layer.Tile({ source: src }));
-            } else if (layerId === 'yandex_sat') {
-                const satSrc = new ol.source.XYZ({
-                    projection: 'EPSG:3395',
-                    tileGrid: yandexTileGrid,
-                    url: 'https://core-sat.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
-                    maxZoom: 19
-                });
-                const sklSrc = new ol.source.XYZ({
-                    projection: 'EPSG:3395',
-                    tileGrid: yandexTileGrid,
-                    url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=skl&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
-                    maxZoom: 19
-                });
-                attachTileFallbackWatcher(satSrc, layerId);
-                layers.push(new ol.layer.Tile({ source: satSrc }));
-                layers.push(new ol.layer.Tile({ source: sklSrc }));
-            } else if (layerId === 'dgis') {
-                const src = new ol.source.XYZ({
-                    projection: 'EPSG:3857',
-                    url: 'https://tile{0-3}.maps.2gis.com/tiles?x={x}&y={y}&z={z}&v=1.1',
-                    maxZoom: 18
-                });
-                attachTileFallbackWatcher(src, layerId);
-                layers.push(new ol.layer.Tile({ source: src }));
-            } else if (layerId === 'topo') {
-                const src = new ol.source.XYZ({
-                    projection: 'EPSG:3857',
-                    url: 'https://{a-c}.tile.opentopomap.org/{z}/{x}/{y}.png',
-                    maxZoom: 17
-                });
-                attachTileFallbackWatcher(src, layerId);
-                layers.push(new ol.layer.Tile({ source: src }));
-            } else if (layerId === 'satellite') {
-                const src = new ol.source.XYZ({
-                    projection: 'EPSG:3857',
-                    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                    maxZoom: 18
-                });
-                attachTileFallbackWatcher(src, layerId);
-                layers.push(new ol.layer.Tile({ source: src }));
-            } else {
-                const src = new ol.source.XYZ({
-                    projection: 'EPSG:3857',
-                    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    maxZoom: 19
-                });
-                attachTileFallbackWatcher(src, layerId);
-                layers.push(new ol.layer.Tile({ source: src }));
+        const MAP_TOOLBAR_DROPDOWNS = {
+            layer: {
+                getValue: () => state.mapLayer,
+                onSelect: (val) => setMapLayer(val),
+                accent: 'amber',
+                minWidth: 214,
+                items: [
+                    { value: 'yandex_map', icon: '🗺', label: 'Яндекс Схема' },
+                    { value: 'yandex_sat', icon: '🛰', label: 'Яндекс Спутник' },
+                    { value: 'dgis', icon: '🏙', label: '2ГИС Карта' },
+                    { value: 'topo', icon: '⛰', label: 'Topo (AlpineQuest)' },
+                    { value: 'satellite', icon: '🌍', label: 'Спутник (Esri)' },
+                    { value: 'osm', icon: '🧭', label: 'OSM' }
+                ]
+            },
+            status: {
+                getValue: () => state.statusFilter,
+                onSelect: (val) => setStatusFilter(val),
+                accent: 'emerald',
+                minWidth: 184,
+                items: [
+                    { value: 'all', label: 'Все статусы' },
+                    { value: 'free', dotClass: 'bg-emerald-400', label: 'Свободна' },
+                    { value: 'taken', dotClass: 'bg-amber-400', label: 'На руках' },
+                    { value: 'review', dotClass: 'bg-sky-400', label: 'Проверка' }
+                ]
+            },
+            class: {
+                getValue: () => state.classFilter,
+                onSelect: (val) => setClassFilter(val),
+                accent: 'emerald',
+                minWidth: 208,
+                items: [
+                    { value: 'all', icon: '🚙', label: 'Все классы' },
+                    { value: 'Стандарт', label: 'Стандарт' },
+                    { value: 'Стандарт +', label: 'Стандарт +' },
+                    { value: 'Модернизированный', label: 'Модернизированный' },
+                    { value: 'Абсолютный', label: 'Абсолютный' },
+                    { value: 'Мотоциклы', icon: '🏍', label: 'Мотоциклы' },
+                    { value: 'Квадроциклы', icon: '🛞', label: 'Квадроциклы' }
+                ]
             }
-            return layers;
+        };
+
+        function formatDropdownItemLead(item) {
+            if (item.dotClass) return `<span class="w-2.5 h-2.5 rounded-full ${item.dotClass} shrink-0"></span>`;
+            if (item.icon) return `<span class="leading-none shrink-0">${item.icon}</span>`;
+            return '';
         }
 
-        function redrawGameZone() {
-            if (!gameZoneLayer || !window.ol) return;
-            const src = gameZoneLayer.getSource();
-            src.clear();
-            const ring = GAME_ZONE_BOUNDS.map(p => toMapCoord(p[0], p[1]));
-            ring.push(ring[0]);
-            const f = new ol.Feature({ geometry: new ol.geom.Polygon([ring]) });
-            f.setStyle(new ol.style.Style({
-                stroke: new ol.style.Stroke({ color: '#f59e0b', width: 2, lineDash: [8, 8] }),
-                fill: new ol.style.Fill({ color: 'rgba(245, 158, 11, 0.035)' })
-            }));
-            src.addFeature(f);
+        function syncMapToolbarLabels() {
+            Object.entries(MAP_TOOLBAR_DROPDOWNS).forEach(([key, cfg]) => {
+                const lbl = document.getElementById('map-dd-label-' + key);
+                if (!lbl) return;
+                const val = cfg.getValue();
+                const item = cfg.items.find(i => i.value === val) || cfg.items[0];
+                lbl.innerHTML = `${formatDropdownItemLead(item)}<span>${escapeHtml(item.label)}</span>`;
+            });
+            updateToolbarScrollFades();
         }
 
-        function clearOverlayList(list) {
-            if (!map || !Array.isArray(list)) return [];
-            list.forEach(ov => map.removeOverlay(ov));
-            return [];
-        }
-
-        function closeMapPopup() {
-            if (activePopupOverlay && map) {
-                map.removeOverlay(activePopupOverlay);
-                activePopupOverlay = null;
+        function toggleMapDropdown(key, btnEl) {
+            if (suppressNextToolbarClick) {
+                suppressNextToolbarClick = false;
+                return;
             }
+            if (activeMapDropdown === key) {
+                closeMapDropdown();
+                return;
+            }
+            openMapDropdown(key, btnEl);
         }
 
-        function openMapPopup(lat, lng, html, offsetY = -20) {
+        function openMapDropdown(key, btnEl) {
+            const cfg = MAP_TOOLBAR_DROPDOWNS[key];
+            const panel = document.getElementById('map-dd-panel');
+            if (!cfg || !panel || !btnEl) return;
+
+            clearTimeout(ddCloseTimer);
+            activeMapDropdown = key;
+            const track = document.getElementById('map-toolbar-scroll');
+            ddOpenedScrollLeft = track ? track.scrollLeft : 0;
+
+            document.querySelectorAll('[data-dd-trigger]').forEach(el => {
+                const isThis = el.dataset.ddTrigger === key;
+                el.classList.toggle('is-open', isThis);
+                el.setAttribute('aria-expanded', isThis ? 'true' : 'false');
+            });
+
+            const curVal = cfg.getValue();
+            const activeCls = cfg.accent === 'amber' ? 'is-active-amber' : 'is-active';
+            const checkColor = cfg.accent === 'amber' ? 'text-amber-300' : 'text-emerald-300';
+
+            panel.innerHTML = cfg.items.map((item, idx) => {
+                const isAct = item.value === curVal;
+                return `<button type="button" role="option" aria-selected="${isAct ? 'true' : 'false'}" onclick="selectMapDropdownItem('${key}', '${escapeJsAttr(item.value)}')" style="animation-delay:${idx * 22}ms" class="map-dd-option ${isAct ? activeCls : ''}">
+                    <span class="flex items-center gap-2.5 min-w-0 truncate">${formatDropdownItemLead(item)}<span class="truncate">${escapeHtml(item.label)}</span></span>
+                    ${isAct ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 ${checkColor} shrink-0">${SVG_ICONS.check}</svg>` : ''}
+                </button>`;
+            }).join('');
+
+            const rect = btnEl.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const panelWidth = Math.min(Math.max(cfg.minWidth, rect.width), vw - 24);
+            let left = rect.left;
+            if (left + panelWidth > vw - 12) left = vw - panelWidth - 12;
+            if (left < 12) left = 12;
+            const top = rect.bottom + 8;
+            const maxH = Math.max(160, window.innerHeight - top - 92);
+            const originX = Math.max(18, Math.min(panelWidth - 18, (rect.left + rect.width / 2) - left));
+
+            panel.style.width = `${panelWidth}px`;
+            panel.style.left = `${Math.round(left)}px`;
+            panel.style.top = `${Math.round(top)}px`;
+            panel.style.maxHeight = `${Math.round(maxH)}px`;
+            panel.style.transformOrigin = `${Math.round(originX)}px top`;
+
+            panel.classList.remove('hidden', 'is-closing', 'is-opening');
+            void panel.offsetWidth;
+            panel.classList.add('is-opening');
+        }
+
+        function selectMapDropdownItem(key, val) {
+            const cfg = MAP_TOOLBAR_DROPDOWNS[key];
+            if (!cfg) return;
+            cfg.onSelect(val);
+            closeMapDropdown();
+        }
+
+        function closeMapDropdown(immediate = false) {
+            const panel = document.getElementById('map-dd-panel');
+            document.querySelectorAll('[data-dd-trigger]').forEach(el => {
+                el.classList.remove('is-open');
+                el.setAttribute('aria-expanded', 'false');
+            });
+            activeMapDropdown = null;
+            if (!panel || panel.classList.contains('hidden')) return;
+            clearTimeout(ddCloseTimer);
+            if (immediate) {
+                panel.classList.add('hidden');
+                panel.classList.remove('is-opening', 'is-closing');
+                return;
+            }
+            panel.classList.remove('is-opening');
+            panel.classList.add('is-closing');
+            ddCloseTimer = setTimeout(() => {
+                panel.classList.add('hidden');
+                panel.classList.remove('is-closing');
+            }, 170);
+        }
+
+        function updateToolbarScrollFades() {
+            const track = document.getElementById('map-toolbar-scroll');
+            if (!track) return;
+            const canLeft = track.scrollLeft > 4;
+            const canRight = track.scrollLeft + track.clientWidth < track.scrollWidth - 4;
+            track.classList.toggle('fade-left', canLeft);
+            track.classList.toggle('fade-right', canRight);
+        }
+
+        function initMapToolbarControls() {
+            const track = document.getElementById('map-toolbar-scroll');
+            if (!track) return;
+
+            track.addEventListener('scroll', () => {
+                updateToolbarScrollFades();
+                if (activeMapDropdown && Math.abs(track.scrollLeft - ddOpenedScrollLeft) > 8) {
+                    closeMapDropdown();
+                }
+            }, { passive: true });
+
+            // Прокрутка колесиком мыши на ПК по горизонтали
+            track.addEventListener('wheel', (ev) => {
+                if (track.scrollWidth <= track.clientWidth) return;
+                if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+                    ev.preventDefault();
+                    track.scrollLeft += ev.deltaY;
+                }
+            }, { passive: false });
+
+            // Плавное перетаскивание мышью на ПК (на телефоне работает нативный pan-x свайп)
+            let isMouseDown = false;
+            let startX = 0;
+            let startScroll = 0;
+            let moved = false;
+
+            track.addEventListener('pointerdown', (ev) => {
+                if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+                isMouseDown = true;
+                moved = false;
+                startX = ev.clientX;
+                startScroll = track.scrollLeft;
+                suppressNextToolbarClick = false;
+            });
+            window.addEventListener('pointermove', (ev) => {
+                if (!isMouseDown) return;
+                const dx = ev.clientX - startX;
+                if (Math.abs(dx) > 5) {
+                    moved = true;
+                    track.classList.add('is-dragging');
+                    track.scrollLeft = startScroll - dx;
+                }
+            });
+            window.addEventListener('pointerup', () => {
+                if (!isMouseDown) return;
+                isMouseDown = false;
+                track.classList.remove('is-dragging');
+                if (moved) {
+                    suppressNextToolbarClick = true;
+                    setTimeout(() => { suppressNextToolbarClick = false; }, 60);
+                }
+            });
+
+            document.addEventListener('pointerdown', (ev) => {
+                if (!activeMapDropdown) return;
+                if (ev.target?.closest?.('#map-dd-panel, [data-dd-trigger]')) return;
+                closeMapDropdown();
+            });
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape' && activeMapDropdown) closeMapDropdown();
+            });
+            window.addEventListener('resize', () => {
+                updateToolbarScrollFades();
+                if (activeMapDropdown) closeMapDropdown(true);
+            });
+
+            updateToolbarScrollFades();
+            setTimeout(updateToolbarScrollFades, 250);
+        }
+
+        function setMapLayer(layerId) {
+            state.mapLayer = layerId;
+            syncMapToolbarLabels();
             if (!map || !window.ol) return;
             closeMapPopup();
             const wrap = document.createElement('div');
@@ -3768,8 +3777,8 @@
             map.updateSize();
         }
 
-        function setStatusFilter(val) { state.statusFilter = val; renderTagMarkers(); }
-        function setClassFilter(val) { state.classFilter = val; renderTagMarkers(); }
+        function setStatusFilter(val) { state.statusFilter = val; syncMapToolbarLabels(); renderTagMarkers(); }
+        function setClassFilter(val) { state.classFilter = val; syncMapToolbarLabels(); renderTagMarkers(); }
 
         function flyToLatLng(lat, lng, zoom = 14) {
             if (!map || !window.ol) return;
@@ -3959,8 +3968,8 @@
             if (tag.status === 'free') {
                 actionBox.classList.remove('hidden');
                 placeFields.classList.add('hidden');
-                if (dropzone) dropzone.className = 'flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-black/25 hover:bg-white/10 border border-dashed border-emerald-400/40 text-emerald-200 text-xs font-semibold cursor-pointer transition';
-                if (photoLbl) photoLbl.textContent = 'Прикрепить фото (необязательно)';
+                if (dropzone) dropzone.className = 'flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 border-2 border-dashed border-emerald-400/75 text-emerald-200 text-xs font-extrabold cursor-pointer transition';
+                if (photoLbl) photoLbl.textContent = 'Прикрепить фото взятой точки (обязательно) *';
                 submitBtn.textContent = 'Взять метку (+50 очков)';
                 submitBtn.className = 'w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg transition';
             } else if (tag.status === 'taken' && state.crew && tag.holder === state.crew.nick) {
@@ -4002,6 +4011,13 @@
                 const prev = document.getElementById('tag-action-photo-preview');
                 prev.src = dataUrl; prev.classList.remove('hidden');
                 document.getElementById('tag-photo-label').textContent = 'Фото выбрано (нажмите для замены)';
+                const dz = document.getElementById('tag-photo-dropzone');
+                if (dz) {
+                    dz.classList.remove('border-red-400', 'text-red-200', 'animate-shake');
+                    const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId));
+                    if (tag && tag.status === 'taken') dz.classList.add('border-amber-400/75', 'text-amber-200');
+                    else dz.classList.add('border-emerald-400/75', 'text-emerald-200');
+                }
             } catch (err) { showToast('Не удалось обработать фото', 'error'); }
         }
 
@@ -4017,9 +4033,16 @@
                     showToast(`Сначала установите флажок #${held.number}!`, 'warning');
                     return;
                 }
+                if (!state.pendingTagPhotoFile) {
+                    const dz = document.getElementById('tag-photo-dropzone');
+                    if (dz) { dz.classList.remove('animate-shake'); void dz.offsetWidth; dz.classList.add('animate-shake', 'border-red-400', 'text-red-200'); }
+                    showToast('Прикрепите фото со взятой точкой — это обязательно!', 'warning');
+                    return;
+                }
                 if (submitBtn) submitBtn.disabled = true;
                 try {
-                    if (state.pendingTagPhotoFile) tag.photo = await uploadImageToStorage(state.pendingTagPhotoFile, 'tags', 900);
+                    const uploadedUrl = await uploadImageToStorage(state.pendingTagPhotoFile, 'tags', 900);
+                    tag.photo = uploadedUrl;
                     tag.status = 'taken';
                     tag.holder = state.crew.nick;
                     tag.updatedAt = Date.now();
@@ -6194,6 +6217,8 @@
         window.addEventListener('DOMContentLoaded', () => {
             safeCreateIcons();
             loadLocalState();
+            syncMapToolbarLabels();
+            initMapToolbarControls();
             updateChatPushUI();
             renderAllUi();
             if (!state.crew) openAuthModal(); else closeAuthModal();
