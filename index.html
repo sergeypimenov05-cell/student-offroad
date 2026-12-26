@@ -214,18 +214,37 @@
         }
 
         /* Всплывающее окно на карте OpenLayers */
+        @keyframes popupPopIn {
+            0% { opacity: 0; transform: translateY(10px) scale(0.90); }
+            65% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
         .ol-popup-card {
-            background: rgba(9, 24, 17, 0.92);
+            background: rgba(6, 18, 12, 0.94);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(52, 211, 153, 0.35);
+            border: 1.5px solid rgba(52, 211, 153, 0.55);
             border-radius: 18px;
-            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.60);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.45);
             color: #ecfdf5;
             min-width: 215px;
             max-width: 280px;
             padding: 12px;
             position: relative;
+            transform-origin: bottom center;
+            animation: popupPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ol-popup-card::after {
+            content: '';
+            position: absolute;
+            bottom: -7px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 12px;
+            height: 12px;
+            background: rgba(6, 18, 12, 0.94);
+            border-right: 1.5px solid rgba(52, 211, 153, 0.55);
+            border-bottom: 1.5px solid rgba(52, 211, 153, 0.55);
         }
         .ol-popup-card::after {
             content: '';
@@ -1647,9 +1666,13 @@
         let recTrackSource = null;
         let routeSource = null;
         let userSource = null;
+        let animSource = null;
         let activePopupOverlay = null;
         let currentProjectionCode = 'EPSG:3395';
         let activeDropdownKey = null;
+        let mapAnimFrameId = null;
+        let activeMapAnimations = [];
+        let markerPressAnimTimer = null;
 
         let gpsWatchId = null;
         let shareLocWatchId = null;
@@ -1660,6 +1683,7 @@
         let confirmCallback = null;
         let lastChatCount = 0;
         let routeRequestToken = 0;
+        let routeGeoToken = 0;
         let tagPrevMap = {};
         let pendingSetupPlayer = null;
         let pendingForgotPlayer = null;
@@ -1669,12 +1693,7 @@
         const pendingCommentPhotos = {};
         const trackCommentDrafts = {};
         const flagIconCache = {};
-
-        const state = {
-            activeTab: 'map',
-            authMode: 'login',
-            mapLayer: 'yandex_map',
-            statusFilter: 'all',
+        const friendRetryTs = new Map();
             classFilter: 'all',
             tracksFilter: 'all',
             ratingFilter: 'all',
@@ -2178,17 +2197,47 @@
 
                 const savedTags = JSON.parse(localStorage.getItem(STORAGE_KEYS.tags) || localStorage.getItem('so_tags_v4') || 'null');
                 state.tags = Array.isArray(savedTags) && savedTags.length ? savedTags.map(normalizeTag) : SEED_TAGS.map(t => ({ ...t }));
-                const savedSos = JSON.parse(localStorage.getItem(STORAGE_KEYS.sos) || '[]');
+                const savedSos = JSON.parse(localStorage.getItem(STORAGE_KEYS.sos) || localStorage.getItem('so_sos_v4') || '[]');
                 state.sos = Array.isArray(savedSos) ? savedSos : [];
-                const savedTracks = JSON.parse(localStorage.getItem(STORAGE_KEYS.tracks) || '[]');
+                const savedTracks = JSON.parse(localStorage.getItem(STORAGE_KEYS.tracks) || localStorage.getItem('so_tracks_v4') || '[]');
                 state.tracks = Array.isArray(savedTracks) ? savedTracks.map(normalizeTrack) : [];
-                const savedChat = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat) || '[]');
+                const savedChat = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat) || localStorage.getItem('so_chat_v4') || '[]');
                 state.chat = Array.isArray(savedChat) ? savedChat : [];
-                const savedPlayers = JSON.parse(localStorage.getItem(STORAGE_KEYS.players) || '[]');
-                state.players = Array.isArray(savedPlayers) ? savedPlayers.map(normalizePlayer) : [];
-                const savedFriends = JSON.parse(localStorage.getItem(STORAGE_KEYS.friends) || '[]');
-                state.friends = Array.isArray(savedFriends) ? savedFriends : [];
-                const savedFavs = JSON.parse(localStorage.getItem(STORAGE_KEYS.favorites) || '[]');
+
+                // Объединяем игроков из v5 и старого кэша v4, чтобы не терялись профили друзей
+                const curPlayersRaw = JSON.parse(localStorage.getItem(STORAGE_KEYS.players) || '[]');
+                const oldPlayersRaw = JSON.parse(localStorage.getItem('so_players_v4') || '[]');
+                const mergedPlayers = [
+                    ...(Array.isArray(oldPlayersRaw) ? oldPlayersRaw : []),
+                    ...(Array.isArray(curPlayersRaw) ? curPlayersRaw : [])
+                ].map(normalizePlayer);
+                state.players = mergedPlayers;
+
+                // Восстановление друзей из v4 / старых ключей с разовой пометкой на досинхронизацию
+                const curFriendsRaw = JSON.parse(localStorage.getItem(STORAGE_KEYS.friends) || '[]');
+                const curFriends = Array.isArray(curFriendsRaw) ? curFriendsRaw.map(normalizeFriendship).filter(Boolean) : [];
+                const migratedFlag = localStorage.getItem('so_friends_migrated_v5') === '1';
+                let recoveredFriends = [];
+                if (!migratedFlag) {
+                    const v4FriendsRaw = JSON.parse(localStorage.getItem('so_friends_v4') || '[]');
+                    const legacyFriendsRaw = JSON.parse(localStorage.getItem('so_friends') || '[]');
+                    const curPairs = new Set(curFriends.map(r => friendshipPairKey(r.user_a, r.user_b)));
+                    recoveredFriends = [
+                        ...(Array.isArray(v4FriendsRaw) ? v4FriendsRaw : []),
+                        ...(Array.isArray(legacyFriendsRaw) ? legacyFriendsRaw : [])
+                    ].map(normalizeFriendship).filter(f => {
+                        if (!f) return false;
+                        if (!curPairs.has(friendshipPairKey(f.user_a, f.user_b))) {
+                            f._localPending = true;
+                            return true;
+                        }
+                        return false;
+                    });
+                    localStorage.setItem('so_friends_migrated_v5', '1');
+                }
+                state.friends = mergeFriendshipsList(curFriends, recoveredFriends);
+
+                const savedFavs = JSON.parse(localStorage.getItem(STORAGE_KEYS.favorites) || localStorage.getItem('so_fav_tracks_v4') || '[]');
                 state.favoriteTrackIds = Array.isArray(savedFavs) ? savedFavs.map(String) : [];
 
                 const pushPref = localStorage.getItem(STORAGE_KEYS.chatPush);
@@ -2240,12 +2289,48 @@
             state.sos = (state.sos || []).filter(s => s && parseTs(s.createdAt || s.created_at) > cutoff);
         }
 
-        function normalizeTagSnapshot(raw) {
-            if (!raw) return null;
-            let obj = raw;
-            if (typeof obj === 'string') {
-                try { obj = JSON.parse(obj); } catch (e) { return null; }
-            }
+        // Нормализация и объединение записей о дружбе (поддержка разных имён колонок и миграции)
+        function normalizeFriendship(row) {
+            if (!row || typeof row !== 'object') return null;
+            const user_a = String(row.user_a ?? row.from_uid ?? row.sender_uid ?? row.requester_uid ?? row.user1 ?? '').trim();
+            const user_b = String(row.user_b ?? row.to_uid ?? row.receiver_uid ?? row.addressee_uid ?? row.user2 ?? '').trim();
+            if (!user_a || !user_b || user_a === user_b) return null;
+            const rawSt = String(row.status || 'pending').trim().toLowerCase();
+            const status = (rawSt === 'accepted' || rawSt === 'friends' || rawSt === 'friend' || rawSt === 'принято') ? 'accepted' : 'pending';
+            return {
+                id: row.id ?? generateNumericId(),
+                user_a,
+                user_b,
+                status,
+                created_at: parseTs(row.created_at ?? row.createdAt),
+                _localPending: Boolean(row._localPending)
+            };
+        }
+
+        function friendshipPairKey(a, b) {
+            const sa = String(a || '').trim();
+            const sb = String(b || '').trim();
+            return sa < sb ? `${sa}|${sb}` : `${sb}|${sa}`;
+        }
+
+        function mergeFriendshipsList(baseList, extraList) {
+            const byPair = new Map();
+            [...(baseList || []), ...(extraList || [])].forEach(raw => {
+                const f = normalizeFriendship(raw);
+                if (!f) return;
+                const key = friendshipPairKey(f.user_a, f.user_b);
+                const prev = byPair.get(key);
+                if (!prev) {
+                    byPair.set(key, f);
+                } else {
+                    const keepStatus = (prev.status === 'accepted' || f.status === 'accepted') ? 'accepted' : 'pending';
+                    const keepPending = Boolean(prev._localPending && f._localPending);
+                    const newer = f.created_at >= prev.created_at ? f : prev;
+                    byPair.set(key, { ...newer, status: keepStatus, _localPending: keepPending });
+                }
+            });
+            return Array.from(byPair.values());
+        }
             if (!obj || typeof obj !== 'object') return null;
             const lat = parseCoord(obj.lat);
             const lng = parseCoord(obj.lng);
@@ -2585,7 +2670,55 @@
                 }
 
                 if (!friendsRes.error && Array.isArray(friendsRes.data)) {
-                    state.friends = friendsRes.data;
+                    const remoteRows = friendsRes.data.map(normalizeFriendship).filter(Boolean);
+                    const pendingMap = new Map();
+                    (state.friends || []).map(normalizeFriendship).forEach(f => {
+                        if (f && f._localPending) pendingMap.set(friendshipPairKey(f.user_a, f.user_b), f);
+                    });
+
+                    const mergedMap = new Map();
+                    const pendingToRetry = [];
+                    remoteRows.forEach(r => {
+                        const key = friendshipPairKey(r.user_a, r.user_b);
+                        const loc = pendingMap.get(key);
+                        if (loc) {
+                            pendingMap.delete(key);
+                            if (loc.status === 'accepted' && r.status === 'pending') {
+                                const upd = { ...r, status: 'accepted', _localPending: true };
+                                mergedMap.set(key, upd);
+                                pendingToRetry.push({ mode: 'update', row: upd });
+                                return;
+                            }
+                        }
+                        mergedMap.set(key, { ...r, _localPending: false });
+                    });
+
+                    pendingMap.forEach((loc, key) => {
+                        mergedMap.set(key, loc);
+                        pendingToRetry.push({ mode: 'upsert', row: loc });
+                    });
+
+                    state.friends = Array.from(mergedMap.values());
+
+                    // Аккуратная досинхронизация локальных/восстановленных заявок без спама запросов
+                    const nowTs = Date.now();
+                    pendingToRetry.forEach(async ({ mode, row }) => {
+                        const key = friendshipPairKey(row.user_a, row.user_b);
+                        if (nowTs - (friendRetryTs.get(key) || 0) < 30000) return;
+                        friendRetryTs.set(key, nowTs);
+                        const payload = mode === 'update'
+                            ? { id: row.id, status: row.status }
+                            : { id: row.id, user_a: row.user_a, user_b: row.user_b, status: row.status, created_at: row.created_at };
+                        const res = await safeSupabaseWrite('friendships', payload, mode, 'id');
+                        if (res.ok) {
+                            const cur = state.friends.find(x => friendshipPairKey(x.user_a, x.user_b) === key);
+                            if (cur) {
+                                if (res.data && res.data.id !== undefined) cur.id = res.data.id;
+                                cur._localPending = false;
+                                saveLocalState();
+                            }
+                        }
+                    });
                 }
 
                 saveLocalState();
@@ -3316,22 +3449,26 @@
         function getFlagIconStyle(status, number) {
             const key = `${status}:${number}`;
             if (!flagIconCache[key]) {
-                const colors = status === 'taken' ? ['#fbbf24', '#d97706', '#271502']
-                             : status === 'review' ? ['#38bdf8', '#0284c7', '#021d2d']
-                             : ['#34d399', '#059669', '#022c22'];
+                // Высококонтрастная палитра (хорошо видна и на светлой схеме, и на тёмном спутнике)
+                const colors = status === 'taken' ? ['#ffb300', '#cc7a00', '#1a0b00']
+                             : status === 'review' ? ['#29c4ff', '#0284c7', '#021324']
+                             : ['#00e676', '#009e4f', '#021e10'];
                 const label = escapeHtml(String(number));
-                const fs = label.length >= 3 ? 11 : 13;
-                const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="42" height="44" viewBox="0 0 42 44">` +
-                    `<line x1="7" y1="4" x2="7" y2="41" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>` +
-                    `<circle cx="7" cy="41" r="2.2" fill="#06120c" stroke="#f8fafc" stroke-width="1.2"/>` +
-                    `<path d="M7 5 H39 L33 15 L39 25 H7 Z" fill="${colors[0]}" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>` +
-                    `<path d="M7 18 H34.8 L39 25 H7 Z" fill="${colors[1]}" opacity="0.55"/>` +
-                    `<text x="21" y="19.5" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="${fs}" font-weight="900" fill="${colors[2]}">${label}</text>` +
+                const fs = label.length >= 3 ? 11.5 : label.length === 2 ? 13.5 : 14.5;
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="48" viewBox="0 0 46 48">` +
+                    `<ellipse cx="9" cy="44" rx="5.5" ry="2.4" fill="rgba(0,0,0,0.52)"/>` +
+                    `<line x1="9" y1="4.5" x2="9" y2="44" stroke="#03110b" stroke-width="6.5" stroke-linecap="round"/>` +
+                    `<line x1="9" y1="4.5" x2="9" y2="44" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>` +
+                    `<circle cx="9" cy="4.5" r="2.6" fill="#ffffff" stroke="#03110b" stroke-width="1.4"/>` +
+                    `<path d="M9 6 H42.5 L35.5 16.5 L42.5 27 H9 Z" fill="none" stroke="#03110b" stroke-width="5.2" stroke-linejoin="round"/>` +
+                    `<path d="M9 6 H42.5 L35.5 16.5 L42.5 27 H9 Z" fill="${colors[0]}" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>` +
+                    `<path d="M9 19 H37.1 L42.5 27 H9 Z" fill="${colors[1]}" opacity="0.52"/>` +
+                    `<text x="23.5" y="21.2" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="${fs}" font-weight="900" fill="${colors[2]}">${label}</text>` +
                     `</svg>`;
                 flagIconCache[key] = new ol.style.Style({
                     image: new ol.style.Icon({
                         src: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg),
-                        anchor: [7 / 42, 41 / 44],
+                        anchor: [9 / 46, 44 / 48],
                         scale: 1
                     })
                 });
@@ -3339,12 +3476,70 @@
             return flagIconCache[key];
         }
 
+        function getSosIconStyle() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">` +
+                `<circle cx="22" cy="23.5" r="18" fill="rgba(0,0,0,0.48)"/>` +
+                `<circle cx="22" cy="22" r="17" fill="#ef1726" stroke="#180204" stroke-width="4.5"/>` +
+                `<circle cx="22" cy="22" r="15.2" fill="none" stroke="#ffffff" stroke-width="2.8"/>` +
+                `<text x="22" y="26" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" fill="#ffffff" stroke="#3b0206" stroke-width="0.6" paint-order="stroke fill">SOS</text>` +
+                `</svg>`;
+            return new ol.style.Style({
+                image: new ol.style.Icon({
+                    src: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg),
+                    anchor: [0.5, 0.5],
+                    scale: 1
+                })
+            });
+        }
+
+        function getWaypointIconStyle(hasPhoto) {
+            const inner = hasPhoto
+                ? `<path d="M12.5 13h2l1.2-1.8h2.6l1.2 1.8h2a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-9a1.2 1.2 0 0 1-1.2-1.2v-6.1A1.2 1.2 0 0 1 12.5 13z" fill="#ffffff" stroke="#1a0900" stroke-width="0.9"/><circle cx="17" cy="17.2" r="2.2" fill="#f97316" stroke="#1a0900" stroke-width="0.8"/>`
+                : `<path d="M11.5 12.5h11a1.2 1.2 0 0 1 1.2 1.2v5.8a1.2 1.2 0 0 1-1.2 1.2H15l-3.5 2.5v-2.5a1.2 1.2 0 0 1-1.2-1.2v-5.8a1.2 1.2 0 0 1 1.2-1.2z" fill="#ffffff" stroke="#1a0900" stroke-width="0.9"/>`;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">` +
+                `<circle cx="17" cy="18.5" r="14" fill="rgba(0,0,0,0.45)"/>` +
+                `<circle cx="17" cy="17" r="13.2" fill="#f97316" stroke="#180800" stroke-width="4"/>` +
+                `<circle cx="17" cy="17" r="11.9" fill="none" stroke="#ffffff" stroke-width="2.4"/>` +
+                inner +
+                `</svg>`;
+            return new ol.style.Style({
+                image: new ol.style.Icon({
+                    src: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg),
+                    anchor: [0.5, 0.5],
+                    scale: 1
+                })
+            });
+        }
+
+        function createEndpointStyle(label, fillColor, textColor = '#ffffff') {
+            return [
+                new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: 12.5,
+                        fill: new ol.style.Fill({ color: 'rgba(2, 10, 6, 0.90)' })
+                    })
+                }),
+                new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: 9.8,
+                        fill: new ol.style.Fill({ color: fillColor }),
+                        stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.5 })
+                    }),
+                    text: new ol.style.Text({
+                        text: label,
+                        font: '900 10px Inter, Arial, sans-serif',
+                        fill: new ol.style.Fill({ color: textColor })
+                    })
+                })
+            ];
+        }
+
         function createArrowStylesForLine(geometry, resolution, color = '#ffffff') {
             const styles = [];
             if (!geometry || geometry.getType() !== 'LineString') return styles;
-            const minPixelStep = 95;
-            let distSinceLast = 45 * resolution;
-            const arrowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M2 2 L12 7 L2 12 L4.8 7 Z" fill="${color}" stroke="#06120c" stroke-width="1"/></svg>`;
+            const minPixelStep = 90;
+            let distSinceLast = 42 * resolution;
+            const arrowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M2.5 2.5 L15.5 9 L2.5 15.5 L6 9 Z" fill="${color}" stroke="#03100b" stroke-width="2" stroke-linejoin="round"/></svg>`;
             const arrowSrc = 'data:image/svg+xml;utf8,' + encodeURIComponent(arrowSvg);
 
             geometry.forEachSegment((start, end) => {
@@ -3364,7 +3559,7 @@
                             rotateWithView: true,
                             rotation: rot,
                             anchor: [0.5, 0.5],
-                            scale: 0.95
+                            scale: 1
                         })
                     }));
                 }
@@ -3459,6 +3654,7 @@
             recTrackSource = new ol.source.Vector();
             routeSource = new ol.source.Vector();
             userSource = new ol.source.Vector();
+            animSource = new ol.source.Vector();
 
             const layers = [baseLayer];
             if (baseOverlayLayer) layers.push(baseOverlayLayer);
@@ -3466,14 +3662,20 @@
             layers.push(
                 new ol.layer.Vector({
                     source: gameZoneSource,
-                    style: new ol.style.Style({
-                        stroke: new ol.style.Stroke({ color: 'rgba(245, 158, 11, 0.85)', width: 2, lineDash: [8, 8] }),
-                        fill: new ol.style.Fill({ color: 'rgba(245, 158, 11, 0.03)' })
-                    })
+                    style: [
+                        new ol.style.Style({
+                            stroke: new ol.style.Stroke({ color: 'rgba(2, 10, 6, 0.65)', width: 4.5, lineDash: [9, 8] })
+                        }),
+                        new ol.style.Style({
+                            stroke: new ol.style.Stroke({ color: '#fbbf24', width: 2.5, lineDash: [9, 8] }),
+                            fill: new ol.style.Fill({ color: 'rgba(245, 158, 11, 0.04)' })
+                        })
+                    ]
                 }),
                 new ol.layer.Vector({ source: routeSource }),
                 new ol.layer.Vector({ source: activeTrackSource }),
                 new ol.layer.Vector({ source: recTrackSource }),
+                new ol.layer.Vector({ source: animSource }),
                 new ol.layer.Vector({ source: tagsSource }),
                 new ol.layer.Vector({ source: friendsSource }),
                 new ol.layer.Vector({ source: sosSource }),
@@ -3497,6 +3699,18 @@
 
             map.on('movestart', () => closeMapDropdown());
 
+            // Курсор-указатель при наведении на любую интерактивную метку на ПК
+            map.on('pointermove', (evt) => {
+                if (evt.dragging) return;
+                const hit = map.forEachFeatureAtPixel(evt.pixel, (f) => {
+                    const k = f.get('kind');
+                    return (k === 'tag' || k === 'popup' || k === 'route_alt') ? f : null;
+                }, { hitTolerance: 8 });
+                map.getTargetElement().style.cursor = state.pickingWaypointOnMap
+                    ? 'crosshair'
+                    : (hit ? 'pointer' : '');
+            });
+
             map.on('singleclick', (evt) => {
                 closeMapDropdown();
                 if (state.pickingWaypointOnMap && state.activeTrackId) {
@@ -3516,10 +3730,17 @@
                 const kind = hit.get('kind');
                 if (kind === 'tag') {
                     closeMapPopup();
-                    openTagDetailModal(hit.get('id'));
+                    const tagObj = state.tags.find(t => String(t.id) === String(hit.get('id')));
+                    const rColor = tagObj?.status === 'taken' ? '#ffb300' : tagObj?.status === 'review' ? '#29c4ff' : '#00e676';
+                    triggerMapMarkerAnimation(hit, hit.getGeometry().getCoordinates(), rColor, 540);
+                    clearTimeout(markerPressAnimTimer);
+                    const targetId = hit.get('id');
+                    markerPressAnimTimer = setTimeout(() => openTagDetailModal(targetId), 145);
                 } else if (kind === 'route_alt') {
+                    triggerMapMarkerAnimation(null, evt.coordinate, '#00e676', 440);
                     selectRouteAlternative(hit.get('altIndex'));
                 } else if (kind === 'popup') {
+                    triggerMapMarkerAnimation(hit, hit.getGeometry().getCoordinates(), hit.get('animColor') || '#38bdf8', 540);
                     openMapPopup(hit.getGeometry().getCoordinates(), hit.get('html'));
                 } else {
                     closeMapPopup();
@@ -3589,6 +3810,140 @@
             activePopupOverlay = null;
         }
 
+        // ==================== ПЛАВНЫЕ АНИМАЦИИ НАЖАТИЯ НА МЕТКИ КАРТЫ ====================
+        function hexToRgba(hex, alpha) {
+            const clean = String(hex || '#10b981').replace('#', '');
+            const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+            const num = parseInt(full, 16);
+            if (!Number.isFinite(num)) return `rgba(16, 185, 129, ${alpha})`;
+            return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+        }
+
+        function getBounceScale(t) {
+            if (t <= 0 || t >= 1) return 1;
+            if (t < 0.22) {
+                const u = t / 0.22;
+                return 1 + 0.36 * (1 - Math.pow(1 - u, 3));
+            }
+            if (t < 0.50) {
+                const u = (t - 0.22) / 0.28;
+                return 1.36 - 0.44 * (u * u * (3 - 2 * u));
+            }
+            if (t < 0.76) {
+                const u = (t - 0.50) / 0.26;
+                return 0.92 + 0.16 * (u * u * (3 - 2 * u));
+            }
+            const u = (t - 0.76) / 0.24;
+            return 1.08 - 0.08 * (u * u * (3 - 2 * u));
+        }
+
+        function scaleOlStyle(styleObj, scale) {
+            if (!styleObj) return null;
+            const list = Array.isArray(styleObj) ? styleObj : [styleObj];
+            return list.map(st => {
+                const cloned = st.clone();
+                const img = cloned.getImage();
+                if (img) {
+                    if (typeof img.getRadius === 'function' && typeof img.setRadius === 'function') {
+                        img.setRadius(img.getRadius() * scale);
+                    } else if (typeof img.getScale === 'function' && typeof img.setScale === 'function') {
+                        const base = img.getScale();
+                        const cur = typeof base === 'number' ? base : (Array.isArray(base) ? base[0] : 1);
+                        img.setScale(cur * scale);
+                    }
+                }
+                const txt = cloned.getText();
+                if (txt) {
+                    const baseOffY = txt.getOffsetY() || 0;
+                    if (baseOffY !== 0) txt.setOffsetY(baseOffY * (1 + (scale - 1) * 0.45));
+                    const baseTxtScale = txt.getScale();
+                    const ts = typeof baseTxtScale === 'number' ? baseTxtScale : 1;
+                    txt.setScale(ts * (1 + (scale - 1) * 0.32));
+                }
+                return cloned;
+            });
+        }
+
+        function stopAllMapAnimations() {
+            if (mapAnimFrameId) { cancelAnimationFrame(mapAnimFrameId); mapAnimFrameId = null; }
+            activeMapAnimations.forEach(a => {
+                if (a.feature && a.origStyle && typeof a.feature.setStyle === 'function') {
+                    a.feature.setStyle(a.origStyle);
+                }
+            });
+            activeMapAnimations = [];
+            if (animSource) animSource.clear();
+        }
+
+        function triggerMapMarkerAnimation(feature, coord, color = '#00e676', durationMs = 540) {
+            if (!map || !animSource || !window.ol || !coord) return;
+            // Если эта же метка уже анимируется — сначала аккуратно возвращаем её исходный стиль
+            if (feature) {
+                for (let i = activeMapAnimations.length - 1; i >= 0; i--) {
+                    const prev = activeMapAnimations[i];
+                    if (prev.feature === feature) {
+                        if (prev.origStyle) feature.setStyle(prev.origStyle);
+                        if (prev.rippleFeature && animSource.hasFeature(prev.rippleFeature)) {
+                            animSource.removeFeature(prev.rippleFeature);
+                        }
+                        activeMapAnimations.splice(i, 1);
+                    }
+                }
+            }
+            const rippleFeature = new ol.Feature({ geometry: new ol.geom.Point(coord) });
+            animSource.addFeature(rippleFeature);
+            activeMapAnimations.push({
+                feature,
+                coord,
+                color,
+                start: performance.now(),
+                duration: durationMs,
+                origStyle: feature ? feature.getStyle() : null,
+                rippleFeature
+            });
+            if (!mapAnimFrameId) mapAnimFrameId = requestAnimationFrame(stepMapAnimations);
+        }
+
+        function stepMapAnimations(now) {
+            mapAnimFrameId = null;
+            if (!activeMapAnimations.length) return;
+            const remaining = [];
+            activeMapAnimations.forEach(a => {
+                const t = Math.min(1, Math.max(0, (now - a.start) / a.duration));
+                if (a.feature && a.origStyle && typeof a.feature.setStyle === 'function') {
+                    if (t >= 1) a.feature.setStyle(a.origStyle);
+                    else a.feature.setStyle(scaleOlStyle(a.origStyle, getBounceScale(t)));
+                }
+                if (a.rippleFeature) {
+                    if (t >= 1) {
+                        if (animSource && animSource.hasFeature(a.rippleFeature)) animSource.removeFeature(a.rippleFeature);
+                    } else {
+                        const ease = 1 - Math.pow(1 - t, 3);
+                        const alpha = Math.max(0, 1 - t);
+                        a.rippleFeature.setStyle([
+                            new ol.style.Style({
+                                image: new ol.style.Circle({
+                                    radius: 13 + ease * 36,
+                                    fill: new ol.style.Fill({ color: hexToRgba(a.color, alpha * 0.24) }),
+                                    stroke: new ol.style.Stroke({ color: hexToRgba(a.color, alpha * 0.96), width: 3.2 * (1 - t * 0.4) })
+                                })
+                            }),
+                            new ol.style.Style({
+                                image: new ol.style.Circle({
+                                    radius: 9 + ease * 20,
+                                    stroke: new ol.style.Stroke({ color: `rgba(255, 255, 255, ${alpha * 0.92})`, width: 2.2 })
+                                })
+                            })
+                        ]);
+                    }
+                }
+                if (t < 1) remaining.push(a);
+            });
+            activeMapAnimations = remaining;
+            if (map) map.render();
+            if (activeMapAnimations.length) mapAnimFrameId = requestAnimationFrame(stepMapAnimations);
+        }
+
         function setMapLayer(layerId) {
             state.mapLayer = layerId;
             const opt = LAYER_OPTIONS.find(o => o.value === layerId) || LAYER_OPTIONS[0];
@@ -3614,6 +3969,7 @@
             if (baseOverlayLayer) col.insertAt(1, baseOverlayLayer);
 
             if (projChanged) {
+                stopAllMapAnimations();
                 map.setView(new ol.View({
                     projection: currentProjectionCode,
                     center: toMapCoord(centerLL.lat, centerLL.lng),
@@ -3747,15 +4103,31 @@
             const f = new ol.Feature({
                 geometry: new ol.geom.Point(toMapCoord(lat, lng)),
                 kind: 'popup',
+                animColor: '#00e676',
                 html: '<div class="text-xs font-bold text-emerald-300 pr-5">Вы здесь</div>'
             });
-            f.setStyle(new ol.style.Style({
-                image: new ol.style.Circle({
-                    radius: 8,
-                    fill: new ol.style.Fill({ color: '#10b981' }),
-                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+            f.setStyle([
+                new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: 17,
+                        fill: new ol.style.Fill({ color: 'rgba(0, 230, 118, 0.26)' }),
+                        stroke: new ol.style.Stroke({ color: 'rgba(2, 18, 12, 0.65)', width: 1.5 })
+                    })
+                }),
+                new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: 11,
+                        fill: new ol.style.Fill({ color: '#03120b' })
+                    })
+                }),
+                new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: 8.5,
+                        fill: new ol.style.Fill({ color: '#00e676' }),
+                        stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.8 })
+                    })
                 })
-            }));
+            ]);
             userSource.addFeature(f);
         }
 
@@ -4300,8 +4672,8 @@
                         fill: new ol.style.Fill({ color: '#dc2626' }),
                         stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.5 })
                     }),
-                    text: new ol.style.Text({ text: 'SOS', font: '900 10px Inter, sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }) })
-                }));
+                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(item.lat, item.lng)), kind: 'popup', animColor: '#ef1726', html });
+                f.setStyle(getSosIconStyle());
                 sosSource.addFeature(f);
             });
         }
@@ -4446,18 +4818,16 @@
                 const coords = state.recording.points.map(p => toMapCoord(p[0], p[1]));
                 const lineFeat = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
                 lineFeat.setStyle((feature, resolution) => [
-                    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#38bdf8', width: 4, lineDash: [7, 7] }) }),
-                    ...createArrowStylesForLine(feature.getGeometry(), resolution, '#bae6fd')
+                    new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(2, 10, 16, 0.85)', width: 7.5, lineDash: [7, 7] }) }),
+                    new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#38bdf8', width: 4.5, lineDash: [7, 7] }) }),
+                    ...createArrowStylesForLine(feature.getGeometry(), resolution, '#e0f2fe')
                 ]);
                 recTrackSource.addFeature(lineFeat);
             }
             state.recording.waypoints.forEach(wp => {
                 const html = `<div class="space-y-1.5 text-xs pr-4"><div class="font-black text-amber-300">Заметка (запись)</div>${wp.photo ? `<img src="${escapeHtml(wp.photo)}" onclick="openLightbox(this.src)" class="w-full max-h-36 object-cover rounded-xl cursor-zoom-in">` : ''}<div class="text-white">${escapeHtml(wp.comment)}</div></div>`;
-                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(wp.lat, wp.lng)), kind: 'popup', html });
-                f.setStyle(new ol.style.Style({
-                    image: new ol.style.Circle({ radius: 13, fill: new ol.style.Fill({ color: '#f59e0b' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }),
-                    text: new ol.style.Text({ text: wp.photo ? '📷' : '💬', font: '12px sans-serif' })
-                }));
+                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(wp.lat, wp.lng)), kind: 'popup', animColor: '#f97316', html });
+                f.setStyle(getWaypointIconStyle(Boolean(wp.photo)));
                 recTrackSource.addFeature(f);
             });
         }
@@ -4633,34 +5003,31 @@
             const coords = pts.map(p => toMapCoord(p[0], p[1]));
             const lineFeat = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
             lineFeat.setStyle((feature, resolution) => [
-                new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(6, 18, 12, 0.7)', width: 7 }) }),
-                new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#38bdf8', width: 4.5 }) }),
+                new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(2, 10, 16, 0.90)', width: 8.5 }) }),
+                new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#38bdf8', width: 4.8 }) }),
                 ...createArrowStylesForLine(feature.getGeometry(), resolution, '#e0f2fe')
             ]);
             activeTrackSource.addFeature(lineFeat);
 
             const startF = new ol.Feature({
-                geometry: new ol.geom.Point(coords[0]), kind: 'popup',
+                geometry: new ol.geom.Point(coords[0]), kind: 'popup', animColor: '#00e676',
                 html: `<div class="space-y-1.5 text-xs pr-4"><div class="font-black text-emerald-300">Старт: ${escapeHtml(tr.title)}</div><button type="button" onclick="closeMapPopup(); startRouteToPoint(${pts[0][0]}, ${pts[0][1]}, 'Старт: ${escapeJsAttr(tr.title)}')" class="w-full py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Маршрут к старту</button></div>`
             });
-            startF.setStyle(new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: '#22c55e' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2.5 }) }) }));
+            startF.setStyle(createEndpointStyle('А', '#00e676', '#021d10'));
             activeTrackSource.addFeature(startF);
 
             const endF = new ol.Feature({
-                geometry: new ol.geom.Point(coords[coords.length - 1]), kind: 'popup',
+                geometry: new ol.geom.Point(coords[coords.length - 1]), kind: 'popup', animColor: '#ff2d42',
                 html: `<div class="text-xs font-bold text-red-300 pr-4">Финиш: ${escapeHtml(tr.title)}</div>`
             });
-            endF.setStyle(new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: '#ef4444' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2.5 }) }) }));
+            endF.setStyle(createEndpointStyle('Б', '#ff2d42', '#ffffff'));
             activeTrackSource.addFeature(endF);
 
             (tr.waypoints || []).forEach(wp => {
                 const canDel = isAdminUser() || (state.crew && (wp.uid === state.crew.uid || tr.uid === state.crew.uid));
                 const html = `<div class="space-y-1.5 text-xs pr-4"><div class="font-black text-amber-300">Заметка • ${escapeHtml(wp.author || 'Экипаж')}</div>${wp.photo ? `<img src="${escapeHtml(wp.photo)}" onclick="openLightbox(this.src)" class="w-full max-h-40 object-cover rounded-xl cursor-zoom-in">` : ''}<div class="text-white bg-black/30 p-2 rounded-xl border border-amber-400/25">${escapeHtml(wp.comment || '')}</div>${canDel ? `<button type="button" onclick="deleteWaypointFromTrack('${escapeJsAttr(tr.id)}', '${escapeJsAttr(wp.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/25 text-red-200 font-bold text-[11px]">Удалить заметку</button>` : ''}</div>`;
-                const wf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(wp.lat, wp.lng)), kind: 'popup', html });
-                wf.setStyle(new ol.style.Style({
-                    image: new ol.style.Circle({ radius: 13, fill: new ol.style.Fill({ color: '#f59e0b' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }),
-                    text: new ol.style.Text({ text: wp.photo ? '📷' : '💬', font: '12px sans-serif' })
-                }));
+                const wf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(wp.lat, wp.lng)), kind: 'popup', animColor: '#f97316', html });
+                wf.setStyle(getWaypointIconStyle(Boolean(wp.photo)));
                 activeTrackSource.addFeature(wf);
             });
 
@@ -5036,11 +5403,13 @@
         function startRouteToPoint(lat, lng, title = 'Точка') {
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
             if (state.activeTab !== 'map') switchTab('map');
+            const myToken = ++routeRequestToken;
+            const myGeoToken = ++routeGeoToken;
             state.builtRoute = {
-                token: ++routeRequestToken,
+                token: myToken,
                 dest: { lat: Number(lat), lng: Number(lng) },
                 title,
-                startMode: state.userCoords ? 'gps' : 'center',
+                startMode: 'gps',
                 mode: 'driving',
                 collapsed: false,
                 alternatives: [],
@@ -5049,6 +5418,89 @@
             document.getElementById('route-toolbar-panel')?.classList.remove('hidden');
             document.getElementById('route-tb-title').textContent = `→ ${title}`;
             updateRouteModeButtons();
+
+            // Если координаты уже известны — строим сразу и параллельно уточняем актуальный GPS
+            if (state.userCoords && Number.isFinite(state.userCoords.lat) && Number.isFinite(state.userCoords.lng)) {
+                const cached = { ...state.userCoords };
+                fetchAndApplyRoute();
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            if (myGeoToken !== routeGeoToken) return;
+                            const { latitude, longitude } = pos.coords;
+                            updateUserLocationMarker(latitude, longitude);
+                            if (state.builtRoute && state.builtRoute.startMode === 'gps' && haversineMeters(cached.lat, cached.lng, latitude, longitude) > 30) {
+                                fetchAndApplyRoute();
+                            }
+                        },
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+                    );
+                }
+                return;
+            }
+
+            autoLocateAndBuildRoute(myGeoToken);
+        }
+
+        function autoLocateAndBuildRoute(myGeoToken) {
+            const sumEl = document.getElementById('route-tb-summary');
+            if (!navigator.geolocation) {
+                if (state.builtRoute) {
+                    state.builtRoute.startMode = 'center';
+                    updateRouteModeButtons();
+                    showToast('Геолокация недоступна — маршрут от центра карты', 'warning');
+                    fetchAndApplyRoute();
+                }
+                return;
+            }
+            if (sumEl) sumEl.textContent = 'Определяем вашу геолокацию...';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    if (myGeoToken !== routeGeoToken || !state.builtRoute || state.builtRoute.startMode !== 'gps') return;
+                    updateUserLocationMarker(pos.coords.latitude, pos.coords.longitude);
+                    showToast('Геолокация определена — маршрут от вашей точки', 'success');
+                    fetchAndApplyRoute();
+                },
+                () => {
+                    if (myGeoToken !== routeGeoToken || !state.builtRoute || state.builtRoute.startMode !== 'gps') return;
+                    state.builtRoute.startMode = 'center';
+                    updateRouteModeButtons();
+                    showToast('Не удалось определить GPS — маршрут построен от центра карты', 'warning');
+                    fetchAndApplyRoute();
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+            );
+        }
+
+        function setRouteStartMode(sm) {
+            if (!state.builtRoute) return;
+            state.builtRoute.startMode = sm;
+            updateRouteModeButtons();
+            if (sm === 'gps') {
+                const myGeoToken = ++routeGeoToken;
+                if (state.userCoords && Number.isFinite(state.userCoords.lat) && Number.isFinite(state.userCoords.lng)) {
+                    const prev = { ...state.userCoords };
+                    fetchAndApplyRoute();
+                    if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                            (pos) => {
+                                if (myGeoToken !== routeGeoToken || !state.builtRoute || state.builtRoute.startMode !== 'gps') return;
+                                updateUserLocationMarker(pos.coords.latitude, pos.coords.longitude);
+                                if (haversineMeters(prev.lat, prev.lng, pos.coords.latitude, pos.coords.longitude) > 30) {
+                                    fetchAndApplyRoute();
+                                }
+                            },
+                            () => {},
+                            { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+                        );
+                    }
+                } else {
+                    autoLocateAndBuildRoute(myGeoToken);
+                }
+                return;
+            }
+            routeGeoToken++;
             fetchAndApplyRoute();
         }
 
@@ -5183,18 +5635,18 @@
             const coords = active.points.map(p => toMapCoord(p[0], p[1]));
             const mainFeat = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
             mainFeat.setStyle((feature, resolution) => [
-                new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(6, 18, 12, 0.75)', width: 7.5 }) }),
-                new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#10b981', width: 4.5, lineDash: br.mode === 'direct' ? [8, 8] : undefined }) }),
-                ...createArrowStylesForLine(feature.getGeometry(), resolution, '#d1fae5')
+                new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(2, 16, 10, 0.92)', width: 9 }) }),
+                new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#00e676', width: 5, lineDash: br.mode === 'direct' ? [9, 8] : undefined }) }),
+                ...createArrowStylesForLine(feature.getGeometry(), resolution, '#ffffff')
             ]);
             routeSource.addFeature(mainFeat);
 
-            const stF = new ol.Feature({ geometry: new ol.geom.Point(coords[0]) });
-            stF.setStyle(new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: '#22c55e' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }) }));
+            const stF = new ol.Feature({ geometry: new ol.geom.Point(coords[0]), kind: 'popup', animColor: '#00e676', html: '<div class="text-xs font-bold text-emerald-300 pr-5">Старт маршрута</div>' });
+            stF.setStyle(createEndpointStyle('А', '#00e676', '#021d10'));
             routeSource.addFeature(stF);
 
-            const endF = new ol.Feature({ geometry: new ol.geom.Point(coords[coords.length - 1]) });
-            endF.setStyle(new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: '#ef4444' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) }) }));
+            const endF = new ol.Feature({ geometry: new ol.geom.Point(coords[coords.length - 1]), kind: 'popup', animColor: '#ff2d42', html: `<div class="text-xs font-bold text-red-300 pr-5">Финиш: ${escapeHtml(br.title)}</div>` });
+            endF.setStyle(createEndpointStyle('Б', '#ff2d42', '#ffffff'));
             routeSource.addFeature(endF);
 
             if (fit) {
@@ -5208,34 +5660,46 @@
         function clearBuiltRoute() {
             state.builtRoute = null;
             routeRequestToken++;
+            routeGeoToken++;
             if (routeSource) routeSource.clear();
             document.getElementById('route-toolbar-panel')?.classList.add('hidden');
         }
-
-        function exportBuiltRouteToGpx() {
-            const br = state.builtRoute;
-            const active = br && br.alternatives[br.activeAlt];
-            if (!active) return;
-            const pts = active.points.map(p => `      <trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n');
-            downloadTextFile(`route_${Date.now()}.gpx`,
-                `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Student Offroad NN" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><name>${escapeHtml(br.title)}</name><trkseg>\n${pts}\n    </trkseg></trk>\n</gpx>`,
-                'application/gpx+xml');
-            showToast('Маршрут экспортирован в .GPX', 'success');
+        function getAllMyUids() {
+            const set = new Set();
+            if (!state.crew) return set;
+            if (state.crew.uid) set.add(String(state.crew.uid));
+            const myEmail = String(state.crew.email || '').trim().toLowerCase();
+            if (myEmail) {
+                set.add(emailToUid(myEmail));
+                state.players.forEach(p => {
+                    if (p && p.email && String(p.email).trim().toLowerCase() === myEmail && p.uid) {
+                        set.add(String(p.uid));
+                    }
+                });
+            }
+            return set;
         }
 
-        function openExternalNav(app) {
-            const br = state.builtRoute;
-            if (!br) return;
-            const { lat, lng } = br.dest;
-            const url = app === 'yandex' ? `https://yandex.ru/maps/?rtext=~${lat},${lng}&rtt=auto`
-                      : app === '2gis' ? `https://2gis.ru/n_novgorod/directions/points/|${lng},${lat}`
-                      : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-            window.open(url, '_blank', 'noopener');
+        function getAllUidsForPlayer(playerOrUid) {
+            const set = new Set();
+            if (!playerOrUid) return set;
+            const uid = typeof playerOrUid === 'string' ? playerOrUid : playerOrUid.uid;
+            const email = typeof playerOrUid === 'object' ? String(playerOrUid.email || '').trim().toLowerCase() : '';
+            if (uid) set.add(String(uid));
+            if (email) {
+                set.add(emailToUid(email));
+                state.players.forEach(p => {
+                    if (p && p.email && String(p.email).trim().toLowerCase() === email && p.uid) {
+                        set.add(String(p.uid));
+                    }
+                });
+            }
+            if (typeof playerOrUid === 'object' && Array.isArray(playerOrUid._aliasUids)) {
+                playerOrUid._aliasUids.forEach(u => { if (u) set.add(String(u)); });
+            }
+            return set;
         }
 
-        /* =====================================================================
-         * 18. ДРУЗЬЯ, ЖИВАЯ ГЕОПОЗИЦИЯ И РАСШИРЕННЫЙ ПРОФИЛЬ ДРУГА
-         * ===================================================================== */
         function getDeduplicatedPlayers() {
             const mapByKey = new Map();
             const all = [...state.players];
@@ -5245,8 +5709,15 @@
                 const key = p.email ? p.email.trim().toLowerCase() : String(p.uid || p.nick);
                 const existing = mapByKey.get(key);
                 if (!existing) {
-                    mapByKey.set(key, { ...p, vehicleClass: normalizeVehicleClass(p.vehicleClass) });
+                    mapByKey.set(key, {
+                        ...p,
+                        vehicleClass: normalizeVehicleClass(p.vehicleClass),
+                        _aliasUids: p.uid ? [String(p.uid)] : []
+                    });
                 } else {
+                    const aliases = new Set(existing._aliasUids || []);
+                    if (existing.uid) aliases.add(String(existing.uid));
+                    if (p.uid) aliases.add(String(p.uid));
                     mapByKey.set(key, {
                         ...existing,
                         ...p,
@@ -5255,41 +5726,65 @@
                         bio: p.bio || existing.bio || '',
                         carPhotos: (p.carPhotos && p.carPhotos.length) ? p.carPhotos : (existing.carPhotos || []),
                         avatar: p.avatar || existing.avatar || '',
-                        vehicleClass: normalizeVehicleClass(p.vehicleClass || existing.vehicleClass)
+                        vehicleClass: normalizeVehicleClass(p.vehicleClass || existing.vehicleClass),
+                        _aliasUids: Array.from(aliases)
                     });
                 }
             });
             return Array.from(mapByKey.values());
         }
 
-        function getFriendRelation(otherUid) {
-            if (!state.crew || !otherUid || otherUid === state.crew.uid) return { status: 'self' };
-            const me = state.crew.uid;
-            const row = state.friends.find(r =>
-                (r.user_a === me && r.user_b === otherUid) || (r.user_b === me && r.user_a === otherUid)
-            );
+        function getFriendRelation(otherOrUid) {
+            if (!state.crew || !otherOrUid) return { status: 'none' };
+            const myUids = getAllMyUids();
+            const otherUids = getAllUidsForPlayer(otherOrUid);
+            if (!otherUids.size) return { status: 'none' };
+            for (const u of otherUids) {
+                if (myUids.has(u)) return { status: 'self' };
+            }
+            const row = state.friends.find(r => {
+                const a = String(r.user_a || '');
+                const b = String(r.user_b || '');
+                return (myUids.has(a) && otherUids.has(b)) || (myUids.has(b) && otherUids.has(a));
+            });
             if (!row) return { status: 'none' };
             if (row.status === 'accepted') return { status: 'accepted', row };
-            return row.user_a === me ? { status: 'outgoing', row } : { status: 'incoming', row };
+            return myUids.has(String(row.user_a || '')) ? { status: 'outgoing', row } : { status: 'incoming', row };
         }
 
         function getAcceptedFriends() {
             if (!state.crew) return [];
-            return getDeduplicatedPlayers().filter(p => p.uid !== state.crew.uid && getFriendRelation(p.uid).status === 'accepted');
+            const myUids = getAllMyUids();
+            return getDeduplicatedPlayers().filter(p => !myUids.has(String(p.uid)) && getFriendRelation(p).status === 'accepted');
         }
 
         function getIncomingFriendRequests() {
             if (!state.crew) return [];
-            return state.friends.filter(r => r.user_b === state.crew.uid && r.status === 'pending');
+            const myUids = getAllMyUids();
+            return state.friends.filter(r => myUids.has(String(r.user_b || '')) && r.status === 'pending');
         }
 
         async function sendFriendRequest(otherUid) {
             if (!state.crew) { openAuthModal(); return; }
-            const row = { id: generateNumericId(), user_a: state.crew.uid, user_b: otherUid, status: 'pending', created_at: Date.now() };
-            state.friends.push(row);
+            const row = { id: generateNumericId(), user_a: state.crew.uid, user_b: String(otherUid), status: 'pending', created_at: Date.now(), _localPending: true };
+            state.friends = mergeFriendshipsList(state.friends, [row]);
             saveLocalState(); renderFriendsTab();
             showToast('Заявка в друзья отправлена', 'success');
-            if (sbClient) await safeSupabaseWrite('friendships', row, 'insert', 'id');
+            if (sbClient) {
+                const res = await safeSupabaseWrite('friendships', {
+                    id: row.id, user_a: row.user_a, user_b: row.user_b, status: row.status, created_at: row.created_at
+                }, 'insert', 'id');
+                if (res.ok) {
+                    const cur = state.friends.find(x => friendshipPairKey(x.user_a, x.user_b) === friendshipPairKey(row.user_a, row.user_b));
+                    if (cur) {
+                        if (res.data && res.data.id !== undefined) cur.id = res.data.id;
+                        cur._localPending = false;
+                        saveLocalState();
+                    }
+                } else {
+                    showToast('Заявка сохранена локально (повторим отправку в облако)', 'warning');
+                }
+            }
         }
 
         async function respondFriendRequest(reqId, accept) {
@@ -5297,9 +5792,21 @@
             if (!req) return;
             if (accept) {
                 req.status = 'accepted';
+                req._localPending = true;
                 saveLocalState(); updateAllBadges(); renderFriendsTab(); renderFriendMarkers();
                 showToast('Заявка принята!', 'success');
-                if (sbClient) await safeSupabaseWrite('friendships', { id: req.id, status: 'accepted' }, 'update', 'id');
+                if (sbClient) {
+                    let res = await safeSupabaseWrite('friendships', { id: req.id, status: 'accepted' }, 'update', 'id');
+                    if (!res.ok) {
+                        res = await safeSupabaseWrite('friendships', {
+                            id: req.id, user_a: req.user_a, user_b: req.user_b, status: 'accepted', created_at: req.created_at
+                        }, 'upsert', 'id');
+                    }
+                    if (res.ok) {
+                        req._localPending = false;
+                        saveLocalState();
+                    }
+                }
             } else {
                 state.friends = state.friends.filter(r => String(r.id) !== String(reqId));
                 saveLocalState(); updateAllBadges(); renderFriendsTab();
@@ -5357,53 +5864,53 @@
             renderFriendMarkers();
         }
 
-        async function pushMyLocationToSupabase(lat, lng) {
-            if (!state.crew || !state.shareLocation || !sbClient) return;
-            await safeSupabaseWrite('players', { uid: state.crew.uid, share_location: true, last_lat: lat, last_lng: lng, last_seen: Date.now() }, 'update', 'uid');
-        }
-
-        function renderFriendMarkers() {
-            if (!friendsSource || !window.ol) return;
-            friendsSource.clear();
-            if (!state.showFriendsOnMap) return;
-            getAcceptedFriends().forEach(p => {
-                if (!p.shareLocation || !Number.isFinite(p.lastLat) || !Number.isFinite(p.lastLng)) return;
-                const html = `
-                    <div class="space-y-1.5 text-xs pr-4">
-                        <div class="font-black text-purple-300">${escapeHtml(p.nick)}</div>
-                        <div class="text-[11px] text-emerald-200/75">${escapeHtml(p.car || '')} • ${escapeHtml(p.vehicleClass)}</div>
-                        <div class="flex gap-1.5">
-                            <button type="button" onclick="closeMapPopup(); openUserProfileModal('${escapeJsAttr(p.uid)}', '${escapeJsAttr(p.nick)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-white/10 text-white font-bold">Профиль</button>
-                            <button type="button" onclick="closeMapPopup(); startRouteToPoint(${p.lastLat}, ${p.lastLng}, '${escapeJsAttr(p.nick)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-500 text-slate-950 font-black">Маршрут</button>
-                        </div>
-                    </div>`;
-                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', html });
-                f.setStyle(new ol.style.Style({
-                    image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: '#a855f7' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2.5 }) }),
-                    text: new ol.style.Text({
-                        text: p.nick, offsetY: -20, font: '700 11px Inter, sans-serif',
-                        fill: new ol.style.Fill({ color: '#f3e8ff' }),
-                        backgroundFill: new ol.style.Fill({ color: 'rgba(11,29,20,0.9)' }),
-                        padding: [2, 6, 2, 6]
+                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', animColor: '#a855f7', html });
+                f.setStyle([
+                    new ol.style.Style({
+                        image: new ol.style.Circle({
+                            radius: 12.5,
+                            fill: new ol.style.Fill({ color: 'rgba(10, 2, 18, 0.92)' })
+                        })
+                    }),
+                    new ol.style.Style({
+                        image: new ol.style.Circle({
+                            radius: 9.8,
+                            fill: new ol.style.Fill({ color: '#a855f7' }),
+                            stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.8 })
+                        }),
+                        text: new ol.style.Text({
+                            text: p.nick,
+                            offsetY: -24,
+                            font: '800 11px Inter, sans-serif',
+                            fill: new ol.style.Fill({ color: '#ffffff' }),
+                            backgroundFill: new ol.style.Fill({ color: 'rgba(12, 4, 24, 0.94)' }),
+                            backgroundStroke: new ol.style.Stroke({ color: 'rgba(216, 180, 254, 0.95)', width: 1.6 }),
+                            padding: [3, 7, 3, 7]
+                        })
                     })
-                }));
+                ]);
                 friendsSource.addFeature(f);
             });
         }
 
         function openUserProfileModal(uid, nickFallback = '') {
             const players = getDeduplicatedPlayers();
-            const p = players.find(x => (uid && x.uid === uid) || (nickFallback && x.nick === nickFallback));
+            const p = players.find(x => (uid && getAllUidsForPlayer(x).has(String(uid))) || (nickFallback && x.nick === nickFallback));
             if (!p) { showToast('Профиль участника не найден', 'warning'); return; }
-            const pTracks = state.tracks.filter(t => t.uid === p.uid || t.author === p.nick);
+            const pUids = getAllUidsForPlayer(p);
+            const pTracks = state.tracks.filter(t => (t.uid && pUids.has(String(t.uid))) || t.author === p.nick);
             const totalKm = pTracks.reduce((s, t) => s + Number(t.distanceKm || 0), 0);
-            const rel = getFriendRelation(p.uid);
+            const rel = getFriendRelation(p);
             const ach = computePlayerAchievements(p, pTracks.length, totalKm);
             const unlockedCount = ach.filter(a => a.unlocked).length;
             const hasLiveGps = p.shareLocation && Number.isFinite(p.lastLat) && Number.isFinite(p.lastLng);
 
             let actHtml = '';
             if (rel.status === 'none') actHtml += `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}'); closeUserProfileModal();" class="flex-1 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-black">Добавить в друзья</button>`;
+            else if (rel.status === 'incoming' && rel.row) {
+                actHtml += `<button type="button" onclick="respondFriendRequest('${escapeJsAttr(rel.row.id)}', true); closeUserProfileModal();" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">Принять в друзья</button>`;
+                actHtml += `<button type="button" onclick="respondFriendRequest('${escapeJsAttr(rel.row.id)}', false); closeUserProfileModal();" class="py-2.5 px-3 rounded-xl bg-white/10 text-emerald-100 text-xs font-bold">Отклонить</button>`;
+            }
             else if (rel.status === 'accepted') actHtml += `<button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}'); closeUserProfileModal();" class="py-2.5 px-3 rounded-xl bg-red-500/20 border border-red-400/35 text-red-200 text-xs font-bold">Удалить из друзей</button>`;
             if (hasLiveGps && rel.status !== 'self') {
                 actHtml += `<button type="button" onclick="closeUserProfileModal(); startRouteToPoint(${p.lastLat}, ${p.lastLng}, '${escapeJsAttr(p.nick)}')" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">Маршрут к другу</button>`;
@@ -5477,18 +5984,19 @@
             const box = document.getElementById('friends-content-container');
             if (!box) return;
             const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
-            const players = getDeduplicatedPlayers().filter(p => !state.crew || p.uid !== state.crew.uid);
+            const myUids = getAllMyUids();
+            const players = getDeduplicatedPlayers().filter(p => !myUids.has(String(p.uid)) && (!state.crew || !p.email || p.email !== state.crew.email));
             const incoming = getIncomingFriendRequests();
             const accepted = getAcceptedFriends();
 
             const matchQ = p => !q || (p.nick || '').toLowerCase().includes(q) || (p.car || '').toLowerCase().includes(q) || (p.vehicleClass || '').toLowerCase().includes(q);
-            const others = players.filter(p => getFriendRelation(p.uid).status !== 'accepted' && matchQ(p));
+            const others = players.filter(p => getFriendRelation(p).status !== 'accepted' && getFriendRelation(p).status !== 'incoming' && matchQ(p));
 
             let html = '';
             if (incoming.length) {
                 html += `<div class="space-y-2"><h3 class="text-xs font-black text-amber-300 uppercase tracking-wider">Входящие заявки (${incoming.length})</h3>`;
                 html += incoming.map(req => {
-                    const p = players.find(x => x.uid === req.user_a) || { uid: req.user_a, nick: 'Экипаж', car: '' };
+                    const p = players.find(x => getAllUidsForPlayer(x).has(String(req.user_a))) || { uid: req.user_a, nick: 'Экипаж', car: '' };
                     return `<div class="glass-card border-amber-400/35 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs">
                         <button type="button" onclick="openUserProfileModal('${escapeJsAttr(p.uid)}', '${escapeJsAttr(p.nick)}')" class="flex items-center gap-2.5 min-w-0 text-left">
                             <div class="w-10 h-10 rounded-full bg-forest-800 border border-amber-400/45 flex items-center justify-center font-black text-amber-200 overflow-hidden shrink-0">${p.avatar ? `<img src="${escapeHtml(p.avatar)}" class="w-full h-full object-cover">` : '4×4'}</div>
@@ -5526,7 +6034,7 @@
 
             html += `<div class="space-y-2"><h3 class="text-xs font-black text-emerald-300 uppercase tracking-wider">Участники клуба (${others.length})</h3>`;
             html += others.map(p => {
-                const rel = getFriendRelation(p.uid);
+                const rel = getFriendRelation(p);
                 const btn = rel.status === 'outgoing' ? `<span class="px-2.5 py-1.5 rounded-xl bg-white/5 text-emerald-200/60 font-bold">Запрос отправлен</span>`
                           : `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400/40 text-purple-200 font-bold">+ Друзья</button>`;
                 return `<div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2 text-xs">
