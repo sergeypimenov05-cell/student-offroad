@@ -294,6 +294,62 @@
             border: 1px solid rgba(167, 243, 208, 0.18);
             box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
         }
+
+        /* Ползунок оценки сложности маршрута */
+        .diff-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+            cursor: pointer;
+            touch-action: pan-x;
+            background: linear-gradient(
+                to right,
+                var(--slider-color, #fbbf24) 0%,
+                var(--slider-color, #fbbf24) var(--slider-pct, 50%),
+                rgba(255, 255, 255, 0.14) var(--slider-pct, 50%),
+                rgba(255, 255, 255, 0.14) 100%
+            );
+            transition: filter 0.15s ease;
+        }
+        .diff-slider:hover { filter: brightness(1.1); }
+        .diff-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: var(--slider-color, #fbbf24);
+            border: 2.5px solid #0f172a;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18), 0 3px 10px rgba(0, 0, 0, 0.5);
+            cursor: grab;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .diff-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        .diff-slider:active::-webkit-slider-thumb {
+            cursor: grabbing;
+            transform: scale(1.18);
+            box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.24), 0 4px 14px rgba(0, 0, 0, 0.6);
+        }
+        .diff-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: var(--slider-color, #fbbf24);
+            border: 2.5px solid #0f172a;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18), 0 3px 10px rgba(0, 0, 0, 0.5);
+            cursor: grab;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .diff-slider::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: transparent;
+        }
     </style>
 </head>
 <body class="bg-forest-950 text-emerald-50 select-none">
@@ -374,6 +430,7 @@
                         <i data-lucide="alert-triangle" class="w-10 h-10 text-amber-400 mx-auto"></i>
                         <h3 class="text-sm font-black text-white">Не удалось загрузить движок карты</h3>
                         <p class="text-xs text-emerald-200/75 leading-relaxed">Проверьте интернет-соединение. Все остальные разделы (профиль, треки, друзья, SOS, чат) продолжают работать.</p>
+                        <p id="map-error-detail" class="text-[11px] font-mono text-amber-300/85 break-words empty:hidden"></p>
                         <button type="button" onclick="retryLoadMap()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">Повторить загрузку карты</button>
                     </div>
                 </div>
@@ -387,8 +444,9 @@
                                 <div class="glass-bar rounded-2xl p-1 flex items-center gap-0.5 shrink-0 h-11">
                                     <button id="dd-btn-layer" type="button" onclick="toggleTopDropdown('layer', event)" class="h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-amber-300 hover:bg-white/10 transition shrink-0 whitespace-nowrap">
                                         <span id="dd-label-layer">🗺 Яндекс Схема</span>
-                                        <i data-lucide="chevron-down" id="dd-chev-layer" class="w-3.5 h-3.5 opacity-80 transition-transform duration-200"></i>
-                                    </button>
+                                <button id="active-track-fav-btn" type="button" onclick="toggleFavoriteTrack(state.activeTrackId)" title="В избранное" class="text-amber-300 hover:scale-110 transition shrink-0 p-0.5 flex items-center justify-center">
+                                    <i data-lucide="star" class="w-5 h-5"></i>
+                                </button>
                                     <span class="tb-sep"></span>
                                     <button id="dd-btn-status" type="button" onclick="toggleTopDropdown('status', event)" class="h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-emerald-100 hover:bg-white/10 transition shrink-0 whitespace-nowrap">
                                         <span id="dd-label-status">Все статусы</span>
@@ -1575,15 +1633,19 @@
                         <input id="track-vehicle-input" type="text" placeholder="Нива 2121 / УАЗ Патриот" class="w-full glass-input rounded-xl px-3 py-2">
                     </div>
                 </div>
-                <div>
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Сложность маршрута (1–5)</label>
-                    <select id="track-difficulty-input" class="w-full glass-input rounded-xl px-3 py-2">
-                        <option value="1">1 / 5 — Лёгкая грунтовка</option>
-                        <option value="2">2 / 5 — Умеренное бездорожье</option>
-                        <option value="3" selected>3 / 5 — Среднее (колеи, лужи)</option>
-                        <option value="4">4 / 5 — Тяжёлое (лебёдка / брод)</option>
-                        <option value="5">5 / 5 — Экстрим / хард</option>
-                    </select>
+                <div class="bg-black/25 border border-white/10 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="track-difficulty-input" class="text-emerald-200/80 font-semibold">Сложность маршрута</label>
+                        <span id="track-difficulty-label" class="text-[11px] font-black text-amber-300">3 / 5 — Среднее (колеи, лужи)</span>
+                    </div>
+                    <input id="track-difficulty-input" type="range" min="1" max="5" step="1" value="3" oninput="updateSaveTrackDifficultyUI(this.value)" class="diff-slider" style="--slider-pct:50%; --slider-color:#fbbf24;">
+                    <div class="flex justify-between px-0.5 text-[10px] font-bold text-emerald-200/60">
+                        <button type="button" onclick="setSaveTrackDifficultyValue(1)" data-sdiff="1" class="sdiff-tick px-1.5 py-0.5 rounded-md hover:text-white transition">1</button>
+                        <button type="button" onclick="setSaveTrackDifficultyValue(2)" data-sdiff="2" class="sdiff-tick px-1.5 py-0.5 rounded-md hover:text-white transition">2</button>
+                        <button type="button" onclick="setSaveTrackDifficultyValue(3)" data-sdiff="3" class="sdiff-tick px-1.5 py-0.5 rounded-md hover:text-white transition">3</button>
+                        <button type="button" onclick="setSaveTrackDifficultyValue(4)" data-sdiff="4" class="sdiff-tick px-1.5 py-0.5 rounded-md hover:text-white transition">4</button>
+                        <button type="button" onclick="setSaveTrackDifficultyValue(5)" data-sdiff="5" class="sdiff-tick px-1.5 py-0.5 rounded-md hover:text-white transition">5</button>
+                    </div>
                 </div>
                 <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Описание маршрута</label>
@@ -2089,14 +2151,14 @@
         const pendingCommentPhotos = {};
         const flagIconCache = {};
 
-        let offlineDb = null;
-        let offlineAbortFlag = false;
-        let offlineDownloading = false;
-        let offlinePacksCache = [];
-        let offlineTotalTiles = 0;
-        let offlineTotalBytes = 0;
-
-        const state = {
+        const DIFFICULTY_META = {
+            1: { label: 'Лёгкая грунтовка', short: 'Лёгкая', color: '#34d399' },
+            2: { label: 'Умеренное бездорожье', short: 'Умеренная', color: '#a3e635' },
+            3: { label: 'Среднее (колеи, лужи)', short: 'Средняя', color: '#fbbf24' },
+            4: { label: 'Тяжёлое (лебёдка / брод)', short: 'Тяжёлая', color: '#fb923c' },
+            5: { label: 'Экстрим / хард', short: 'Экстрим', color: '#ef4444' }
+        };
+        let activeDiffSliderKey = null;
             activeTab: 'map',
             authMode: 'login',
             mapLayer: 'yandex_map',
@@ -2433,13 +2495,7 @@
         }
 
         function closeRulesModal() {
-            document.getElementById('rules-modal').classList.add('hidden');
-        }
-
-        /* =====================================================================
-         * 5. ЗАГРУЗКА ВНЕШНИХ СКРИПТОВ, SUPABASE И STORAGE
-         * ===================================================================== */
-        function loadExternalScript(urls, timeoutMs = 15000) {
+        function loadExternalScript(urls, timeoutMs = 15000, validateFn = null) {
             return new Promise((resolve, reject) => {
                 let idx = 0;
                 const tryNext = () => {
@@ -2462,6 +2518,12 @@
                         if (finished) return;
                         finished = true;
                         clearTimeout(timer);
+                        if (typeof validateFn === 'function' && !validateFn()) {
+                            s.remove();
+                            idx++;
+                            tryNext();
+                            return;
+                        }
                         resolve(urls[idx]);
                     };
                     s.onerror = () => {
@@ -3997,7 +4059,7 @@
             renderSosMarkers();
             renderFriendMarkers();
             if (state.activeTab === 'sos') renderSosList();
-            if (state.activeTab === 'tracks') renderTracksList();
+            if (state.activeTab === 'tracks' && !activeDiffSliderKey) renderTracksList();
             if (state.activeTab === 'friends') renderFriendsTab();
             if (state.activeTab === 'rating') renderRating();
             if (state.activeTab === 'chat') renderChat(false);
@@ -4361,7 +4423,7 @@
         }
 
         function registerYandexProjection() {
-            if (!window.ol || !ol.proj) return;
+            if (!window.ol || !ol.proj || ol.proj.get('EPSG:3395')) return;
             const proj3395 = new ol.proj.Projection({
                 code: 'EPSG:3395',
                 extent: [-20037508.342789244, -20037508.342789244, 20037508.342789244, 20037508.342789244],
@@ -4455,29 +4517,50 @@
         }
 
         async function ensureOpenLayersAndInitMap() {
+            const detailEl = document.getElementById('map-error-detail');
+            if (detailEl) detailEl.textContent = '';
             try {
-                if (!window.ol) {
+                if (!window.ol || typeof window.ol.Map !== 'function') {
                     await loadExternalScript([
                         'https://cdn.jsdelivr.net/npm/ol@v10.11.0/dist/ol.js',
-                        'https://unpkg.com/ol@10.11.0/dist/ol.js'
-                    ]);
+                        'https://cdnjs.cloudflare.com/ajax/libs/openlayers/10.11.0/dist/ol.min.js',
+                        'https://fastly.jsdelivr.net/npm/ol@v10.11.0/dist/ol.js',
+                        'https://gcore.jsdelivr.net/npm/ol@v10.11.0/dist/ol.js',
+                        'https://unpkg.com/ol@10.11.0/dist/ol.js',
+                        'https://cdn.jsdelivr.net/npm/ol@v10.6.1/dist/ol.js'
+                    ], 12000, () => Boolean(window.ol && typeof window.ol.Map === 'function'));
                 }
+            } catch (err) {
+                console.warn('OpenLayers load error:', err);
+                if (detailEl) detailEl.textContent = 'Не удалось загрузить библиотеку карты (OpenLayers) ни с одного CDN.';
+                document.getElementById('map-error-overlay')?.classList.remove('hidden');
+                safeCreateIcons();
+                return;
+            }
+            try {
                 document.getElementById('map-error-overlay')?.classList.add('hidden');
                 initMap();
             } catch (err) {
-                console.warn('OpenLayers load error:', err);
+                console.error('initMap error:', err);
+                if (detailEl) detailEl.textContent = 'Ошибка запуска карты: ' + (err && err.message ? err.message : String(err));
                 document.getElementById('map-error-overlay')?.classList.remove('hidden');
                 safeCreateIcons();
             }
         }
 
         function retryLoadMap() {
+            const detailEl = document.getElementById('map-error-detail');
+            if (detailEl) detailEl.textContent = '';
             document.getElementById('map-error-overlay')?.classList.add('hidden');
             ensureOpenLayersAndInitMap();
         }
 
         function initMap() {
-            if (!window.ol) return;
+            if (!window.ol || typeof window.ol.Map !== 'function') return;
+            if (map) {
+                try { map.setTarget(null); } catch (e) {}
+                map = null;
+            }
             registerYandexProjection();
             baseLayers = buildBaseLayers();
 
@@ -4588,47 +4671,53 @@
 
             // ПКМ и долгое нажатие (игнорируем клики по маркерам и попапам)
             const mapEl = document.getElementById('map');
-            mapEl.addEventListener('contextmenu', (e) => {
-                if (e.target && e.target.closest && e.target.closest('.ol-popup-card')) return;
-                e.preventDefault();
-                const px = map.getEventPixel(e);
-                if (map.hasFeatureAtPixel(px, { hitTolerance: 8 })) return;
-                const { lat, lng } = fromMapCoord(map.getCoordinateFromPixel(px));
-                openMapActionModal(lat, lng);
-            });
-
-            let pressTimer = null, pressStart = null;
-            const startPress = (x, y, target) => {
-                if (target && target.closest && target.closest('.ol-popup-card')) return;
-                pressStart = { x, y };
-                clearTimeout(pressTimer);
-                pressTimer = setTimeout(() => {
-                    const rect = mapEl.getBoundingClientRect();
-                    const px = [pressStart.x - rect.left, pressStart.y - rect.top];
+            if (!mapEl.dataset.soBound) {
+                mapEl.dataset.soBound = '1';
+                mapEl.addEventListener('contextmenu', (e) => {
+                    if (!map) return;
+                    if (e.target && e.target.closest && e.target.closest('.ol-popup-card')) return;
+                    e.preventDefault();
+                    const px = map.getEventPixel(e);
                     if (map.hasFeatureAtPixel(px, { hitTolerance: 8 })) return;
-                    const coord = map.getCoordinateFromPixel(px);
-                    if (!coord) return;
-                    const { lat, lng } = fromMapCoord(coord);
+                    const { lat, lng } = fromMapCoord(map.getCoordinateFromPixel(px));
                     openMapActionModal(lat, lng);
-                }, 560);
-            };
-            const movePress = (x, y) => {
-                if (pressStart && Math.hypot(x - pressStart.x, y - pressStart.y) > 12) clearTimeout(pressTimer);
-            };
-            const cancelPress = () => { clearTimeout(pressTimer); pressStart = null; };
+                });
 
-            mapEl.addEventListener('touchstart', ev => {
-                if (ev.touches.length !== 1) { cancelPress(); return; }
-                startPress(ev.touches[0].clientX, ev.touches[0].clientY, ev.target);
-            }, { passive: true });
-            mapEl.addEventListener('touchmove', ev => {
-                if (ev.touches.length !== 1) return;
-                movePress(ev.touches[0].clientX, ev.touches[0].clientY);
-            }, { passive: true });
-            mapEl.addEventListener('touchend', cancelPress, { passive: true });
-            mapEl.addEventListener('touchcancel', cancelPress, { passive: true });
+                let pressTimer = null, pressStart = null;
+                const startPress = (x, y, target) => {
+                    if (!map) return;
+                    if (target && target.closest && target.closest('.ol-popup-card')) return;
+                    pressStart = { x, y };
+                    clearTimeout(pressTimer);
+                    pressTimer = setTimeout(() => {
+                        if (!map) return;
+                        const rect = mapEl.getBoundingClientRect();
+                        const px = [pressStart.x - rect.left, pressStart.y - rect.top];
+                        if (map.hasFeatureAtPixel(px, { hitTolerance: 8 })) return;
+                        const coord = map.getCoordinateFromPixel(px);
+                        if (!coord) return;
+                        const { lat, lng } = fromMapCoord(coord);
+                        openMapActionModal(lat, lng);
+                    }, 560);
+                };
+                const movePress = (x, y) => {
+                    if (pressStart && Math.hypot(x - pressStart.x, y - pressStart.y) > 12) clearTimeout(pressTimer);
+                };
+                const cancelPress = () => { clearTimeout(pressTimer); pressStart = null; };
 
-            window.addEventListener('resize', () => { if (map) map.updateSize(); });
+                mapEl.addEventListener('touchstart', ev => {
+                    if (ev.touches.length !== 1) { cancelPress(); return; }
+                    startPress(ev.touches[0].clientX, ev.touches[0].clientY, ev.target);
+                }, { passive: true });
+                mapEl.addEventListener('touchmove', ev => {
+                    if (ev.touches.length !== 1) return;
+                    movePress(ev.touches[0].clientX, ev.touches[0].clientY);
+                }, { passive: true });
+                mapEl.addEventListener('touchend', cancelPress, { passive: true });
+                mapEl.addEventListener('touchcancel', cancelPress, { passive: true });
+
+                window.addEventListener('resize', () => { if (map) map.updateSize(); });
+            }
 
             // Загружаем локацию пользователя если уже записан трек
             if (state.recording.active) renderRecordingOnMap();
@@ -6071,7 +6160,7 @@
             document.getElementById('track-title-input').value = '';
             document.getElementById('track-class-input').value = normalizeVehicleClass(state.crew?.vehicleClass || 'Стандарт +');
             document.getElementById('track-vehicle-input').value = state.crew?.car || '';
-            document.getElementById('track-difficulty-input').value = '3';
+            updateSaveTrackDifficultyUI(3);
             document.getElementById('track-desc-input').value = '';
             document.getElementById('save-track-modal')?.classList.remove('hidden');
         }
@@ -6263,76 +6352,76 @@
                 const photoUrl = state.pendingWptPhotoFile ? await uploadImageToStorage(state.pendingWptPhotoFile, 'waypoints', 960) : '';
                 const wp = { id: 'wp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), uid: state.crew?.uid || '', author: state.crew?.nick || 'Экипаж', lat: state.wptCoords.lat, lng: state.wptCoords.lng, comment, photo: photoUrl, createdAt: Date.now() };
                 closeWaypointModal();
-                if (state.wptTargetMode === 'recording') {
-                    state.recording.waypoints.push(wp);
-                    persistActiveRecording();
-                    updateRecorderUI();
-                    renderRecordingOnMap();
-                    showToast('Точка с заметкой добавлена к треку!', 'success');
-                } else if (state.wptTargetMode === 'saved_track' && state.activeTrackId) {
-                    const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
-                    if (!tr) return false;
-                    if (!Array.isArray(tr.waypoints)) tr.waypoints = [];
-                    tr.waypoints.push(wp);
-                    saveLocalState();
-                    showTrackOnMap(tr.id, false);
-                    renderTracksList();
-                    showToast('Заметка сохранена на маршруте!', 'success');
-                    if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, waypoints: tr.waypoints }, 'update', 'id');
-                }
-            } catch (err) { showToast('Не удалось сохранить заметку', 'error'); }
-            finally { if (btn) btn.disabled = false; }
-            return false;
+        function getDifficultyMeta(val) {
+            const n = Math.max(1, Math.min(5, Math.round(Number(val) || 3)));
+            return { num: n, ...(DIFFICULTY_META[n] || DIFFICULTY_META[3]) };
         }
 
-        async function deleteWaypointFromTrack(trackId, wpId) {
-            const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.waypoints)) return;
-            tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wpId));
-            saveLocalState();
-            closeMapPopup();
-            showTrackOnMap(tr.id, false);
-            renderTracksList();
-            showToast('Заметка удалена', 'info');
-            if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, waypoints: tr.waypoints }, 'update', 'id');
-        }
-
-        async function toggleFavoriteTrack(trackId) {
-            if (!trackId) return;
-            const key = String(trackId);
-            const idx = state.favoriteTrackIds.indexOf(key);
-            if (idx >= 0) { state.favoriteTrackIds.splice(idx, 1); showToast('Убрано из избранного', 'info'); }
-            else { state.favoriteTrackIds.push(key); showToast('Добавлено в избранное ⭐', 'success'); }
-            saveLocalState();
-            if (String(state.activeTrackId) === key) {
-                const svg = document.getElementById('active-track-fav-btn')?.querySelector('svg');
-                if (svg) svg.setAttribute('fill', idx < 0 ? 'currentColor' : 'none');
+        function updateSaveTrackDifficultyUI(val) {
+            const meta = getDifficultyMeta(val);
+            const inp = document.getElementById('track-difficulty-input');
+            const pct = ((meta.num - 1) / 4) * 100;
+            if (inp) {
+                inp.value = String(meta.num);
+                inp.style.setProperty('--slider-pct', `${pct}%`);
+                inp.style.setProperty('--slider-color', meta.color);
             }
-            renderTracksList();
-            if (state.crew) await syncPlayerToSupabase();
+            const lbl = document.getElementById('track-difficulty-label');
+            if (lbl) {
+                lbl.textContent = `${meta.num} / 5 — ${meta.label}`;
+                lbl.style.color = meta.color;
+            }
+            document.querySelectorAll('.sdiff-tick').forEach(btn => {
+                const isSel = Number(btn.dataset.sdiff) === meta.num;
+                btn.style.color = isSel ? meta.color : '';
+            });
         }
 
-        function setTracksFilter(f) {
-            state.tracksFilter = f;
-            document.querySelectorAll('.tfilter-btn').forEach(b => {
-                const active = b.dataset.tfilter === f;
-                b.className = active ? 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-sky-600 text-white' : 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition text-emerald-200/75 hover:text-white';
+        function setSaveTrackDifficultyValue(val) {
+            updateSaveTrackDifficultyUI(val);
+        }
+
+        function previewTrackDifficulty(trackId, val) {
+            const key = String(trackId);
+            const meta = getDifficultyMeta(val);
+            const pct = ((meta.num - 1) / 4) * 100;
+            const inp = document.getElementById(`trk-diff-slider-${key}`);
+            if (inp) {
+                inp.style.setProperty('--slider-pct', `${pct}%`);
+                inp.style.setProperty('--slider-color', meta.color);
+            }
+            const lbl = document.getElementById(`trk-diff-my-${key}`);
+            if (lbl) {
+                lbl.textContent = `Оценка: ${meta.num} / 5 — ${meta.short}`;
+                lbl.style.color = meta.color;
+            }
+            document.querySelectorAll('[data-tdiff-for]').forEach(btn => {
+                if (btn.dataset.tdiffFor !== key) return;
+                const isSel = Number(btn.dataset.tdiffVal) === meta.num;
+                btn.style.color = isSel ? meta.color : '';
+                btn.classList.toggle('text-emerald-200/45', !isSel);
             });
-            renderTracksList();
         }
 
         async function voteTrackDifficulty(trackId, score) {
-            if (!state.crew) { openAuthModal(); return; }
+            activeDiffSliderKey = null;
+            if (!state.crew) {
+                renderTracksList();
+                openAuthModal();
+                return;
+            }
+            const numScore = Math.max(1, Math.min(5, Math.round(Number(score))));
+            if (!Number.isFinite(numScore)) return;
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr) return;
             if (!tr.difficultyVotes || typeof tr.difficultyVotes !== 'object') tr.difficultyVotes = {};
-            tr.difficultyVotes[state.crew.uid] = Number(score);
+            tr.difficultyVotes[state.crew.uid] = numScore;
             const vals = Object.values(tr.difficultyVotes).map(Number).filter(n => n >= 1 && n <= 5);
             tr.difficulty = Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
             saveLocalState();
             renderTracksList();
             if (String(state.activeTrackId) === String(tr.id)) showTrackOnMap(tr.id, false);
-            showToast(`Ваша оценка сложности: ${score} / 5 (средняя ${tr.difficulty})`, 'success');
+            showToast(`Ваша оценка сложности: ${numScore} / 5 (средняя ${tr.difficulty})`, 'success');
             if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, difficulty: tr.difficulty, difficulty_votes: tr.difficultyVotes }, 'update', 'id');
         }
 
@@ -6502,6 +6591,9 @@
                 const isOpen = state.openTrackCommentsId === key;
                 const myVote = state.crew && tr.difficultyVotes ? Number(tr.difficultyVotes[state.crew.uid] || 0) : 0;
                 const voteCount = tr.difficultyVotes ? Object.keys(tr.difficultyVotes).length : 0;
+                const sliderVal = myVote >= 1 ? myVote : (tr.difficulty ? Math.max(1, Math.min(5, Math.round(tr.difficulty))) : 3);
+                const sliderMeta = getDifficultyMeta(sliderVal);
+                const sliderPct = ((sliderVal - 1) / 4) * 100;
                 const startPt = Array.isArray(tr.points) && tr.points.length ? normalizeTrackPoint(tr.points[0]) : null;
                 const draftVal = trackCommentDrafts[key] || '';
                 const pendPh = pendingCommentPhotos[key];
@@ -6544,8 +6636,8 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
-                                <button type="button" onclick="toggleFavoriteTrack('${escapeJsAttr(key)}')" title="В избранное" class="text-amber-300 hover:scale-110 transition shrink-0">
-                                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                <button type="button" onclick="toggleFavoriteTrack('${escapeJsAttr(key)}')" title="В избранное" class="text-amber-300 hover:scale-110 transition shrink-0 p-0.5 flex items-center justify-center">
+                                    <svg viewBox="0 0 24 24" class="w-5 h-5" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                                 </button>
                                 <span class="font-extrabold text-sm text-white truncate">${escapeHtml(tr.title)}</span>
                             </div>
@@ -6560,11 +6652,29 @@
 
                     ${tr.description ? `<p class="text-xs text-emerald-100/85 leading-relaxed">${escapeHtml(tr.description)}</p>` : ''}
 
-                    <!-- Оценка сложности маршрута -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/25 border border-white/10 rounded-xl px-3 py-2 text-[11px]">
-                        <span class="text-amber-300 font-bold">Сложность: ${tr.difficulty ? `${Number(tr.difficulty).toFixed(1)} / 5` : 'не оценена'}${voteCount ? ` <span class="text-emerald-200/55 font-normal">(${voteCount})</span>` : ''}</span>
-                        <div class="flex items-center gap-1">
-                            ${[1,2,3,4,5].map(n => `<button type="button" onclick="voteTrackDifficulty('${escapeJsAttr(key)}', ${n})" class="w-6 h-6 rounded-lg font-black text-[10px] transition ${myVote === n ? 'bg-amber-400 text-slate-950' : (n <= Math.round(tr.difficulty || 0) ? 'bg-amber-500/25 text-amber-200 hover:bg-amber-400/50' : 'bg-white/10 text-emerald-100/60 hover:bg-white/20')}">${n}</button>`).join('')}
+                    <!-- Оценка сложности маршрута (ползунок) -->
+                    <div class="bg-black/25 border border-white/10 rounded-xl px-3 py-2.5 text-[11px] space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span class="text-amber-300 font-bold">Сложность: ${tr.difficulty ? `${Number(tr.difficulty).toFixed(1)} / 5` : 'не оценена'}${voteCount ? ` <span class="text-emerald-200/55 font-normal">(${voteCount})</span>` : ''}</span>
+                            <span id="trk-diff-my-${escapeHtml(key)}" class="text-[10px] font-bold" style="color:${myVote ? sliderMeta.color : 'rgba(167,243,208,0.65)'}">${myVote ? `Ваша: ${myVote} / 5 — ${sliderMeta.short}` : 'Потяните ползунок'}</span>
+                        </div>
+                        <input
+                            id="trk-diff-slider-${escapeHtml(key)}"
+                            type="range"
+                            min="1"
+                            max="5"
+                            step="1"
+                            value="${sliderVal}"
+                            style="--slider-pct:${sliderPct}%; --slider-color:${sliderMeta.color};"
+                            onpointerdown="activeDiffSliderKey='${escapeJsAttr(key)}'"
+                            ontouchstart="activeDiffSliderKey='${escapeJsAttr(key)}'"
+                            oninput="previewTrackDifficulty('${escapeJsAttr(key)}', this.value)"
+                            onchange="voteTrackDifficulty('${escapeJsAttr(key)}', this.value)"
+                            aria-label="Оценить сложность маршрута"
+                            class="diff-slider"
+                        >
+                        <div class="flex justify-between px-0.5 text-[10px] font-bold">
+                            ${[1,2,3,4,5].map(n => `<button type="button" data-tdiff-for="${escapeHtml(key)}" data-tdiff-val="${n}" onclick="voteTrackDifficulty('${escapeJsAttr(key)}', ${n})" class="px-1.5 py-0.5 rounded-md transition ${sliderVal === n ? '' : 'text-emerald-200/45 hover:text-emerald-100'}" style="${sliderVal === n ? `color:${getDifficultyMeta(n).color}` : ''}">${n}</button>`).join('')}
                         </div>
                     </div>
 
@@ -7226,6 +7336,13 @@
             if (state.recording.active && !state.recording.paused) acquireWakeLock();
             if (state.recording.mode === 'gps' && state.recording.active) locateMe(false);
             else if (state.shareLocation && state.crew) locateMe(false);
+        });
+
+        // Страховка сброса флага перетаскивания ползунка сложности
+        ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'].forEach(ev => {
+            document.addEventListener(ev, () => {
+                if (activeDiffSliderKey) setTimeout(() => { activeDiffSliderKey = null; }, 250);
+            }, { passive: true });
         });
 
         if (document.readyState === 'loading') {
