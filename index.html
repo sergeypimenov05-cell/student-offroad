@@ -2919,6 +2919,9 @@
                 hydratedSpecsForUid = null;
                 try {
                     localStorage.removeItem(STORAGE_KEYS.crew);
+                    localStorage.removeItem('so_crew_v4');
+                    localStorage.removeItem('student_offroad_crew');
+                } catch (e) {}
                 document.getElementById('sidebar-avatar').innerHTML = '<span>4×4</span>';
                 document.getElementById('sidebar-nick').textContent = 'Войти';
                 document.getElementById('sidebar-meta').textContent = 'Нажмите для входа';
@@ -3606,6 +3609,11 @@
                     if (pickedAlt !== null) {
                         selectRouteAlternative(pickedAlt);
                         return;
+                    }
+                }
+                closeMapPopup();
+            });
+
             // Долгое нажатие (touch 550ms) и ПКМ на карте (игнорируем клики по маркерам и всплывающим окнам)
             const mapEl = document.getElementById('map');
             const isOverlayTarget = (ev) => Boolean(ev?.target?.closest?.('.ol-overlaycontainer-stopevent, .map-popup-card, .flag-pin-btn, .sos-pin, .wpt-pin, .friend-pin-box'));
@@ -4093,23 +4101,22 @@
             showToast(`Метка #${number} сохранена`, 'success');
 
             if (sbClient) {
-                const oldId = String(trackObj.id);
-                const res = await safeSupabaseWrite('tracks', {
-                    id: trackObj.id, uid: trackObj.uid, nick: trackObj.author, car: vehicleUsed || '4×4',
-                    vehicle_used: vehicleUsed, name: trackObj.title, cls: trackObj.vehicleClass,
-                    description: trackObj.description, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes,
-                    distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec,
-                    points: trackObj.points, waypoints: trackObj.waypoints, created_at: trackObj.createdAt
-                }, 'upsert', 'id');
+                const res = await safeSupabaseWrite('tags', {
+                    id: tagObj.id,
+                    number: tagObj.number,
+                    lat: tagObj.lat,
+                    lng: tagObj.lng,
+                    status: tagObj.status,
+                    cls: tagObj.vehicleClass,
+                    description: tagObj.description,
+                    holder: tagObj.holder,
+                    photo: tagObj.photo,
+                    updated_at: tagObj.updatedAt
+                }, existing ? 'upsert' : 'insert', 'id');
                 if (res.ok && res.data && res.data.id !== undefined) {
-                    const newId = String(res.data.id);
-                    if (newId !== oldId) {
-                        trackObj.id = newId;
-                        if (String(state.activeTrackId) === oldId) state.activeTrackId = newId;
-                        state.favoriteTrackIds = state.favoriteTrackIds.map(fid => fid === oldId ? newId : fid);
-                        saveLocalState();
-                        renderAllUi();
-                    }
+                    tagObj.id = res.data.id;
+                    if (existing) existing.id = res.data.id;
+                    saveLocalState();
                 }
             }
             return false;
@@ -4756,289 +4763,22 @@
             showToast(`Маршрут «${title}» сохранён!`, 'success');
 
             if (sbClient) {
-                await safeSupabaseWrite('tracks', {
+                const oldId = String(trackObj.id);
+                const res = await safeSupabaseWrite('tracks', {
                     id: trackObj.id, uid: trackObj.uid, nick: trackObj.author, car: vehicleUsed || '4×4',
                     vehicle_used: vehicleUsed, name: trackObj.title, cls: trackObj.vehicleClass,
                     description: trackObj.description, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes,
                     distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec,
                     points: trackObj.points, waypoints: trackObj.waypoints, created_at: trackObj.createdAt
                 }, 'upsert', 'id');
-            }
-            return false;
-        }
-
-        async function voteTrackDifficulty(trackId, score) {
-            if (!state.crew) { openAuthModal(); return; }
-            const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr) return;
-            if (!tr.difficultyVotes || typeof tr.difficultyVotes !== 'object') tr.difficultyVotes = {};
-            tr.difficultyVotes[state.crew.uid] = Number(score);
-            const vals = Object.values(tr.difficultyVotes).map(Number).filter(v => v >= 1 && v <= 5);
-            tr.difficulty = vals.reduce((a, b) => a + b, 0) / vals.length;
-            saveLocalState(); renderTracksList();
-            showToast(`Ваша оценка сложности: ${score}/5`, 'success');
-            if (sbClient) {
-                await safeSupabaseWrite('tracks', {
-                    id: tr.id, difficulty: Number(tr.difficulty.toFixed(2)), difficulty_votes: tr.difficultyVotes
-                }, 'update', 'id');
-            }
-        }
-
-        function showTrackOnMap(trackId, fit = true) {
-            const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.points) || tr.points.length < 2) return;
-            if (fit && state.activeTab !== 'map') switchTab('map');
-            state.activeTrackId = String(tr.id);
-
-            const wpts = Array.isArray(tr.waypoints) ? tr.waypoints : [];
-            const isFav = state.favoriteTrackIds.includes(String(tr.id));
-            document.getElementById('active-track-title').textContent = tr.title;
-            document.getElementById('active-track-meta').textContent = `${Number(tr.distanceKm || 0).toFixed(2)} км • ${normalizeVehicleClass(tr.vehicleClass)}${tr.difficulty > 0 ? ' • 🔥 ' + Number(tr.difficulty).toFixed(1) + '/5' : ''} • ${wpts.length} заметок`;
-            const favBtn = document.getElementById('active-track-fav-btn');
-            if (favBtn) favBtn.className = `p-1.5 rounded-xl transition ${isFav ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-300'}`;
-            document.getElementById('active-track-banner')?.classList.remove('hidden');
-
-            if (!activeTrackLayer || !map || !window.ol) return;
-            const src = activeTrackLayer.getSource();
-            src.clear();
-            activeTrackWpOverlays = clearOverlayList(activeTrackWpOverlays);
-
-            const line = new ol.Feature({ geometry: new ol.geom.LineString(tr.points.map(p => toMapCoord(p[0], p[1]))) });
-            line.setStyle(createArrowStyleFn('#38bdf8', 4.5, undefined, 82));
-            src.addFeature(line);
-
-            const addEndpoint = (pt, bg, title) => {
-                const el = document.createElement('button');
-                el.type = 'button';
-                el.style.cssText = `width:15px;height:15px;border-radius:999px;background:${bg};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.6);cursor:pointer;`;
-                el.title = title;
-                el.onclick = (ev) => {
-                    ev.stopPropagation();
-                    openMapPopup(pt[0], pt[1], `<div class="space-y-2 text-xs pr-4"><div class="font-black text-white">${escapeHtml(title)}</div><button type="button" onclick="closeMapPopup(); buildRouteToPoint(${pt[0]}, ${pt[1]}, '${escapeJsAttr(title)}', 'road')" class="w-full py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-black">🧭 Маршрут сюда</button></div>`, -12);
-                };
-                const ov = new ol.Overlay({ element: el, position: toMapCoord(pt[0], pt[1]), positioning: 'center-center', stopEvent: true });
-                map.addOverlay(ov);
-                activeTrackWpOverlays.push(ov);
-            };
-            addEndpoint(tr.points[0], '#22c55e', `Старт: ${tr.title}`);
-            addEndpoint(tr.points[tr.points.length - 1], '#ef4444', `Финиш: ${tr.title}`);
-
-            wpts.forEach(wp => {
-                const canDel = isAdminUser() || (state.crew && (wp.uid === state.crew.uid || tr.uid === state.crew.uid));
-                const el = document.createElement('button');
-                el.type = 'button';
-                el.className = 'wpt-pin';
-                el.textContent = wp.photo ? '📷' : '💬';
-                el.onclick = (ev) => {
-                    ev.stopPropagation();
-                    openMapPopup(wp.lat, wp.lng, `
-                        <div class="space-y-2 text-xs pr-4">
-                            <div class="flex items-center justify-between gap-2"><span class="font-black text-amber-300">Заметка • ${escapeHtml(wp.author || 'Экипаж')}</span><span class="text-[10px] text-emerald-200/60">${formatTimeShort(wp.createdAt)}</span></div>
-                            ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото" onclick="openLightbox('${escapeJsAttr(wp.photo)}')" class="w-full max-h-40 object-cover rounded-xl border border-white/15 cursor-zoom-in">` : ''}
-                            <div class="bg-black/30 p-2 rounded-xl border border-amber-400/20 text-white">${escapeHtml(wp.comment || '')}</div>
-                            ${canDel ? `<button type="button" onclick="deleteWaypointFromTrack('${escapeJsAttr(tr.id)}', '${escapeJsAttr(wp.id)}')" class="w-full py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-200 font-bold text-[11px]">Удалить заметку</button>` : ''}
-                        </div>
-                    `, -18);
-                };
-                const ov = new ol.Overlay({ element: el, position: toMapCoord(wp.lat, wp.lng), positioning: 'center-center', stopEvent: true });
-                map.addOverlay(ov);
-                activeTrackWpOverlays.push(ov);
-            });
-            if (fit) setTimeout(() => fitCoordsOnMap(tr.points), 80);
-        }
-
-        function clearActiveTrackFromMap() {
-            state.activeTrackId = null;
-            toggleWaypointPickMode(false);
-            if (activeTrackLayer) activeTrackLayer.getSource().clear();
-            activeTrackWpOverlays = clearOverlayList(activeTrackWpOverlays);
-            document.getElementById('active-track-banner')?.classList.add('hidden');
-        }
-
-        function toggleWaypointPickMode(force = null) {
-            state.pickingWaypointOnMap = force !== null ? Boolean(force) : !state.pickingWaypointOnMap;
-            document.getElementById('waypoint-pick-banner')?.classList.toggle('hidden', !state.pickingWaypointOnMap);
-            const mapEl = document.getElementById('map');
-            if (mapEl) mapEl.style.cursor = state.pickingWaypointOnMap ? 'crosshair' : '';
-        }
-
-        function openWaypointModalForRecording() {
-            let lat = NN_CENTER[0], lng = NN_CENTER[1];
-            if (state.userCoords) { lat = state.userCoords.lat; lng = state.userCoords.lng; }
-            else if (state.recording.points.length) { const l = state.recording.points[state.recording.points.length - 1]; lat = l[0]; lng = l[1]; }
-            else if (map) { const c = fromMapCoord(map.getView().getCenter()); lat = c.lat; lng = c.lng; }
-            openWaypointModal('recording', lat, lng);
-        }
-
-        function openWaypointModal(mode, lat, lng) {
-            state.wptTargetMode = mode;
-            state.wptCoords = { lat: Number(Number(lat).toFixed(6)), lng: Number(Number(lng).toFixed(6)) };
-            state.pendingWptPhotoFile = null;
-            document.getElementById('wpt-coords-label').textContent = `${state.wptCoords.lat}, ${state.wptCoords.lng}`;
-            document.getElementById('wpt-comment-input').value = '';
-            document.getElementById('wpt-photo-input').value = '';
-            document.getElementById('wpt-photo-label').textContent = 'Прикрепить фото участка';
-            const prev = document.getElementById('wpt-photo-preview');
-            prev.src = ''; prev.classList.add('hidden');
-            document.getElementById('waypoint-modal').classList.remove('hidden');
-            safeCreateIcons();
-        }
-        function closeWaypointModal() { document.getElementById('waypoint-modal').classList.add('hidden'); }
-
-        async function handleWaypointPhotoSelect(e) {
-            const file = e.target?.files?.[0];
-            if (!file) return;
-            try {
-                const { dataUrl } = await compressImageFile(file, 720, 0.72);
-                state.pendingWptPhotoFile = file;
-                const prev = document.getElementById('wpt-photo-preview');
-                prev.src = dataUrl; prev.classList.remove('hidden');
-                document.getElementById('wpt-photo-label').textContent = 'Фото выбрано (нажмите для замены)';
-            } catch (err) { showToast('Не удалось обработать фото', 'error'); }
-        }
-
-        async function saveWaypoint(e) {
-            if (e && e.preventDefault) e.preventDefault();
-            const comment = (document.getElementById('wpt-comment-input')?.value || '').trim();
-            if (!comment || !state.wptCoords) return false;
-            const btn = document.getElementById('wpt-submit-btn');
-            if (btn) btn.disabled = true;
-            let photoUrl = '';
-            try {
-                if (state.pendingWptPhotoFile) photoUrl = await uploadImageToStorage(state.pendingWptPhotoFile, 'waypoints', 900);
-            } catch (err) {
-                showToast('Не удалось загрузить фото заметки', 'error');
-                return false;
-            } finally {
-                if (btn) btn.disabled = false;
-            }
-            const wp = {
-                id: 'wp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                uid: state.crew?.uid || '', author: state.crew?.nick || 'Экипаж',
-                lat: state.wptCoords.lat, lng: state.wptCoords.lng, comment, photo: photoUrl, createdAt: Date.now()
-            };
-            closeWaypointModal();
-
-            if (state.wptTargetMode === 'recording') {
-                state.recording.waypoints.push(wp);
-                persistActiveRecording(); updateRecorderUI(); renderRecordingOnMap();
-                showToast('Путевая точка добавлена к треку!', 'success');
-            } else if (state.wptTargetMode === 'saved_track' && state.activeTrackId) {
-                const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
-                if (!tr) return false;
-                if (!Array.isArray(tr.waypoints)) tr.waypoints = [];
-                tr.waypoints.push(wp);
-                saveLocalState(); showTrackOnMap(tr.id, false); renderTracksList();
-                showToast('Заметка сохранена на маршруте!', 'success');
-                if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, waypoints: tr.waypoints }, 'update', 'id');
-            }
-            return false;
-        }
-
-        async function deleteWaypointFromTrack(trackId, wpId) {
-            const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.waypoints)) return;
-            tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wpId));
-            saveLocalState(); closeMapPopup(); showTrackOnMap(tr.id, false); renderTracksList();
-            showToast('Заметка удалена', 'info');
-            if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, waypoints: tr.waypoints }, 'update', 'id');
-        }
-
-        function setTracksFilter(f) {
-            state.tracksFilter = f;
-            document.querySelectorAll('.tracks-filter-btn').forEach(btn => {
-                const active = btn.dataset.trf === f;
-                btn.className = active
-                    ? 'tracks-filter-btn px-3 py-1.5 rounded-xl font-bold transition bg-sky-500 text-slate-950'
-                    : 'tracks-filter-btn px-3 py-1.5 rounded-xl font-bold transition text-emerald-100/75 hover:text-white';
-            });
-            renderTracksList();
-        }
-
-        async function toggleFavoriteTrack(trackId) {
-            if (!trackId) return;
-            const idStr = String(trackId);
-            const idx = state.favoriteTrackIds.indexOf(idStr);
-            if (idx >= 0) { state.favoriteTrackIds.splice(idx, 1); showToast('Убрано из избранного', 'info'); }
-            else { state.favoriteTrackIds.push(idStr); showToast('Добавлено в избранное ⭐', 'success'); }
-            saveLocalState();
-            renderTracksList();
-            if (state.activeTrackId && String(state.activeTrackId) === idStr) {
-                const isFav = state.favoriteTrackIds.includes(idStr);
-                const btn = document.getElementById('active-track-fav-btn');
-                if (btn) btn.className = `p-1.5 rounded-xl transition ${isFav ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-300'}`;
-            }
-            if (sbClient && state.crew) await safeSupabaseWrite('players', { uid: state.crew.uid, favorite_tracks: state.favoriteTrackIds }, 'update', 'uid');
-        }
-
-        function toggleTrackComments(trackId) {
-            const idStr = String(trackId);
-            openTrackCommentsId = (openTrackCommentsId === idStr) ? null : idStr;
-            renderTracksList();
-        }
-
-        async function handleCommentPhotoSelect(trackId, e) {
-            const file = e.target?.files?.[0];
-            e.target.value = '';
-            if (!file) return;
-            try {
-                const { dataUrl } = await compressImageFile(file, 880, 0.75);
-                pendingCommentPhotos[String(trackId)] = { file, preview: dataUrl };
-                renderTracksList();
-            } catch (err) { showToast('Не удалось обработать фото', 'error'); }
-        }
-
-        function clearCommentPhoto(trackId) {
-            delete pendingCommentPhotos[String(trackId)];
-            renderTracksList();
-        }
-
-        async function sendTrackComment(trackId, e) {
-            if (e && e.preventDefault) e.preventDefault();
-            if (!state.crew) { openAuthModal(); return false; }
-            const idStr = String(trackId);
-            const inp = document.getElementById('track-cmt-input-' + idStr);
-            const text = (inp?.value || '').trim();
-            const pending = pendingCommentPhotos[idStr];
-            if (!text && !pending) return false;
-
-            let photoUrl = '';
-            if (pending && pending.file) {
-                try {
-                    photoUrl = await uploadImageToStorage(pending.file, 'chat', 900);
-                } catch (err) {
-                    showToast('Не удалось загрузить фото', 'error');
-                    return false;
-                }
-                delete pendingCommentPhotos[idStr];
-            }
-
-            const msg = {
-                id: 'tc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                room: 'track:' + idStr, uid: state.crew.uid, author: state.crew.nick,
-                text: text || '', photo: photoUrl, createdAt: Date.now()
-            };
-            state.chat.push(msg);
-            lastChatCount = state.chat.length;
-            if (inp) inp.value = '';
-            saveLocalState(); renderTracksList();
-
-            if (sbClient) {
-                const res = await safeSupabaseWrite('chat', {
-                    room: msg.room, uid: msg.uid, nick: msg.author,
-                    text: msg.text || (photoUrl ? 'Фото' : ''),
-                    photo: photoUrl || null, created_at: msg.createdAt
-                }, 'insert');
-                if (res.ok && res.data?.id !== undefined) {
-                    msg.id = res.data.id;
-                    saveLocalState();
-                }
-                if (res.ok && res.droppedCols && res.droppedCols.includes('photo') && photoUrl) {
-                    if (photoUrl.startsWith('http') && res.data?.id !== undefined) {
-                        const fallbackTxt = `${msg.text}\n[photo:${photoUrl}]`.trim();
-                        await safeSupabaseWrite('chat', { id: res.data.id, text: fallbackTxt }, 'update', 'id');
-                    } else {
-                        showToast('Выполните supabase_update.sql, чтобы фото в комментариях видели все', 'warning');
+                if (res.ok && res.data && res.data.id !== undefined) {
+                    const newId = String(res.data.id);
+                    if (newId !== oldId) {
+                        trackObj.id = newId;
+                        if (String(state.activeTrackId) === oldId) state.activeTrackId = newId;
+                        state.favoriteTrackIds = state.favoriteTrackIds.map(fid => fid === oldId ? newId : fid);
+                        saveLocalState();
+                        renderAllUi();
                     }
                 }
             }
