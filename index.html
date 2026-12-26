@@ -244,9 +244,9 @@
 
         /* Безопасные отступы для плавающей мобильной панели */
         .mobile-nav-safe { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-        .tab-scroll-pad { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+        .tab-scroll-pad { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
         @media (min-width: 1024px) {
-            .tab-scroll-pad { padding-bottom: 24px; }
+            .tab-scroll-pad { padding-bottom: 24px !important; }
         }
 
         /* Аккуратный скроллбар внутри вкладок */
@@ -474,15 +474,15 @@
                 </div>
 
                 <!-- Панель записи трека -->
-                <div id="track-recorder-panel" class="hidden anim-toolbar-in absolute bottom-[86px] lg:bottom-4 left-3 right-3 sm:right-auto sm:w-[350px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-red-500 p-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
+                <div id="track-recorder-panel" class="hidden anim-toolbar-in absolute bottom-[calc(86px+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-3 right-[70px] sm:right-auto sm:w-[350px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-red-500 p-2.5 sm:p-3">
+                    <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+                        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                             <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-red-500 rec-dot-active shrink-0"></span>
-                            <div id="rec-compact-summary" class="text-xs font-black text-white truncate">Запись трека • 0.00 км • 00:00</div>
+                            <div id="rec-compact-summary" class="text-[11px] sm:text-xs font-black text-white truncate">Запись • 0.00 км • 00:00</div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="openWaypointModal(null, null)" class="h-7 px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[10px] font-bold transition">+ Точка</button>
-                            <button type="button" onclick="toggleTrackPanelCollapse()" class="w-7 h-7 rounded-lg hover:bg-white/10 text-emerald-200 flex items-center justify-center transition">
+                            <button type="button" onclick="openWaypointModal(null, null)" class="h-7 px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[10px] font-bold whitespace-nowrap shrink-0 transition">+ Точка</button>
+                            <button type="button" onclick="toggleTrackPanelCollapse()" class="w-7 h-7 rounded-lg hover:bg-white/10 text-emerald-200 flex items-center justify-center shrink-0 transition">
                                 <i id="rec-chev" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
                             </button>
                         </div>
@@ -508,7 +508,7 @@
                 </div>
 
                 <!-- Правый вертикальный док кнопок карты -->
-                <div class="absolute right-3 bottom-[88px] lg:bottom-8 z-20 flex flex-col items-center gap-2">
+                <div class="absolute right-3 bottom-[calc(86px+env(safe-area-inset-bottom,0px))] lg:bottom-8 z-20 flex flex-col items-center gap-2">
                     <div class="glass-pill rounded-[22px] p-1.5 flex flex-col items-center gap-1">
                         <button id="dock-friends-toggle-btn" type="button" onclick="toggleShowFriendsOnMap()" title="Скрыть друзей на карте" class="relative w-10 h-10 rounded-2xl bg-purple-500/25 border border-purple-400/50 text-purple-200 flex items-center justify-center transition active:scale-90">
                             <i data-lucide="users" class="w-5 h-5"></i>
@@ -746,21 +746,15 @@
                 <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Категория</label>
                     <select id="reg-class" class="w-full glass-input rounded-xl px-3 py-2">
-                        <optgroup label="Авто">
+                        <optgroup label="Автомобили">
                             <option value="Стандарт">Стандарт</option>
                             <option value="Стандарт +" selected>Стандарт +</option>
                             <option value="Подготовленный">Подготовленный</option>
                             <option value="Абсолютный">Абсолютный</option>
                         </optgroup>
-                        <optgroup label="Мотоциклы">
-                            <option value="Мото Питбайк">Мото Питбайк</option>
-                            <option value="Мото Эндуро">Мото Эндуро</option>
-                            <option value="Мото Хард-эндуро">Мото Хард-эндуро</option>
-                        </optgroup>
-                        <optgroup label="Квадроциклы">
-                            <option value="Квадро Стандарт">Квадро Стандарт</option>
-                            <option value="Квадро Подготовленный">Квадро Подготовленный</option>
-                            <option value="Квадро Экстрим">Квадро Экстрим</option>
+                        <optgroup label="Другая техника">
+                            <option value="Мотоцикл">🏍 Мотоцикл</option>
+                            <option value="Квадроцикл">🛞 Квадроцикл</option>
                         </optgroup>
                     </select>
                 </div>
@@ -917,21 +911,15 @@
                 <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Категория</label>
                     <select id="adm-tag-class" class="w-full glass-input rounded-xl px-3 py-2">
-                        <optgroup label="Авто">
+                        <optgroup label="Автомобили">
                             <option value="Стандарт">Стандарт</option>
                             <option value="Стандарт +">Стандарт +</option>
                             <option value="Подготовленный">Подготовленный</option>
                             <option value="Абсолютный">Абсолютный</option>
                         </optgroup>
-                        <optgroup label="Мотоциклы">
-                            <option value="Мото Питбайк">Мото Питбайк</option>
-                            <option value="Мото Эндуро">Мото Эндуро</option>
-                            <option value="Мото Хард-эндуро">Мото Хард-эндуро</option>
-                        </optgroup>
-                        <optgroup label="Квадроциклы">
-                            <option value="Квадро Стандарт">Квадро Стандарт</option>
-                            <option value="Квадро Подготовленный">Квадро Подготовленный</option>
-                            <option value="Квадро Экстрим">Квадро Экстрим</option>
+                        <optgroup label="Другая техника">
+                            <option value="Мотоцикл">🏍 Мотоцикл</option>
+                            <option value="Квадроцикл">🛞 Квадроцикл</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1011,21 +999,15 @@
                 <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Класс / категория</label>
                     <select id="trk-save-class" class="w-full glass-input rounded-xl px-3 py-2">
-                        <optgroup label="Авто">
+                        <optgroup label="Автомобили">
                             <option value="Стандарт">Стандарт</option>
                             <option value="Стандарт +">Стандарт +</option>
                             <option value="Подготовленный">Подготовленный</option>
                             <option value="Абсолютный">Абсолютный</option>
                         </optgroup>
-                        <optgroup label="Мотоциклы">
-                            <option value="Мото Питбайк">Мото Питбайк</option>
-                            <option value="Мото Эндуро">Мото Эндуро</option>
-                            <option value="Мото Хард-эндуро">Мото Хард-эндуро</option>
-                        </optgroup>
-                        <optgroup label="Квадроциклы">
-                            <option value="Квадро Стандарт">Квадро Стандарт</option>
-                            <option value="Квадро Подготовленный">Квадро Подготовленный</option>
-                            <option value="Квадро Экстрим">Квадро Экстрим</option>
+                        <optgroup label="Другая техника">
+                            <option value="Мотоцикл">🏍 Мотоцикл</option>
+                            <option value="Квадроцикл">🛞 Квадроцикл</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1122,7 +1104,7 @@
                 <p>• <strong>Взятие метки (+50 очков):</strong> найдите свободный флажок, обязательно сделайте фото взятой точки и отметьте её в приложении.</p>
                 <p>• <strong>Установка метки (+30 очков):</strong> переместите взятую метку на новое интересное место, укажите координаты, ориентиры и обязательно прикрепите фото.</p>
                 <p>• <strong>Управление картой:</strong> долгое нажатие на телефоне или правый клик на ПК открывает меню (маршрут, SOS, заметка к треку, метка для админа).</p>
-                <p>• <strong>Категории:</strong> <strong>Авто</strong> (Стандарт, Стандарт +, Подготовленный, Абсолютный), <strong>Мотоциклы</strong> (Мото Питбайк, Мото Эндуро, Мото Хард-эндуро) и <strong>Квадроциклы</strong> (Квадро Стандарт, Квадро Подготовленный, Квадро Экстрим).</p>
+                <p>• <strong>Категории:</strong> <strong>Авто</strong> (Стандарт, Стандарт +, Подготовленный, Абсолютный), <strong>Мотоцикл</strong> и <strong>Квадроцикл</strong> (единые категории без подклассов).</p>
                 <p>• <strong>Администратор</strong> может ставить и редактировать точки без фото, а также откатывать предыдущие версии меток.</p>
             </div>
             <div class="p-3 rounded-2xl bg-black/30 border border-white/10 space-y-2">
@@ -1169,9 +1151,9 @@
         /* =========================================================================
          * 1. КОНФИГУРАЦИЯ (Вставьте свои ключи Supabase или задайте в Профиль → Настройки)
          * ========================================================================= */
-        const DEFAULT_SUPABASE_URL = '';
-        const DEFAULT_SUPABASE_ANON_KEY = '';
-        const DEFAULT_ADMIN_EMAILS = []; // Например: ['you@mail.ru']
+        const DEFAULT_SUPABASE_URL = 'https://ckfunxwggykuqseqduwk.supabase.co';
+        const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_yWwK_Qxa4IiJ3MmMTjnGMg_kw1DGyyB';
+        const DEFAULT_ADMIN_EMAILS = ['sergey.pimenov05@gmail.com'];
 
         const STORAGE_KEYS = {
             crew: 'so_crew_v5',
@@ -1222,12 +1204,8 @@
             { id: 'Стандарт +', label: 'Стандарт +' },
             { id: 'Подготовленный', label: 'Подготовленный' },
             { id: 'Абсолютный', label: 'Абсолютный' },
-            { id: 'Мото Питбайк', label: '🏍 Мото Питбайк' },
-            { id: 'Мото Эндуро', label: '🏍 Мото Эндуро' },
-            { id: 'Мото Хард-эндуро', label: '🏍 Мото Хард-эндуро' },
-            { id: 'Квадро Стандарт', label: '🛞 Квадро Стандарт' },
-            { id: 'Квадро Подготовленный', label: '🛞 Квадро Подготовленный' },
-            { id: 'Квадро Экстрим', label: '🛞 Квадро Экстрим' }
+            { id: 'Мотоцикл', label: '🏍 Мотоцикл' },
+            { id: 'Квадроцикл', label: '🛞 Квадроцикл' }
         ];
 
         const DIFFICULTY_META = {
@@ -1391,6 +1369,9 @@
         let routeFetchSeq = 0;
         let confirmActionFn = null;
         let audioCtx = null;
+        let ctxMenuOpenedAt = 0;
+        let lpSuppressNextClick = false;
+        let lpFired = false;
 
         let offlineDb = null;
         let offlinePacksCache = [];
@@ -1686,16 +1667,10 @@
             if (!s) return 'Стандарт +';
             if (low.includes('абсолют') || low.includes('прото')) return 'Абсолютный';
             if (low.includes('мото') || low.includes('эндуро') || low.includes('питбайк') || low.includes('кросс') || low.includes('moto')) {
-                if (low.includes('питбайк') || low.includes('лёгк') || low.includes('легк')) return 'Мото Питбайк';
-                if (low.includes('хард') || low.includes('экстрим') || low.includes('про')) return 'Мото Хард-эндуро';
-                if (low.includes('эндуро') || low.includes('кросс')) return 'Мото Эндуро';
-                return s;
+                return 'Мотоцикл';
             }
             if (low.includes('квадро') || low.includes('atv') || low.includes('quad') || low.includes('utv')) {
-                if (low.includes('экстрим') || low.includes('абсолют') || low.includes('про')) return 'Квадро Экстрим';
-                if (low.includes('подготов')) return 'Квадро Подготовленный';
-                if (low.includes('стандарт')) return 'Квадро Стандарт';
-                return s;
+                return 'Квадроцикл';
             }
             if (low.includes('подготов')) return 'Подготовленный';
             if (low.includes('стандарт +') || low.includes('стандарт+')) return 'Стандарт +';
@@ -1805,10 +1780,10 @@
         function normalizeChatMsg(raw) {
             let text = String(raw.text || raw.message || '');
             let photo = String(raw.photo || '');
-            let channel = String(raw.channel || raw.room || 'club');
+            let channel = String(raw.channel || raw.room || 'club').trim();
             const chMatch = text.match(/\[\[CH:([^\]]+)\]\]/);
             if (chMatch) {
-                if (!raw.channel && !raw.room) channel = chMatch[1].trim();
+                if (!channel || channel === 'club') channel = chMatch[1].trim();
                 text = text.replace(chMatch[0], '').trim();
             }
             const imgMatch = text.match(/\[\[IMG:([^\]]+)\]\]/);
@@ -1822,7 +1797,7 @@
                 author: raw.author || raw.nick || 'Экипаж',
                 text,
                 photo,
-                channel,
+                channel: channel || 'club',
                 createdAt: parseTs(raw.createdAt || raw.created_at),
                 _localPending: Boolean(raw._localPending)
             };
@@ -2074,21 +2049,46 @@
             const payload = { ...row };
             const droppedCols = [];
             let lastError = null;
-            for (let attempt = 0; attempt < 20; attempt++) {
+            let skipSelect = false;
+            for (let attempt = 0; attempt < 24; attempt++) {
                 let q;
-                if (mode === 'insert') q = sbClient.from(table).insert(payload).select().maybeSingle();
-                else if (mode === 'update') {
+                if (mode === 'insert') {
+                    q = skipSelect
+                        ? sbClient.from(table).insert(payload)
+                        : sbClient.from(table).insert(payload).select().maybeSingle();
+                } else if (mode === 'update') {
                     const idVal = payload[conflictCol];
                     const patch = { ...payload };
                     delete patch[conflictCol];
-                    q = sbClient.from(table).update(patch).eq(conflictCol, idVal).select().maybeSingle();
+                    q = skipSelect
+                        ? sbClient.from(table).update(patch).eq(conflictCol, idVal)
+                        : sbClient.from(table).update(patch).eq(conflictCol, idVal).select().maybeSingle();
                 } else {
-                    q = sbClient.from(table).upsert(payload, { onConflict: conflictCol }).select().maybeSingle();
+                    q = skipSelect
+                        ? sbClient.from(table).upsert(payload, { onConflict: conflictCol })
+                        : sbClient.from(table).upsert(payload, { onConflict: conflictCol }).select().maybeSingle();
                 }
                 const res = await q;
                 if (!res.error) return { ok: true, data: res.data || payload, droppedCols };
                 lastError = res.error;
                 const msg = String(res.error.message || '');
+                // Повтор без строкового id, если в Supabase колонка id числовая (bigint/int) или uuid
+                if (mode === 'insert' && Object.prototype.hasOwnProperty.call(payload, 'id')
+                    && /invalid input syntax for type (bigint|integer|smallint|uuid)/i.test(msg)
+                    && (msg.includes(String(payload.id)) || (typeof payload.id === 'string' && !/^\d+$/.test(payload.id) && !/^[0-9a-f-]{36}$/i.test(payload.id)))
+                    && !msg.includes(String(payload.created_at || '___never___'))) {
+                    droppedCols.push('id');
+                    delete payload.id;
+                    continue;
+                }
+                // Повтор без created_at при несовпадении типа колонки времени
+                if (mode === 'insert' && Object.prototype.hasOwnProperty.call(payload, 'created_at')
+                    && (/created_at/i.test(msg) || msg.includes(String(payload.created_at)))
+                    && /invalid input syntax|type /i.test(msg)) {
+                    droppedCols.push('created_at');
+                    delete payload.created_at;
+                    continue;
+                }
                 const m = msg.match(/column\s+(?:"?[\w]+"?\.)?"?([\w]+)"?\s+of relation/i)
                     || msg.match(/Could not find the '([^']+)' column/i)
                     || msg.match(/column\s+[\w]+\."?([\w]+)"?\s+does not exist/i)
@@ -2096,6 +2096,11 @@
                 if (m && m[1] && Object.prototype.hasOwnProperty.call(payload, m[1])) {
                     droppedCols.push(m[1]);
                     delete payload[m[1]];
+                    continue;
+                }
+                // Если RLS разрешает INSERT, но запрещает SELECT возвращаемой строки
+                if (!skipSelect && /row-level security/i.test(msg)) {
+                    skipSelect = true;
                     continue;
                 }
                 break;
@@ -2187,7 +2192,7 @@
             };
             let res = await safeSupabaseWrite('chat', payload, 'insert', 'id');
             const errStr = String(res.error?.message || '');
-            if (!res.ok && /null value in column "(message|nick|room)"/i.test(errStr)) {
+            if (!res.ok && /null value in column "(message|nick|room|text|author|channel)"/i.test(errStr)) {
                 const alt = {
                     id: msg.id,
                     uid: msg.uid,
@@ -2204,6 +2209,7 @@
             }
             if (res.ok) {
                 const dropped = res.droppedCols || [];
+                const savedId = res.data?.id;
                 let finalText = msg.text || '';
                 if (dropped.includes('channel') && msg.channel && msg.channel !== 'club') {
                     finalText = `[[CH:${msg.channel}]] ${finalText}`.trim();
@@ -2211,23 +2217,24 @@
                 if (dropped.includes('photo') && msg.photo) {
                     finalText = `${finalText} [[IMG:${msg.photo}]]`.trim();
                 }
-                const savedId = res.data?.id ?? msg.id;
-                const patch = { id: savedId };
-                let needPatch = false;
-                if (dropped.includes('text')) {
-                    patch.message = finalText; needPatch = true;
-                } else if (finalText !== (msg.text || '')) {
-                    patch.text = finalText; needPatch = true;
+                if (savedId != null && (dropped.includes('channel') || dropped.includes('photo') || dropped.includes('text') || dropped.includes('author'))) {
+                    const patch = { id: savedId };
+                    let needPatch = false;
+                    if (dropped.includes('text')) {
+                        patch.message = finalText; needPatch = true;
+                    } else if (finalText !== (msg.text || '')) {
+                        patch.text = finalText; needPatch = true;
+                    }
+                    if (dropped.includes('author') && msg.author) {
+                        patch.nick = msg.author; needPatch = true;
+                    }
+                    if (dropped.includes('channel')) {
+                        patch.room = msg.channel || 'club'; needPatch = true;
+                    }
+                    if (needPatch) await safeSupabaseWrite('chat', patch, 'update', 'id').catch(() => {});
                 }
-                if (dropped.includes('author') && msg.author) {
-                    patch.nick = msg.author; needPatch = true;
-                }
-                if (dropped.includes('channel')) {
-                    patch.room = msg.channel || 'club'; needPatch = true;
-                }
-                if (needPatch) await safeSupabaseWrite('chat', patch, 'update', 'id').catch(() => {});
                 msg._localPending = false;
-                if (res.data?.id != null) msg.id = res.data.id;
+                if (savedId != null) msg.id = savedId;
                 return { ok: true, data: res.data };
             }
             return res;
@@ -2283,7 +2290,11 @@
                 ]);
 
                 let tracksRes = tracksResRaw.error ? await sbClient.from('tracks').select('*').limit(200) : tracksResRaw;
-                let chatRes = chatResRaw.error ? await sbClient.from('chat').select('*').limit(1000) : chatResRaw;
+                let chatRes = chatResRaw;
+                if (chatRes.error) {
+                    chatRes = await sbClient.from('chat').select('*').order('id', { ascending: false }).limit(1000);
+                    if (chatRes.error) chatRes = await sbClient.from('chat').select('*').limit(1000);
+                }
 
                 if (!tagsRes.error && Array.isArray(tagsRes.data)) {
                     const onlySeeds = state.tags.length > 0 && state.tags.every(t => String(t.id).startsWith('seed-'));
@@ -3150,6 +3161,12 @@
 
             map.on('singleclick', evt => {
                 closeTopDropdown();
+                const ctxEl = document.getElementById('map-ctx-menu');
+                const ctxOpen = ctxEl && !ctxEl.classList.contains('hidden');
+                if (lpSuppressNextClick || (ctxOpen && Date.now() - ctxMenuOpenedAt < 500)) {
+                    lpSuppressNextClick = false;
+                    return;
+                }
                 closeMapContextMenu();
                 const [lat, lng] = fromMapCoord(evt.coordinate);
 
@@ -3252,6 +3269,7 @@
             viewport.addEventListener('contextmenu', e => {
                 if (e.target.closest('.ol-popup-card') || e.target.closest('button')) return;
                 e.preventDefault();
+                if (lpFired) return;
                 const pixel = map.getEventPixel(e);
                 if (findClickableFeature(pixel)) return;
                 const [lat, lng] = fromMapCoord(map.getCoordinateFromPixel(pixel));
@@ -3260,6 +3278,7 @@
 
             let lpTimer = null, lpStart = null;
             viewport.addEventListener('touchstart', e => {
+                lpFired = false;
                 if (e.touches.length !== 1) { clearTimeout(lpTimer); return; }
                 if (e.target.closest('#map-popup') || e.target.closest('#map-ctx-menu')) return;
                 const t = e.touches[0];
@@ -3268,21 +3287,31 @@
                     const rect = viewport.getBoundingClientRect();
                     const pixel = [t.clientX - rect.left, t.clientY - rect.top];
                     if (findClickableFeature(pixel)) return;
+                    lpFired = true;
+                    lpSuppressNextClick = true;
+                    setTimeout(() => { lpSuppressNextClick = false; }, 900);
                     const [lat, lng] = fromMapCoord(map.getCoordinateFromPixel(pixel));
                     openMapContextMenu(t.clientX, t.clientY, [lat, lng]);
-                }, 560);
+                }, 540);
             }, { passive: true });
             viewport.addEventListener('touchmove', e => {
                 if (!lpStart || e.touches.length !== 1) { clearTimeout(lpTimer); return; }
                 const t = e.touches[0];
                 if (Math.hypot(t.clientX - lpStart.x, t.clientY - lpStart.y) > 10) clearTimeout(lpTimer);
             }, { passive: true });
-            viewport.addEventListener('touchend', () => clearTimeout(lpTimer), { passive: true });
-            viewport.addEventListener('touchcancel', () => clearTimeout(lpTimer), { passive: true });
+            viewport.addEventListener('touchend', e => {
+                clearTimeout(lpTimer);
+                if (lpFired) {
+                    if (e.cancelable) e.preventDefault();
+                    setTimeout(() => { lpFired = false; }, 350);
+                }
+            }, { passive: false });
+            viewport.addEventListener('touchcancel', () => { clearTimeout(lpTimer); lpFired = false; }, { passive: true });
         }
 
         function openMapContextMenu(x, y, latLng) {
             state.ctxCoords = latLng;
+            ctxMenuOpenedAt = Date.now();
             const m = document.getElementById('map-ctx-menu');
             if (!m) return;
             const canWp = state.recording.active || Boolean(state.activeTrackId);
@@ -3293,8 +3322,8 @@
                 ${isAdminUser() ? `<button type="button" onclick="onContextMenuAction('addTag')" class="w-full px-2.5 py-2 rounded-xl hover:bg-white/10 text-left flex items-center gap-2 text-amber-300"><i data-lucide="plus" class="w-3.5 h-3.5 text-amber-400"></i>Поставить метку</button>` : ''}
                 <button type="button" onclick="onContextMenuAction('sos')" class="w-full px-2.5 py-2 rounded-xl hover:bg-red-500/20 text-left flex items-center gap-2 text-red-300"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-red-400"></i>Сигнал SOS здесь</button>
             `;
-            m.style.left = Math.min(x, window.innerWidth - 220) + 'px';
-            m.style.top = Math.min(y, window.innerHeight - 210) + 'px';
+            m.style.left = Math.max(10, Math.min(x, window.innerWidth - 224)) + 'px';
+            m.style.top = Math.max(10, Math.min(y, window.innerHeight - 230)) + 'px';
             m.classList.remove('hidden');
             safeCreateIcons();
         }
@@ -4472,7 +4501,7 @@
             if (!state.crew) { openAuthModal('login'); return; }
             const key = String(trackId);
             const inp = document.getElementById(`trk-cm-in-${key}`);
-            const text = (inp?.value || '').trim();
+            const text = String(inp ? inp.value : (trackCommentDrafts[key] || '')).trim();
             const photoPack = pendingCommentPhotos[key];
             if (!text && !photoPack) return;
 
@@ -4500,6 +4529,8 @@
                 if (!res.ok && res.error) {
                     showToast('Комментарий не отправлен в облако: ' + (res.error.message || 'ошибка Supabase'), 'warning');
                 }
+            } else {
+                showToast('Комментарий сохранён только локально — подключите Supabase в Профиле', 'warning');
             }
         }
 
@@ -5480,68 +5511,87 @@
                 ${cg === 'auto' ? `
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
-                            <span>Размер шин</span>
+                            <span>Размер колёс</span>
                             <select id="calc-tires" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
-                                <option value="0" ${(specs.tires || 0) == 0 ? 'selected' : ''}>До 31"</option>
-                                <option value="1" ${specs.tires == 1 ? 'selected' : ''}>32"–33"</option>
-                                <option value="2" ${specs.tires == 2 ? 'selected' : ''}>34"–35"</option>
-                                <option value="3" ${specs.tires == 3 ? 'selected' : ''}>36"+</option>
+                                <option value="0" ${(Number(specs.tires) || 0) === 0 ? 'selected' : ''}>До 30" (сток, +0)</option>
+                                <option value="1" ${Number(specs.tires) === 1 ? 'selected' : ''}>31" (+1)</option>
+                                <option value="2" ${Number(specs.tires) === 2 ? 'selected' : ''}>32" (+2)</option>
+                                <option value="3" ${Number(specs.tires) === 3 ? 'selected' : ''}>33" (+4)</option>
+                                <option value="4" ${Number(specs.tires) === 4 ? 'selected' : ''}>34"–35" (+6)</option>
+                                <option value="5" ${Number(specs.tires) === 5 ? 'selected' : ''}>36"–37" (+9)</option>
+                                <option value="6" ${Number(specs.tires) === 6 ? 'selected' : ''}>38"+ / трактор (+12)</option>
+                            </select>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                            <span>Протектор</span>
+                            <select id="calc-tread" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
+                                <option value="0" ${(Number(specs.tread) || 0) === 0 ? 'selected' : ''}>Шоссе / A/T (+0)</option>
+                                <option value="1" ${Number(specs.tread) === 1 ? 'selected' : ''}>Грязевые M/T (+2)</option>
+                                <option value="2" ${Number(specs.tread) === 2 ? 'selected' : ''}>Экстрим X/T (+4)</option>
+                            </select>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                            <span>Лебёдка</span>
+                            <select id="calc-winch" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
+                                <option value="0" ${(specs.winch === true ? 1 : (Number(specs.winch) || 0)) === 0 ? 'selected' : ''}>Нет (+0)</option>
+                                <option value="1" ${(specs.winch === true ? 1 : Number(specs.winch)) === 1 ? 'selected' : ''}>1 электрич. (+2)</option>
+                                <option value="2" ${Number(specs.winch) === 2 ? 'selected' : ''}>2 / гидр. / мех. (+5)</option>
+                            </select>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                            <span>Блокировки</span>
+                            <select id="calc-locks" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
+                                <option value="0" ${(specs.locks === true ? 1 : (Number(specs.locks) || 0)) === 0 ? 'selected' : ''}>Нет / штат (+0)</option>
+                                <option value="1" ${(specs.locks === true ? 1 : Number(specs.locks)) === 1 ? 'selected' : ''}>1 блокировка (+2)</option>
+                                <option value="2" ${Number(specs.locks) === 2 ? 'selected' : ''}>2 (перед+зад) (+4)</option>
+                            </select>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2 sm:col-span-2">
+                            <span>Лифт подвески / кузова</span>
+                            <select id="calc-lift" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
+                                <option value="0" ${(specs.lift === true ? 1 : (Number(specs.lift) || 0)) === 0 ? 'selected' : ''}>Нет / сток (+0)</option>
+                                <option value="1" ${(specs.lift === true ? 1 : Number(specs.lift)) === 1 ? 'selected' : ''}>До +5 см (+1)</option>
+                                <option value="2" ${Number(specs.lift) === 2 ? 'selected' : ''}>От +5 см / бодилифт (+3)</option>
                             </select>
                         </label>
                         <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-lift" type="checkbox" ${specs.lift ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Лифт подвески/кузова</span>
+                            <input id="calc-snorkel" type="checkbox" ${specs.snorkel ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Шноркель (+1)</span>
                         </label>
                         <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-winch" type="checkbox" ${specs.winch ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Электрическая лебёдка</span>
+                            <input id="calc-bumper" type="checkbox" ${specs.bumper ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Силовой обвес (+1)</span>
                         </label>
                         <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-locks" type="checkbox" ${specs.locks ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Блокировки дифференциалов</span>
+                            <input id="calc-arches" type="checkbox" ${specs.arches ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Резка арок (+2)</span>
                         </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
+                            <input id="calc-gears" type="checkbox" ${specs.gears ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Пониж. ГП / кит в РК (+2)</span>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
+                            <input id="calc-portals" type="checkbox" ${specs.portals ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Военные / портальные мосты (+5)</span>
+                        </label>
+                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
+                            <input id="calc-proto" type="checkbox" ${specs.proto ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Каркас / перенос радиатора (+4)</span>
+                        </label>
+                    </div>
+                    <div class="text-[10px] text-emerald-200/70 bg-black/20 rounded-xl px-3 py-2 leading-relaxed">
+                        Пороги: <strong>0–3</strong> Стандарт • <strong>4–8</strong> Стандарт + • <strong>9–15</strong> Подготовленный • <strong>16+</strong> Абсолютный
                     </div>
                 ` : cg === 'moto' ? `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2 sm:col-span-2">
-                            <span>Объём двигателя</span>
-                            <select id="calc-moto-engine" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
-                                <option value="0" ${(specs.motoEngine || 0) == 0 ? 'selected' : ''}>До 160 см³ (питбайк)</option>
-                                <option value="1" ${specs.motoEngine == 1 ? 'selected' : ''}>160–300 см³</option>
-                                <option value="2" ${specs.motoEngine == 2 ? 'selected' : ''}>Свыше 300 см³</option>
-                            </select>
-                        </label>
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-moto-tires" type="checkbox" ${specs.motoTires ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Злая кросс/эндуро резина</span>
-                        </label>
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-moto-armor" type="checkbox" ${specs.motoArmor ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Подготовка хард (защита, муссы)</span>
-                        </label>
+                    <div class="p-3 rounded-2xl bg-black/25 border border-white/10 text-emerald-100/90 leading-relaxed">
+                        Все мотоциклы участвуют в единой категории <strong class="text-white">«Мотоцикл»</strong> без деления на подклассы.
                     </div>
                 ` : `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
-                            <span>Размер шин</span>
-                            <select id="calc-quad-tires" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]">
-                                <option value="0" ${(specs.quadTires || 0) == 0 ? 'selected' : ''}>До 26" (сток)</option>
-                                <option value="1" ${specs.quadTires == 1 ? 'selected' : ''}>27"–28"</option>
-                                <option value="2" ${specs.quadTires == 2 ? 'selected' : ''}>29"+ (грязевая)</option>
-                            </select>
-                        </label>
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-quad-winch" type="checkbox" ${specs.quadWinch ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Лебёдка</span>
-                        </label>
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-quad-snorkel" type="checkbox" ${specs.quadSnorkel ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Вынос радиатора / шноркели</span>
-                        </label>
-                        <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center gap-2 cursor-pointer">
-                            <input id="calc-quad-lift" type="checkbox" ${specs.quadLift ? 'checked' : ''} onchange="updateCarClassCalc()" class="accent-emerald-500"><span>Лифт / защита днища</span>
-                        </label>
+                    <div class="p-3 rounded-2xl bg-black/25 border border-white/10 text-emerald-100/90 leading-relaxed">
+                        Все квадроциклы участвуют в единой категории <strong class="text-white">«Квадроцикл»</strong> без деления на подклассы.
                     </div>
                 `}
-                <div class="flex items-center justify-between p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/35">
-                    <div>
-                        <div class="text-[10px] text-emerald-300/80 uppercase font-bold">Расчётный класс</div>
-                        <div id="calc-result-label" class="text-sm font-black text-white">${escapeHtml(normalizeVehicleClass(p.vehicleClass))}</div>
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/35">
+                    <div class="min-w-0">
+                        <div class="text-[10px] text-emerald-300/80 uppercase font-bold">${cg === 'auto' ? 'Расчётный класс' : 'Категория'}</div>
+                        <div id="calc-result-label" class="text-sm font-black text-white">${escapeHtml(cg === 'moto' ? 'Мотоцикл' : (cg === 'quad' ? 'Квадроцикл' : normalizeVehicleClass(p.vehicleClass)))}</div>
+                        <div id="calc-score-label" class="text-[10px] text-emerald-200/80 mt-0.5">${cg === 'auto' ? 'Сумма: 0 баллов' : ''}</div>
                     </div>
-                    <button type="button" onclick="applyVehicleClass()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Применить</button>
+                    <button type="button" onclick="applyVehicleClass()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shrink-0 transition">Применить</button>
                 </div>
             `;
 
@@ -5694,38 +5744,54 @@
             const cg = state.calcGroup || getCategoryGroupFromClass(state.crew?.vehicleClass);
             let cls = 'Стандарт';
             let specs = {};
+            let scoreText = '';
             if (cg === 'moto') {
-                const motoEngine = Number(document.getElementById('calc-moto-engine')?.value || 0);
-                const motoTires = Boolean(document.getElementById('calc-moto-tires')?.checked);
-                const motoArmor = Boolean(document.getElementById('calc-moto-armor')?.checked);
-                const score = motoEngine + (motoTires ? 1 : 0) + (motoArmor ? 2 : 0);
-                if (score >= 3) cls = 'Мото Хард-эндуро';
-                else if (score >= 1) cls = 'Мото Эндуро';
-                else cls = 'Мото Питбайк';
-                specs = { motoEngine, motoTires, motoArmor };
+                cls = 'Мотоцикл';
             } else if (cg === 'quad') {
-                const quadTires = Number(document.getElementById('calc-quad-tires')?.value || 0);
-                const quadWinch = Boolean(document.getElementById('calc-quad-winch')?.checked);
-                const quadSnorkel = Boolean(document.getElementById('calc-quad-snorkel')?.checked);
-                const quadLift = Boolean(document.getElementById('calc-quad-lift')?.checked);
-                const score = quadTires * 2 + (quadWinch ? 1 : 0) + (quadSnorkel ? 2 : 0) + (quadLift ? 1 : 0);
-                if (score >= 5 || quadTires >= 2) cls = 'Квадро Экстрим';
-                else if (score >= 2) cls = 'Квадро Подготовленный';
-                else cls = 'Квадро Стандарт';
-                specs = { quadTires, quadWinch, quadSnorkel, quadLift };
+                cls = 'Квадроцикл';
             } else {
                 const tires = Number(document.getElementById('calc-tires')?.value || 0);
-                const lift = Boolean(document.getElementById('calc-lift')?.checked);
-                const winch = Boolean(document.getElementById('calc-winch')?.checked);
-                const locks = Boolean(document.getElementById('calc-locks')?.checked);
-                const score = tires * 2 + (lift ? 1 : 0) + (winch ? 2 : 0) + (locks ? 2 : 0);
-                if (score >= 7 || tires >= 3) cls = 'Абсолютный';
-                else if (score >= 4) cls = 'Подготовленный';
-                else if (score >= 1) cls = 'Стандарт +';
-                specs = { tires, lift, winch, locks };
+                const tread = Number(document.getElementById('calc-tread')?.value || 0);
+                const winch = Number(document.getElementById('calc-winch')?.value || 0);
+                const locks = Number(document.getElementById('calc-locks')?.value || 0);
+                const lift = Number(document.getElementById('calc-lift')?.value || 0);
+                const snorkel = Boolean(document.getElementById('calc-snorkel')?.checked);
+                const bumper = Boolean(document.getElementById('calc-bumper')?.checked);
+                const arches = Boolean(document.getElementById('calc-arches')?.checked);
+                const gears = Boolean(document.getElementById('calc-gears')?.checked);
+                const portals = Boolean(document.getElementById('calc-portals')?.checked);
+                const proto = Boolean(document.getElementById('calc-proto')?.checked);
+
+                const tirePts = [0, 1, 2, 4, 6, 9, 12][tires] ?? 0;
+                const treadPts = [0, 2, 4][tread] ?? 0;
+                const winchPts = [0, 2, 5][winch] ?? 0;
+                const lockPts = [0, 2, 4][locks] ?? 0;
+                const liftPts = [0, 1, 3][lift] ?? 0;
+                const extraPts = (snorkel ? 1 : 0) + (bumper ? 1 : 0) + (arches ? 2 : 0) + (gears ? 2 : 0) + (portals ? 5 : 0) + (proto ? 4 : 0);
+                const score = tirePts + treadPts + winchPts + lockPts + liftPts + extraPts;
+
+                const reasons = [];
+                let level = 0; // 0 Стандарт, 1 Стандарт +, 2 Подготовленный, 3 Абсолютный
+                if (score >= 16) level = 3;
+                else if (score >= 9) level = 2;
+                else if (score >= 4) level = 1;
+
+                if (tires >= 5 && level < 3) { level = 3; reasons.push('колёса 36"+'); }
+                if (proto && level < 3) { level = 3; reasons.push('каркас / перенос радиатора'); }
+                if (tires === 4 && tread === 2 && level < 3) { level = 3; reasons.push('34"–35" + X/T'); }
+                if (tires === 4 && level < 2) { level = 2; reasons.push('колёса 34"–35"'); }
+                if (winch === 2 && level < 2) { level = 2; reasons.push('2 / гидр. / мех. лебёдка'); }
+                if (portals && level < 2) { level = 2; reasons.push('портальные / военные мосты'); }
+                if (tires === 3 && level < 1) { level = 1; reasons.push('колёса 33"'); }
+
+                cls = ['Стандарт', 'Стандарт +', 'Подготовленный', 'Абсолютный'][level];
+                scoreText = `Сумма: ${score} б.${reasons.length ? ' · повышено: ' + reasons.join(', ') : ''}`;
+                specs = { tires, tread, winch, locks, lift, snorkel, bumper, arches, gears, portals, proto };
             }
             const el = document.getElementById('calc-result-label');
             if (el) el.textContent = cls;
+            const scEl = document.getElementById('calc-score-label');
+            if (scEl) scEl.textContent = scoreText;
             return { cls, specs };
         }
 
@@ -5900,6 +5966,8 @@
                     if (!res.ok && res.error) {
                         showToast('Ошибка отправки сообщения: ' + (res.error.message || 'проверьте Supabase'), 'warning');
                     }
+                } else {
+                    showToast('Сохранено локально — подключите Supabase в Профиле для общего чата', 'warning');
                 }
             } finally {
                 if (sendBtn) sendBtn.disabled = false;
@@ -6069,7 +6137,13 @@
         // Закрытие выпадающих меню при клике вне них
         document.addEventListener('click', e => {
             if (openTopDropdownId && !e.target.closest('#top-dropdown-menu') && !e.target.closest('#top-toolbar-scroll')) closeTopDropdown();
-            if (!e.target.closest('#map-ctx-menu')) closeMapContextMenu();
+            if (!e.target.closest('#map-ctx-menu')) {
+                if (lpSuppressNextClick) {
+                    lpSuppressNextClick = false;
+                } else if (Date.now() - ctxMenuOpenedAt >= 500) {
+                    closeMapContextMenu();
+                }
+            }
         });
 
         // Восстановление Wake Lock и GPS при возврате на вкладку
