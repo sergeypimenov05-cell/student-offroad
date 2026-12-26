@@ -2145,6 +2145,32 @@
                 vehicle_class: normalizeVehicleClass(tag.vehicleClass),
                 lat: tag.lat,
                 lng: tag.lng,
+                holder: tag.holder || '',
+                description: tag.description || '',
+                photo: tag.photo || '',
+                prev_state: tag.prevState || null,
+                updated_at: new Date(tag.updatedAt || Date.now()).toISOString()
+            };
+            const isSeed = oldId.startsWith('seed-');
+            const writeMode = (isNew || isSeed) ? 'insert' : 'upsert';
+            const res = await safeSupabaseWrite('tags', payload, writeMode, 'id');
+            if (res.ok && res.data?.id != null && String(res.data.id) !== oldId) {
+                const newId = res.data.id;
+                tag.id = newId;
+                if (tagPrevMap[oldId]) {
+                    tagPrevMap[String(newId)] = tagPrevMap[oldId];
+                    delete tagPrevMap[oldId];
+                    saveTagPrevMap();
+                }
+                if (String(state.selectedTagId) === oldId) state.selectedTagId = newId;
+                saveLocalState();
+                renderTagMarkers();
+            } else if (!res.ok && res.error) {
+                showToast('Ошибка сохранения метки: ' + (res.error.message || 'проверьте Supabase'), 'warning');
+            }
+            return res.ok;
+        }
+
         function chatMsgMatch(a, b) {
             if (!a || !b) return false;
             if (String(a.id) === String(b.id)) return true;
@@ -4549,6 +4575,24 @@
                 showToast('Комментарий сохранён только локально', 'warning');
             }
         }
+
+        function deleteTrack(trackId) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr) return;
+            openConfirmModal(`Удалить маршрут «${tr.title}»?`, 'Маршрут будет удалён без возможности восстановления.', async () => {
+                const key = String(tr.id);
+                state.tracks = state.tracks.filter(t => String(t.id) !== key);
+                state.favoriteTrackIds = state.favoriteTrackIds.filter(id => String(id) !== key);
+                if (String(state.activeTrackId) === key) clearActiveTrackFromMap();
+                if (state.openTrackComments === key) state.openTrackComments = null;
+                saveLocalState();
+                updateAllBadges();
+                renderTracksList();
+                if (sbClient) await safeSupabaseDelete('tracks', 'id', tr.id);
+                showToast('Маршрут удалён', 'info');
+            });
+        }
+
         function setTrackPreviewMode(trackId, mode) {
             trackPreviewModes[String(trackId)] = mode;
             renderTracksList();
@@ -5312,6 +5356,44 @@
                                 <div class="text-[10px] text-emerald-200/70 truncate">${escapeHtml(p.vehicleClass)} • ${p.points} очк.</div>
                             </div>
                         </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${hasLoc ? `<button type="button" onclick="switchTab('map'); map?.getView().animate({ center: toMapCoord(${p.lat}, ${p.lng}), zoom: 14, duration: 480 });" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-100 font-bold">На карте</button>` : ''}
+                            <button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/30 text-purple-100 font-bold">Профиль</button>
+                            <button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-200 font-bold">✕</button>
+                        </div>
+                    </div>`;
+                }).join('') : '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет добавленных друзей — найдите участников ниже.</div>'}
+            </div>`;
+
+            const pendingOutUids = new Set(state.friends.filter(f => f.status === 'pending' && f.fromUid === me).map(f => f.toUid));
+            const pendingInUids = new Set(incoming.map(f => f.fromUid));
+            const othersList = state.players.filter(p => p.uid !== me && !accepted.has(p.uid) && !pendingInUids.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass} ${p.car || ''}`.toLowerCase().includes(q)));
+            const othersHtml = `<div class="space-y-2">
+                <div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники клуба (${othersList.length})</div>
+                ${othersList.length ? othersList.map(p => {
+                    const isSent = pendingOutUids.has(p.uid);
+                    return `<div class="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            ${getAvatarHtml(p, 'w-10 h-10')}
+                            <div class="min-w-0">
+                                <div class="font-black text-white truncate">${escapeHtml(p.nick)}</div>
+                                <div class="text-[10px] text-emerald-200/70 truncate">${escapeHtml(p.vehicleClass)} • ${p.points} очк.</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 font-bold">Профиль</button>
+                            ${isSent
+                                ? '<span class="px-3 py-1.5 rounded-xl bg-white/10 text-emerald-200/70 font-bold">Запрос отправлен</span>'
+                                : `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 hover:bg-purple-500 text-white font-black transition">В друзья</button>`}
+                        </div>
+                    </div>`;
+                }).join('') : '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/60">Участники не найдены</div>'}
+            </div>`;
+
+            box.innerHTML = incomingHtml + friendsHtml + othersHtml;
+            safeCreateIcons();
+        }
+
         function toggleFriendAchCollapse() {
             const body = document.getElementById('fp-ach-body');
             const chev = document.getElementById('fp-ach-chev');
@@ -5742,6 +5824,13 @@
                     <div class="flex flex-wrap gap-2">
                         <button id="off-dl-btn" type="button" onclick="downloadOfflineMapPack()" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black">${offlineDownloading ? 'Остановить' : 'Скачать карту для офлайна'}</button>
                         <button type="button" onclick="clearOfflineCache()" class="px-3 py-2 rounded-xl bg-white/10 text-red-200 font-bold">Очистить</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
+                        <button type="button" onclick="exportAllTagsGpx()" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 font-bold transition">Скачать метки .GPX</button>
+                        <button type="button" onclick="exportAllTracksGpx()" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sky-200 font-bold transition">Скачать треки .GPX</button>
+                    </div>
+                `)}
+
                 ${pfSection('settings', 'Настройки и аккаунт', 'Пароль, GPS и экран', `
                     <label class="flex items-center justify-between p-2.5 rounded-xl bg-black/25 border border-white/10 cursor-pointer">
                         <span>Транслировать GPS друзьям</span>
