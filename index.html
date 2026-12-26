@@ -33,12 +33,12 @@
         /* ====== Базовая тема и защита от скролла ====== */
         :root {
             color-scheme: dark;
-            --bg-main: #04120c;
-            --glass-bg: rgba(6, 20, 14, 0.72);
-            --glass-bg-strong: rgba(5, 17, 12, 0.88);
-            --glass-border: rgba(52, 211, 153, 0.22);
-            --glass-border-soft: rgba(255, 255, 255, 0.11);
-            --popup-border: rgba(52, 211, 153, 0.55);
+            --bg-main: #04150e;
+            --glass-bg: rgba(6, 22, 15, 0.88);
+            --glass-bg-strong: rgba(6, 21, 14, 0.92);
+            --glass-border: rgba(52, 211, 153, 0.20);
+            --glass-border-soft: rgba(255, 255, 255, 0.09);
+            --popup-border: rgba(52, 211, 153, 0.50);
         }
 
         html, body {
@@ -47,7 +47,7 @@
             margin: 0;
             padding: 0;
             overflow: hidden;
-            background: radial-gradient(circle at 20% 0%, #092619 0%, #04120c 52%, #020b07 100%);
+            background: #04150e;
             color: #ecfdf5;
             font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             -webkit-tap-highlight-color: transparent;
@@ -55,79 +55,52 @@
         }
 
         /* Поля ввода всегда позволяют выделять и печатать текст на телефонах */
-        input, textarea, select {
-            user-select: text;
-            -webkit-user-select: text;
-        }
-
-        /* ====== Минимальные встроенные стили OpenLayers на случай блокировки ol.css ====== */
-        .ol-viewport { position: relative; overflow: hidden; width: 100%; height: 100%; touch-action: none; }
-        .ol-overlaycontainer, .ol-overlaycontainer-stopevent { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
-        .ol-overlaycontainer > *, .ol-overlaycontainer-stopevent > * { pointer-events: auto; }
-        .ol-layer { position: absolute; inset: 0; }
-        .ol-layer canvas { max-width: none !important; display: block; }
-        .ol-attribution, .ol-control { display: none !important; }
-
+/* ... existing code ... -->
         /* ====== Стеклянные воздушные панели и тулбары ====== */
         .glass-panel {
             background: var(--glass-bg);
-            backdrop-filter: blur(22px) saturate(150%);
-            -webkit-backdrop-filter: blur(22px) saturate(150%);
+            backdrop-filter: blur(18px) saturate(135%);
+            -webkit-backdrop-filter: blur(18px) saturate(135%);
             border: 1px solid var(--glass-border-soft);
-            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
         }
         .glass-panel-strong {
             background: var(--glass-bg-strong);
-            backdrop-filter: blur(24px) saturate(160%);
-            -webkit-backdrop-filter: blur(24px) saturate(160%);
+            backdrop-filter: blur(22px) saturate(145%);
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
             border: 1px solid var(--glass-border);
-            box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
         }
         .glass-pill {
-            background: rgba(8, 25, 17, 0.78);
-            backdrop-filter: blur(20px) saturate(155%);
-            -webkit-backdrop-filter: blur(20px) saturate(155%);
-            border: 1px solid rgba(52, 211, 153, 0.24);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-        }
-        .glass-card {
-            background: rgba(7, 23, 16, 0.64);
+            background: rgba(9, 28, 20, 0.82);
             backdrop-filter: blur(18px) saturate(140%);
             -webkit-backdrop-filter: blur(18px) saturate(140%);
-            border: 1px solid rgba(255, 255, 255, 0.09);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .glass-card {
+            background: rgba(6, 23, 16, 0.72);
+            backdrop-filter: blur(16px) saturate(135%);
+            -webkit-backdrop-filter: blur(16px) saturate(135%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
         }
         .glass-input {
-            background: rgba(2, 12, 8, 0.58);
-            border: 1px solid rgba(52, 211, 153, 0.24);
+            background: rgba(3, 15, 10, 0.72);
+            border: 1px solid rgba(52, 211, 153, 0.22);
             color: #ecfdf5;
             outline: none;
             transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         }
         .glass-input:focus {
-            border-color: rgba(52, 211, 153, 0.75);
-            background: rgba(3, 15, 10, 0.78);
-            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.72);
+            background: rgba(4, 18, 12, 0.86);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
         }
         .glass-input::placeholder { color: rgba(167, 243, 208, 0.42); }
 
         /* Плавный горизонтальный скролл верхней строки */
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .toolbar-scroll-x {
-            overflow-x: auto;
-            overflow-y: hidden;
-            touch-action: pan-x;
-            -webkit-overflow-scrolling: touch;
-            scroll-behavior: smooth;
-            overscroll-behavior-x: contain;
-        }
-        .toolbar-scroll-x.dragging { cursor: grabbing !important; scroll-behavior: auto; }
-        .scroll-edge-fade {
-            -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-            mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-        }
-
+/* ... existing code ... -->
         /* Выпадающее меню под кнопкой верхнего тулбара */
         @keyframes ddSlideIn {
             0% { opacity: 0; transform: translateY(-8px) scale(0.96); }
@@ -138,70 +111,31 @@
             z-index: 80;
             min-width: 196px;
             max-width: min(92vw, 270px);
-            background: rgba(8, 26, 18, 0.90);
-            backdrop-filter: blur(24px) saturate(165%);
-            -webkit-backdrop-filter: blur(24px) saturate(165%);
-            border: 1px solid rgba(52, 211, 153, 0.34);
-            border-radius: 18px;
+            background: rgba(9, 28, 20, 0.90);
+            backdrop-filter: blur(22px) saturate(145%);
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
+            border: 1px solid rgba(52, 211, 153, 0.30);
+            border-radius: 20px;
             padding: 6px;
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
             transform-origin: top left;
             animation: ddSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         /* Анимации сворачиваемых тулбаров и аккордеонов */
-        .toolbar-collapsible {
-            display: grid;
-            grid-template-rows: 1fr;
-            transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-            opacity: 1;
-        }
-        .toolbar-collapsible > .toolbar-collapsible-inner { overflow: hidden; }
-        .toolbar-collapsible.is-collapsed {
-            grid-template-rows: 0fr;
-            opacity: 0;
-        }
-        .chev-rot { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-        .chev-rot.rotated { transform: rotate(180deg); }
-
-        /* Плавное появление баннеров и модальных окон */
-        @keyframes slideDownFade {
-            0% { opacity: 0; transform: translateY(-10px) scale(0.985); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .anim-toolbar-in { animation: slideDownFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-        @keyframes modalPopIn {
-            0% { opacity: 0; transform: translateY(14px) scale(0.96); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .modal-card { animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-        @keyframes shakeX {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-6px); }
-            40%, 80% { transform: translateX(6px); }
-        }
-        .animate-shake { animation: shakeX 0.38s ease; }
-
-        /* Попап на карте (позиционируется самим OpenLayers bottom-center — без двойного translate!) */
-        @keyframes popupBounceIn {
-            0% { opacity: 0; transform: scale(0.84) translateY(8px); }
-            70% { opacity: 1; transform: scale(1.03) translateY(-1px); }
-            100% { opacity: 1; transform: scale(1) translateY(0); }
-        }
+/* ... existing code ... -->
         .ol-popup-card {
             position: relative;
-            background: rgba(6, 18, 12, 0.94);
-            backdrop-filter: blur(22px) saturate(150%);
-            -webkit-backdrop-filter: blur(22px) saturate(150%);
-            border: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.55));
+            background: rgba(6, 22, 15, 0.95);
+            backdrop-filter: blur(18px) saturate(140%);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            border: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.50));
             border-radius: 18px;
             padding: 12px 14px;
             min-width: 215px;
             max-width: 278px;
             color: #ecfdf5;
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.60);
             transform-origin: bottom center;
             animation: popupBounceIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
@@ -213,157 +147,64 @@
             transform: translateX(-50%) rotate(45deg);
             width: 12px;
             height: 12px;
-            background: rgba(6, 18, 12, 0.94);
-            border-right: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.55));
-            border-bottom: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.55));
+            background: rgba(6, 22, 15, 0.95);
+            border-right: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.50));
+            border-bottom: 1.5px solid var(--popup-border, rgba(52, 211, 153, 0.50));
         }
 
         /* Волна при нажатии на метку (центрируется самим OpenLayers center-center) */
-        @keyframes mapRipple {
-            0% { transform: scale(0.35); opacity: 0.92; }
-            100% { transform: scale(2.8); opacity: 0; }
-        }
-        .map-click-ripple {
-            width: 34px;
-            height: 34px;
-            border-radius: 9999px;
-            border: 3px solid var(--ripple-color, #10b981);
-            background: color-mix(in srgb, var(--ripple-color, #10b981) 24%, transparent);
-            pointer-events: none;
-            animation: mapRipple 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        /* Цветной ползунок сложности маршрута (1–5) */
-        input[type="range"].diff-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 100%;
-            height: 8px;
-            border-radius: 9999px;
-            outline: none;
-            cursor: pointer;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-        }
-        input[type="range"].diff-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            border-radius: 9999px;
-            background: #ffffff;
-            border: 3px solid var(--thumb-color, #22c55e);
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-            cursor: grab;
-            transition: transform 0.15s ease;
-        }
-        input[type="range"].diff-slider::-webkit-slider-thumb:active { transform: scale(1.16); cursor: grabbing; }
-        input[type="range"].diff-slider::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border-radius: 9999px;
-            background: #ffffff;
-            border: 3px solid var(--thumb-color, #22c55e);
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-            cursor: grab;
-        }
-
-        /* Безопасный отступ снизу для мобильной панели (iPhone/Android) */
-        .mobile-nav-pad { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-        .mobile-dock-bottom { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
-        .tab-scroll-pad { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-        @media (min-width: 768px) {
-            .mobile-dock-bottom { bottom: 20px; }
-            .tab-scroll-pad { padding-bottom: 28px; }
-        }
-
-        /* Пульс индикатора записи трека */
-        @keyframes recPulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(0.84); }
-        }
-        .rec-dot-pulse { animation: recPulse 1.2s ease-in-out infinite; }
-
-        /* Тонкий скроллбар внутри списков */
-        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.25); border-radius: 999px; }
-        .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 153, 0.45); }
-
-        /* Уведомления (toasts) */
-        #toast-container {
-            position: fixed;
-            top: 14px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 120;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            width: min(92vw, 390px);
-            pointer-events: none;
-        }
-        @keyframes toastIn {
-            0% { opacity: 0; transform: translateY(-10px) scale(0.96); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .toast-item { animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; pointer-events: auto; }
-    </style>
-</head>
-<body class="text-emerald-50 antialiased">
-    <!-- Главная сетка приложения: сайдбар на ПК + основная область -->
-    <div id="app-shell" class="relative w-full h-full flex overflow-hidden">
-
+/* ... existing code ... -->
         <!-- Боковое меню (ПК) -->
-        <aside class="hidden md:flex flex-col w-64 shrink-0 glass-panel border-r border-emerald-400/15 z-30">
+        <aside class="hidden md:flex flex-col w-64 shrink-0 bg-[#04150e] border-r border-white/10 z-30">
             <div class="p-4 border-b border-white/10 flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/60 shrink-0">
-                    <i data-lucide="compass" class="w-5 h-5 text-slate-950"></i>
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-950/60 shrink-0">
+                    <i data-lucide="compass" class="w-5 h-5 text-white"></i>
                 </div>
                 <div class="min-w-0">
                     <div class="text-sm font-black tracking-wide leading-tight text-white">STUDENT</div>
                     <div class="text-xs font-extrabold tracking-widest text-emerald-400 leading-tight">OFFROAD</div>
-                    <div class="text-[10px] text-amber-300/85 truncate mt-0.5">Нижний Новгород и область</div>
+                    <div class="text-[10px] text-amber-300/90 truncate mt-0.5">Нижний Новгород и область</div>
                 </div>
             </div>
 
             <nav class="flex-1 overflow-y-auto custom-scroll p-3 space-y-1">
                 <button type="button" data-nav="map" onclick="switchTab('map')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="map" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="map" class="w-4 h-4 shrink-0 text-emerald-400"></i>
                     <span class="truncate">Карта меток</span>
                 </button>
                 <button type="button" data-nav="sos" onclick="switchTab('sos')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="life-buoy" class="w-4 h-4 shrink-0 text-red-400"></i>
                     <span class="truncate flex-1 text-left">Помощь SOS</span>
-                    <span id="badge-sos-desk" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-red-600/85 text-white min-w-[20px] text-center">0</span>
+                    <span id="badge-sos-desk" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-red-500/20 text-red-300 border border-red-400/25 min-w-[20px] text-center">0</span>
                 </button>
                 <button type="button" data-nav="tracks" onclick="switchTab('tracks')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="route" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="route" class="w-4 h-4 shrink-0 text-sky-400"></i>
                     <span class="truncate flex-1 text-left">Треки</span>
-                    <span id="badge-tracks-desk" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-500/85 text-slate-950 min-w-[20px] text-center">0</span>
+                    <span id="badge-tracks-desk" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/25 min-w-[20px] text-center">0</span>
                 </button>
                 <button type="button" data-nav="friends" onclick="switchTab('friends')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="users" class="w-4 h-4 shrink-0 text-purple-400"></i>
                     <span class="truncate flex-1 text-left">Друзья</span>
-                    <span id="badge-friends-desk" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500 text-white min-w-[20px] text-center">0</span>
+                    <span id="badge-friends-desk" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/25 text-purple-200 border border-purple-400/35 min-w-[20px] text-center">0</span>
                 </button>
                 <button type="button" data-nav="rating" onclick="switchTab('rating')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="trophy" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="trophy" class="w-4 h-4 shrink-0 text-amber-400"></i>
                     <span class="truncate">Рейтинг</span>
                 </button>
                 <button type="button" data-nav="chat" onclick="switchTab('chat')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="message-square" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="message-square" class="w-4 h-4 shrink-0 text-emerald-400"></i>
                     <span class="truncate flex-1 text-left">Чат клуба</span>
-                    <span id="badge-chat-desk" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-400 text-slate-950 min-w-[20px] text-center">0</span>
+                    <span id="badge-chat-desk" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/25 text-emerald-200 border border-emerald-400/35 min-w-[20px] text-center">0</span>
                 </button>
                 <button type="button" data-nav="profile" onclick="switchTab('profile')" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
-                    <i data-lucide="user-circle" class="w-4 h-4 shrink-0"></i>
+                    <i data-lucide="user-circle" class="w-4 h-4 shrink-0 text-emerald-300"></i>
                     <span class="truncate">Профиль и техника</span>
                 </button>
             </nav>
 
             <!-- Мини-карточка профиля / входа -->
             <div class="p-3 border-t border-white/10">
-                <button type="button" onclick="state.crew ? switchTab('profile') : openAuthModal()" class="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-black/25 hover:bg-white/10 border border-white/10 transition text-left">
+                <button type="button" onclick="state.crew ? switchTab('profile') : openAuthModal()" class="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/5 border border-transparent hover:border-white/10 transition text-left">
                     <div id="sidebar-avatar" class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xs font-black text-emerald-300 shrink-0 overflow-hidden">4×4</div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5">
@@ -400,18 +241,18 @@
                 <!-- Верхний воздушный тулбар -->
                 <div class="absolute top-3 left-3 right-3 z-30 flex items-center gap-2 pointer-events-none">
                     <!-- Левая капсула фильтров со свайпом и выпадающим стекло-меню -->
-                    <div id="map-top-scroll" class="pointer-events-auto glass-pill rounded-2xl h-11 px-1.5 flex items-center toolbar-scroll-x scroll-edge-fade max-w-full min-w-0">
-                        <button id="dd-btn-layer" type="button" onclick="toggleTopDropdown('layer', this)" class="shrink-0 h-8 px-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-amber-200 whitespace-nowrap">
+                    <div id="map-top-scroll" class="pointer-events-auto glass-pill rounded-full h-11 px-1.5 flex items-center toolbar-scroll-x scroll-edge-fade max-w-full min-w-0">
+                        <button id="dd-btn-layer" type="button" onclick="toggleTopDropdown('layer', this)" class="shrink-0 h-8 px-3 rounded-full border border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-amber-200 whitespace-nowrap">
                             <span id="dd-label-layer">🗺 Яндекс Схема</span>
                             <i id="dd-chev-layer" data-lucide="chevron-down" class="w-3.5 h-3.5 chev-rot opacity-80"></i>
                         </button>
-                        <span class="w-px h-5 bg-white/15 shrink-0 mx-0.5"></span>
-                        <button id="dd-btn-status" type="button" onclick="toggleTopDropdown('status', this)" class="shrink-0 h-8 px-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-emerald-100 whitespace-nowrap">
+                        <span class="w-px h-5 bg-white/15 shrink-0 mx-1"></span>
+                        <button id="dd-btn-status" type="button" onclick="toggleTopDropdown('status', this)" class="shrink-0 h-8 px-2.5 rounded-full hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-emerald-50 whitespace-nowrap">
                             <span id="dd-label-status">Все статусы</span>
                             <i id="dd-chev-status" data-lucide="chevron-down" class="w-3.5 h-3.5 chev-rot opacity-80"></i>
                         </button>
-                        <span class="w-px h-5 bg-white/15 shrink-0 mx-0.5"></span>
-                        <button id="dd-btn-class" type="button" onclick="toggleTopDropdown('class', this)" class="shrink-0 h-8 px-2.5 rounded-xl hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-emerald-200 whitespace-nowrap">
+                        <span class="w-px h-5 bg-white/15 shrink-0 mx-1"></span>
+                        <button id="dd-btn-class" type="button" onclick="toggleTopDropdown('class', this)" class="shrink-0 h-8 px-2.5 rounded-full hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold text-emerald-200 whitespace-nowrap">
                             <span id="dd-label-class">🚙 Все категории</span>
                             <i id="dd-chev-class" data-lucide="chevron-down" class="w-3.5 h-3.5 chev-rot opacity-80"></i>
                         </button>
@@ -421,17 +262,17 @@
 
                     <!-- Правая капсула действий -->
                     <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
-                        <button id="admin-add-tag-btn" type="button" onclick="openAdminTagModal()" class="hidden h-11 px-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg shadow-amber-950/50 transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+                        <button id="admin-add-tag-btn" type="button" onclick="openAdminTagModal()" class="hidden h-11 px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg shadow-amber-950/45 transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Метка</span>
                         </button>
-                        <div class="glass-pill rounded-2xl h-11 px-1 flex items-center gap-0.5">
-                            <button type="button" onclick="switchTab('rating')" title="Рейтинг" class="md:hidden h-9 w-9 rounded-xl hover:bg-white/10 text-amber-300 flex items-center justify-center transition active:scale-95">
+                        <div class="glass-pill rounded-full h-11 px-1.5 flex items-center gap-0.5">
+                            <button type="button" onclick="switchTab('rating')" title="Рейтинг" class="md:hidden h-8 w-8 rounded-full hover:bg-white/10 text-amber-300 flex items-center justify-center transition active:scale-95">
                                 <i data-lucide="trophy" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" onclick="openRulesModal()" title="Правила и легенда" class="h-9 px-2.5 rounded-xl hover:bg-white/10 text-emerald-200 flex items-center gap-1.5 text-xs font-bold transition active:scale-95">
+                            <button type="button" onclick="openRulesModal()" title="Правила и легенда" class="h-8 px-2.5 rounded-full hover:bg-white/10 text-emerald-300 flex items-center gap-1.5 text-xs font-bold transition active:scale-95">
                                 <i data-lucide="book-open" class="w-4 h-4"></i>
-                                <span class="hidden sm:inline">Правила</span>
+                                <span class="hidden sm:inline text-emerald-100">Правила</span>
                             </button>
                         </div>
                     </div>
@@ -562,19 +403,19 @@
 
                 <!-- Правый вертикальный док кнопок + выделенный SOS -->
                 <div class="absolute right-3 mobile-dock-bottom z-20 flex flex-col items-center gap-2.5">
-                    <div class="glass-pill rounded-2xl p-1.5 flex flex-col items-center gap-1">
-                        <button type="button" onclick="switchTab('friends')" title="Друзья" class="relative w-10 h-10 rounded-xl hover:bg-white/10 text-purple-300 flex items-center justify-center transition active:scale-90">
+                    <div class="glass-pill rounded-[22px] p-1.5 flex flex-col items-center gap-1">
+                        <button type="button" onclick="switchTab('friends')" title="Друзья" class="relative w-10 h-10 rounded-2xl hover:bg-white/10 text-purple-300 flex items-center justify-center transition active:scale-90">
                             <i data-lucide="users" class="w-5 h-5"></i>
                             <span id="dock-friends-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-purple-500 text-white text-[10px] font-black flex items-center justify-center">0</span>
                         </button>
-                        <button id="map-track-btn" type="button" onclick="startOrToggleTrackRecorder()" title="Запись трека" class="w-10 h-10 rounded-xl hover:bg-white/10 text-sky-300 flex items-center justify-center transition active:scale-90">
+                        <button id="map-track-btn" type="button" onclick="startOrToggleTrackRecorder()" title="Запись трека" class="w-10 h-10 rounded-2xl hover:bg-white/10 text-sky-300 flex items-center justify-center transition active:scale-90">
                             <i data-lucide="route" class="w-5 h-5"></i>
                         </button>
-                        <button type="button" onclick="locateMe(true)" title="Моя геопозиция" class="w-10 h-10 rounded-xl hover:bg-white/10 text-emerald-300 flex items-center justify-center transition active:scale-90">
+                        <button type="button" onclick="locateMe(true)" title="Моя геопозиция" class="w-10 h-10 rounded-2xl hover:bg-white/10 text-emerald-300 flex items-center justify-center transition active:scale-90">
                             <i data-lucide="crosshair" class="w-5 h-5"></i>
                         </button>
                     </div>
-                    <button type="button" onclick="openSosModal()" title="Отправить SOS" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 border border-red-300/40 text-white text-xs font-black tracking-wide shadow-xl shadow-red-950/60 flex items-center justify-center transition active:scale-90">
+                    <button type="button" onclick="openSosModal()" title="Отправить SOS" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 border border-red-300/35 text-white text-xs font-black tracking-wide shadow-xl shadow-red-950/60 flex items-center justify-center transition active:scale-90">
                         SOS
                     </button>
                 </div>
@@ -712,7 +553,7 @@
         </main>
 
         <!-- Плавающая нижняя навигация (Мобильная) -->
-        <nav class="md:hidden fixed left-3 right-3 mobile-nav-pad z-30 glass-pill rounded-3xl px-1.5 py-1.5 grid grid-cols-6 gap-0.5">
+        <nav class="md:hidden fixed left-3 right-3 mobile-nav-pad z-30 glass-pill rounded-[28px] px-1.5 py-2 grid grid-cols-6 gap-0.5">
             <button type="button" data-nav="map" onclick="switchTab('map')" class="nav-btn-mobile flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="map" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-0.5">Карта</span>
@@ -720,7 +561,7 @@
             <button type="button" data-nav="sos" onclick="switchTab('sos')" class="nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="life-buoy" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-0.5">SOS</span>
-                <span id="badge-sos-mob" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
+                <span id="badge-sos-mob" class="hidden absolute top-0 right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
             </button>
             <button type="button" data-nav="tracks" onclick="switchTab('tracks')" class="nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="route" class="w-5 h-5"></i>
@@ -729,12 +570,12 @@
             <button type="button" data-nav="friends" onclick="switchTab('friends')" class="nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="users" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-0.5">Друзья</span>
-                <span id="badge-friends-mob" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-purple-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
+                <span id="badge-friends-mob" class="hidden absolute top-0 right-2 min-w-[16px] h-4 px-1 rounded-full bg-purple-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
             </button>
             <button type="button" data-nav="chat" onclick="switchTab('chat')" class="nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="message-square" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-0.5">Чат</span>
-                <span id="badge-chat-mob" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center">0</span>
+                <span id="badge-chat-mob" class="hidden absolute top-0 right-2 min-w-[16px] h-4 px-1 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center">0</span>
             </button>
             <button type="button" data-nav="profile" onclick="switchTab('profile')" class="nav-btn-mobile flex flex-col items-center justify-center py-1 rounded-2xl transition">
                 <i data-lucide="user-circle" class="w-5 h-5"></i>
@@ -1207,7 +1048,6 @@
                         </svg>
                         <span>Заметка / фото на треке (пин)</span>
                     </div>
-                    <div class="flex items-center gap-2"><span class="w-4 h-0.5 border-t-2 border-dashed border-amber-400 shrink-0"></span><span>Граница игровой зоны</span></div>
                 </div>
             </div>
             <button type="button" onclick="closeRulesModal()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Закрыть</button>
@@ -2411,7 +2251,7 @@
                 const ne = fromMapCoord(ext[2], ext[3]);
                 return { minLat: sw.lat, maxLat: ne.lat, minLng: sw.lng, maxLng: ne.lng, label: 'Текущий экран' };
             }
-            if (areaId === 'zone') return { minLat: 56.07, maxLat: 56.52, minLng: 43.50, maxLng: 44.44, label: 'Игровая зона' };
+            if (areaId === 'zone') return { minLat: 56.07, maxLat: 56.52, minLng: 43.50, maxLng: 44.44, label: 'Окрестности НН' };
             return { minLat: 56.18, maxLat: 56.42, minLng: 43.72, maxLng: 44.18, label: 'Нижний Новгород' };
         }
 
@@ -2917,21 +2757,11 @@
         }
 
         /* =====================================================================
-         * 9. ОТРИСОВКА ЗОНЫ, КОНТРАСТНЫХ ФЛАЖКОВ, SOS, ЗАМЕТОК И ЛИНИЙ
+         * 9. ОТРИСОВКА КОНТРАСТНЫХ ФЛАЖКОВ, SOS, ЗАМЕТОК И ЛИНИЙ
          * ===================================================================== */
         function renderGameZone() {
-            if (!gameZoneSource || !map) return;
+            if (!gameZoneSource) return;
             gameZoneSource.clear();
-            const ring = GAME_ZONE_POLYGON.map(p => toMapCoord(p[0], p[1]));
-            const feat = new ol.Feature({ geometry: new ol.geom.Polygon([ring]) });
-            feat.setStyle([
-                new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(15,23,42,0.55)', width: 5, lineDash: [10, 8] }) }),
-                new ol.style.Style({
-                    stroke: new ol.style.Stroke({ color: '#fbbf24', width: 2.5, lineDash: [10, 8] }),
-                    fill: new ol.style.Fill({ color: 'rgba(251, 191, 36, 0.04)' })
-                })
-            ]);
-            gameZoneSource.addFeature(feat);
         }
 
         // Контрастный флажок с тёмно-графитовым контуром и ножкой + защитным светлым ореолом
@@ -2981,7 +2811,7 @@
                     kind: 'tag',
                     tagId: t.id,
                     animColor: colorMap[t.status] || '#10b981'
-                });
+                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', animColor: '#a855f7', popupOffset: -34, popupBorder: 'rgba(168, 85, 247, 0.78)', html });
                 f.setStyle(new ol.style.Style({
                     image: new ol.style.Icon({
                         src: makeFlagSvg(t.number, t.status),
@@ -3277,6 +3107,7 @@
             const rect = btn.getBoundingClientRect();
             const top = Math.min(window.innerHeight - 260, rect.bottom + 8);
             const left = Math.max(10, Math.min(window.innerWidth - 218, rect.left));
+            menu.style.minWidth = `${Math.max(196, Math.min(270, Math.round(rect.width)))}px`;
             menu.style.top = `${top}px`;
             menu.style.left = `${left}px`;
             menu.classList.remove('hidden');
@@ -3669,7 +3500,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <select id="off-area-sel" class="glass-input rounded-xl px-2.5 py-2">
                         <option value="nn">Нижний Новгород</option>
-                        <option value="zone">Игровая зона</option>
+                        <option value="zone">Окрестности НН</option>
                         <option value="view">Текущий экран</option>
                     </select>
                     <select id="off-layer-sel" class="glass-input rounded-xl px-2.5 py-2">
@@ -5572,7 +5403,11 @@
             document.querySelectorAll('.tab-view').forEach(s => s.classList.toggle('hidden', s.id !== `tab-${tab}`));
             document.querySelectorAll('.nav-btn-desktop').forEach(b => {
                 const act = b.dataset.nav === tab;
-                b.className = `nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${act ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 shadow-inner' : 'text-emerald-100/70 hover:bg-white/5 hover:text-white border border-transparent'}`;
+                b.className = `nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${act ? 'bg-emerald-500/15 text-emerald-100 border border-emerald-400/35' : 'text-emerald-100/75 hover:bg-white/5 hover:text-white border border-transparent'}`;
+            });
+            document.querySelectorAll('.nav-btn-mobile').forEach(b => {
+                const act = b.dataset.nav === tab;
+                b.className = `nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition ${act ? 'text-emerald-400' : 'text-emerald-100/60 hover:text-emerald-100/85'}`;
             });
             document.querySelectorAll('.nav-btn-mobile').forEach(b => {
                 const act = b.dataset.nav === tab;
