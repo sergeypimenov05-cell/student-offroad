@@ -55,7 +55,42 @@
         }
 
         /* Поля ввода всегда позволяют выделять и печатать текст на телефонах */
-/* ... existing code ... -->
+        input, textarea, select {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Встроенные базовые правила OpenLayers на случай недоступности ol.css */
+        .ol-viewport {
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .ol-layers, .ol-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+        }
+        .ol-overlaycontainer, .ol-overlaycontainer-stopevent {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .ol-overlaycontainer > *, .ol-overlaycontainer-stopevent > * {
+            pointer-events: auto;
+        }
+        .ol-unselectable {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
         /* ====== Стеклянные воздушные панели и тулбары ====== */
         .glass-panel {
             background: var(--glass-bg);
@@ -100,7 +135,43 @@
         .glass-input::placeholder { color: rgba(167, 243, 208, 0.42); }
 
         /* Плавный горизонтальный скролл верхней строки */
-/* ... existing code ... -->
+        .toolbar-scroll-x {
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-x;
+            scrollbar-width: none;
+            cursor: grab;
+        }
+        .toolbar-scroll-x::-webkit-scrollbar { display: none; }
+        .toolbar-scroll-x.dragging {
+            cursor: grabbing;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        @media (max-width: 639px) {
+            .scroll-edge-fade {
+                mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
+                -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
+            }
+        }
+        .no-scrollbar {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        .custom-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(52, 211, 153, 0.28) transparent;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(52, 211, 153, 0.28);
+            border-radius: 9999px;
+        }
+
         /* Выпадающее меню под кнопкой верхнего тулбара */
         @keyframes ddSlideIn {
             0% { opacity: 0; transform: translateY(-8px) scale(0.96); }
@@ -111,7 +182,7 @@
             z-index: 80;
             min-width: 196px;
             max-width: min(92vw, 270px);
-            background: rgba(9, 28, 20, 0.90);
+            background: rgba(9, 28, 20, 0.92);
             backdrop-filter: blur(22px) saturate(145%);
             -webkit-backdrop-filter: blur(22px) saturate(145%);
             border: 1px solid rgba(52, 211, 153, 0.30);
@@ -123,7 +194,143 @@
         }
 
         /* Анимации сворачиваемых тулбаров и аккордеонов */
-/* ... existing code ... -->
+        .toolbar-collapsible {
+            display: grid;
+            grid-template-rows: 1fr;
+            opacity: 1;
+            transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, margin-top 0.22s ease;
+        }
+        .toolbar-collapsible.is-collapsed {
+            grid-template-rows: 0fr;
+            opacity: 0;
+            margin-top: 0 !important;
+            pointer-events: none;
+        }
+        .toolbar-collapsible-inner {
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .chev-rot {
+            display: inline-flex;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .chev-rot.rotated {
+            transform: rotate(180deg);
+        }
+
+        @keyframes toolbarIn {
+            0% { opacity: 0; transform: translateY(-10px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .anim-toolbar-in {
+            animation: toolbarIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes modalPop {
+            0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal-card {
+            animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes shakeX {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shakeX 0.38s ease;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+            50% { transform: scale(1.12); opacity: 0.85; box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+        }
+        .rec-dot-pulse {
+            animation: pulseDot 1.3s ease-in-out infinite;
+        }
+
+        /* Ползунок оценки сложности маршрута */
+        .diff-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            outline: none;
+            cursor: pointer;
+            --thumb-color: #eab308;
+        }
+        .diff-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 9999px;
+            background: var(--thumb-color, #eab308);
+            border: 2.5px solid #0f172a;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 4px 10px rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .diff-slider::-webkit-slider-thumb:active { transform: scale(1.16); }
+        .diff-slider::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 9999px;
+            background: var(--thumb-color, #eab308);
+            border: 2.5px solid #0f172a;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 4px 10px rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+        }
+
+        /* Безопасные отступы для плавающей мобильной панели */
+        .mobile-nav-pad {
+            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        }
+        .mobile-dock-bottom {
+            bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+        }
+        .tab-scroll-pad {
+            padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        @media (min-width: 768px) {
+            .mobile-dock-bottom { bottom: 18px; }
+            .tab-scroll-pad { padding-bottom: 24px !important; }
+        }
+
+        /* Уведомления (toasts) */
+        #toast-container {
+            position: fixed;
+            top: 64px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+            width: max-content;
+            max-width: calc(100vw - 24px);
+        }
+        @keyframes toastIn {
+            0% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .toast-item {
+            animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: auto;
+        }
+
+        /* Всплывающие карточки на карте (позиционируются OpenLayers bottom-center — без лишнего translate!) */
+        @keyframes popupBounceIn {
+            0% { opacity: 0; transform: scale(0.88) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
         .ol-popup-card {
             position: relative;
             background: rgba(6, 22, 15, 0.95);
@@ -153,7 +360,24 @@
         }
 
         /* Волна при нажатии на метку (центрируется самим OpenLayers center-center) */
-/* ... existing code ... -->
+        @keyframes mapRipple {
+            0% { width: 12px; height: 12px; opacity: 0.95; border-width: 3px; }
+            100% { width: 68px; height: 68px; opacity: 0; border-width: 1.5px; }
+        }
+        .map-click-ripple {
+            width: 12px;
+            height: 12px;
+            border-radius: 9999px;
+            border: 3px solid var(--ripple-color, #10b981);
+            background: color-mix(in srgb, var(--ripple-color, #10b981) 20%, transparent);
+            pointer-events: none;
+            animation: mapRipple 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="flex h-full w-full overflow-hidden relative bg-[#04150e]">
+
         <!-- Боковое меню (ПК) -->
         <aside class="hidden md:flex flex-col w-64 shrink-0 bg-[#04150e] border-r border-white/10 z-30">
             <div class="p-4 border-b border-white/10 flex items-center gap-3">
@@ -1105,12 +1329,6 @@
             sbKey: 'so_sb_key_v5'
         };
 
-        // Граница игровой зоны (Нижний Новгород и пригороды)
-        const GAME_ZONE_POLYGON = [
-            [56.50, 43.58], [56.52, 44.18], [56.38, 44.44],
-            [56.14, 44.36], [56.07, 43.82], [56.24, 43.50], [56.50, 43.58]
-        ];
-
         // Стартовые метки (используются только если база ещё пуста / офлайн)
         const SEED_TAGS = [
             { id: 'seed-4', number: 4, status: 'check', vehicleClass: 'Стандарт', lat: 56.342, lng: 43.965, holder: '', description: 'Брод у лесного озера. Проверка координат.', photo: '', updatedAt: Date.now() - 86400000 },
@@ -1216,7 +1434,7 @@
         }
 
         /* =====================================================================
-         * 3. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И СЛУЖЕБНЫЕ ПЕРЕМЕННЫЕ
+         * 3. ГЛОБАЛЬНОЕ СОСТОНИЕ И СЛУЖЕБНЫЕ ПЕРЕМЕННЫЕ
          * ===================================================================== */
         const state = {
             activeTab: 'map',
@@ -1246,7 +1464,6 @@
             pendingWptPhotoPreview: '',
             pendingChatPhotoFile: null,
             pendingChatPhotoPreview: '',
-            pendingCommentPhotos: {},
             contextCoords: null,
             wptCoords: null,
             wptTargetMode: null,
@@ -1937,7 +2154,7 @@
             renderAllUi();
         }
 
-        // Безопасная запись в Supabase с автоматическим отбрасыванием отсутствующих колонок
+        // Безопасная запись в Supabase с отбрасыванием отсутствующих колонок и несовместимых id
         async function safeSupabaseWrite(table, row, mode = 'upsert', conflictCol = 'id') {
             if (!sbClient) return { ok: false, offline: true, data: row, droppedCols: [] };
             const payload = { ...row };
@@ -1961,6 +2178,12 @@
                 if (m && m[1] && Object.prototype.hasOwnProperty.call(payload, m[1])) {
                     droppedCols.push(m[1]);
                     delete payload[m[1]];
+                    continue;
+                }
+                // Если в таблице bigint/integer/uuid для id — позволяем Postgres сгенерировать id
+                if (mode === 'insert' && Object.prototype.hasOwnProperty.call(payload, 'id') && /invalid input syntax for type (bigint|integer|uuid)/i.test(msg)) {
+                    droppedCols.push('id');
+                    delete payload.id;
                     continue;
                 }
                 return { ok: false, error: res.error, data: payload, droppedCols };
@@ -2111,6 +2334,29 @@
                     const serverIds = new Set(serverMsgs.map(m => String(m.id)));
                     const localKeep = state.chat.filter(m => m._localPending && !serverIds.has(String(m.id)));
                     state.chat = [...serverMsgs, ...localKeep].sort((a, b) => a.createdAt - b.createdAt);
+
+                    // Повторная отправка зависших комментариев/сообщений
+                    localKeep.forEach(msg => {
+                        const lastTry = chatRetryTs.get(String(msg.id)) || 0;
+                        if (nowMs - lastTry > 15000) {
+                            chatRetryTs.set(String(msg.id), nowMs);
+                            safeSupabaseWrite('chat', {
+                                id: msg.id, uid: msg.uid, author: msg.author,
+                                text: msg.text, photo: msg.photo, channel: msg.channel,
+                                created_at: new Date(msg.createdAt).toISOString()
+                            }, 'insert', 'id').then(res => {
+                                if (res.ok) {
+                                    if (res.droppedCols?.includes('photo') && msg.photo) {
+                                        safeSupabaseWrite('chat', { id: res.data?.id ?? msg.id, text: `${msg.text} [[IMG:${msg.photo}]]`.trim() }, 'update', 'id').catch(() => {});
+                                    }
+                                    msg._localPending = false;
+                                    if (res.data?.id != null) msg.id = res.data.id;
+                                    saveLocalState();
+                                }
+                            }).catch(() => {});
+                        }
+                    });
+
                     if (state.chat.length > lastChatCount && lastChatCount > 0 && state.chatPushEnabled) {
                         const latest = state.chat[state.chat.length - 1];
                         if (latest && latest.uid !== state.crew?.uid && !String(latest.channel).startsWith('track:')) {
@@ -2730,7 +2976,6 @@
             const el = rippleOverlay.getElement();
             el.style.setProperty('--ripple-color', color);
             el.classList.remove('hidden');
-            // Перезапуск CSS-анимации волны
             el.style.animation = 'none';
             void el.offsetWidth;
             el.style.animation = '';
@@ -2760,6 +3005,7 @@
          * 9. ОТРИСОВКА КОНТРАСТНЫХ ФЛАЖКОВ, SOS, ЗАМЕТОК И ЛИНИЙ
          * ===================================================================== */
         function renderGameZone() {
+            // Границы игровой зоны отключены по запросу пользователя
             if (!gameZoneSource) return;
             gameZoneSource.clear();
         }
@@ -2811,7 +3057,7 @@
                     kind: 'tag',
                     tagId: t.id,
                     animColor: colorMap[t.status] || '#10b981'
-                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', animColor: '#a855f7', popupOffset: -34, popupBorder: 'rgba(168, 85, 247, 0.78)', html });
+                });
                 f.setStyle(new ol.style.Style({
                     image: new ol.style.Icon({
                         src: makeFlagSvg(t.number, t.status),
@@ -2868,7 +3114,7 @@
                 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
                     <circle cx="17" cy="17" r="15" fill="rgba(255,255,255,0.92)"/>
                     <circle cx="17" cy="17" r="12.5" fill="#9333ea" stroke="#0f172a" stroke-width="2.4"/>
-                    <text x="17" y="17.5" text-anchor="middle" dominant-baseline="central" font-family="Inter,Arial" font-size="10.5" font-weight="900" fill="#ffffff">${escapeHtml(init)}</text>
+                    <text x="17" y="17.5" text-anchor="middle" dominant-baseline="central" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="900" fill="#ffffff">${escapeHtml(init)}</text>
                 </svg>`;
                 const html = `<div class="space-y-2 text-xs min-w-[185px]">
                     <div class="font-black text-purple-300">${escapeHtml(p.nick)}</div>
@@ -2878,7 +3124,7 @@
                         <button type="button" onclick="closeMapPopup(); buildRouteTo(${p.lastLat}, ${p.lastLng}, 'Друг: ${escapeJsAttr(p.nick)}')" class="py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold">Маршрут</button>
                     </div>
                 </div>`;
-                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', animColor: '#a855f7', popupOffset: -22, popupBorder: 'rgba(168, 85, 247, 0.78)', html });
+                const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(p.lastLat, p.lastLng)), kind: 'popup', animColor: '#a855f7', popupOffset: -34, popupBorder: 'rgba(168, 85, 247, 0.78)', html });
                 f.setStyle(new ol.style.Style({
                     image: new ol.style.Icon({ src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) }),
                     text: new ol.style.Text({
@@ -3134,6 +3380,9 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') { closeTopDropdown(); closeLightbox(); closeConfirmModal(); }
         });
+        window.addEventListener('pointerup', () => {
+            if (draggingDiffTrackId) setTimeout(() => { draggingDiffTrackId = null; }, 350);
+        });
 
         /* =====================================================================
          * 11. АВТОРИЗАЦИЯ, ПРОФИЛЬ, ДОСТИЖЕНИЯ И ПРОФИЛИ ДРУЗЕЙ
@@ -3331,7 +3580,7 @@
             document.getElementById('all-ach-sub').textContent = `Получено ${earnedCount} из ${ACHIEVEMENTS_DEF.length}`;
             document.getElementById('all-ach-list').innerHTML = ACHIEVEMENTS_DEF.map(a => {
                 const earned = a.check(st);
-                return `<div onclick="openAchievementDetail('${a.id}', '${escapeJsAttr(p?.uid || '')}')" class="p-3 rounded-2xl border flex items-center gap-3 cursor-pointer transition ${earned ? 'bg-amber-500/12 border-amber-400/40 hover:bg-amber-500/20' : 'bg-black/25 border-white/10 hover:bg-white/5 opacity-80'}">
+                return `<div onclick="openAchievementDetail('${a.id}', '${escapeJsAttr(p?.uid || '')}')" class="p-3 rounded-2xl border flex items-center gap-3 cursor-pointer transition ${earned ? 'bg-amber-500/15 border-amber-400/40 hover:bg-amber-500/20' : 'bg-black/25 border-white/10 hover:bg-white/5 opacity-80'}">
                     <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 ${earned ? 'bg-amber-500/20' : 'bg-black/35 grayscale'}">${a.icon}</div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
@@ -3470,7 +3719,7 @@
                         <button type="button" onclick="applyVehicleClass()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Применить</button>
                     </div>
                 ` : `
-                    <div class="p-3 rounded-2xl bg-emerald-500/12 border border-emerald-400/30 flex items-center justify-between gap-3">
+                    <div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-between gap-3">
                         <div>
                             <div class="text-sm font-black text-white">${cg === 'moto' ? '🏍 Мотоциклы' : '🛞 Квадроциклы'}</div>
                             <div class="text-[11px] text-emerald-200/75">Единая категория без разделения на подклассы</div>
@@ -3961,12 +4210,19 @@
             document.getElementById('adm-tag-lat').value = pv.lat.toFixed(5);
             document.getElementById('adm-tag-lng').value = pv.lng.toFixed(5);
             document.getElementById('adm-tag-desc').value = pv.description || '';
+            state.pendingAdminPhotoFile = null;
+            const img = document.getElementById('adm-tag-photo-preview');
+            const clr = document.getElementById('adm-tag-clear-photo-btn');
             if (pv.photo) {
                 state.adminPhotoCleared = false;
                 state.pendingAdminPhotoPreview = pv.photo;
-                const img = document.getElementById('adm-tag-photo-preview');
                 img.src = pv.photo; img.classList.remove('hidden');
-                document.getElementById('adm-tag-clear-photo-btn').classList.remove('hidden');
+                clr.classList.remove('hidden');
+            } else {
+                state.adminPhotoCleared = true;
+                state.pendingAdminPhotoPreview = '';
+                img.src = ''; img.classList.add('hidden');
+                clr.classList.add('hidden');
             }
             showToast('Предыдущая версия подставлена в форму', 'info');
         }
@@ -4017,7 +4273,7 @@
             let photoUrl = existing?.photo || '';
             if (state.adminPhotoCleared) photoUrl = '';
             if (state.pendingAdminPhotoFile) photoUrl = await uploadImageToStorage(state.pendingAdminPhotoFile, 'tags', 900);
-            else if (state.pendingAdminPhotoPreview && !existing) photoUrl = state.pendingAdminPhotoPreview;
+            else if (state.pendingAdminPhotoPreview) photoUrl = state.pendingAdminPhotoPreview;
 
             const prevSnap = existing ? makeTagSnapshot(existing, 'правка админа') : null;
             const tagObj = {
@@ -4292,7 +4548,6 @@
             if (!routeSource || !map || !state.builtRoute) return;
             routeSource.clear();
             const r = state.builtRoute;
-            // Сначала рисуем альтернативы
             r.routes.forEach((rt, i) => {
                 if (i === r.selectedIdx) return;
                 const f = new ol.Feature({ geometry: new ol.geom.LineString(rt.points.map(p => toMapCoord(p[0], p[1]))), kind: 'route_alt', altIdx: i });
@@ -5409,10 +5664,6 @@
                 const act = b.dataset.nav === tab;
                 b.className = `nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition ${act ? 'text-emerald-400' : 'text-emerald-100/60 hover:text-emerald-100/85'}`;
             });
-            document.querySelectorAll('.nav-btn-mobile').forEach(b => {
-                const act = b.dataset.nav === tab;
-                b.className = `nav-btn-mobile relative flex flex-col items-center justify-center py-1 rounded-2xl transition ${act ? 'text-emerald-300 bg-emerald-500/15' : 'text-emerald-100/60'}`;
-            });
             if (tab === 'map' && map) setTimeout(() => map.updateSize(), 60);
             if (tab === 'sos') renderSosList();
             if (tab === 'tracks') renderTracksList();
@@ -5484,25 +5735,30 @@
         });
 
         async function bootApp() {
-            loadLocalState();
-            safeCreateIcons();
-            initToolbarScrollDrag();
-            switchTab('map');
-            updateSidebarProfile();
-            updateAllBadges();
-            updateTopDropdownLabels();
+            try {
+                loadLocalState();
+                safeCreateIcons();
+                initToolbarScrollDrag();
+                switchTab('map');
+                updateSidebarProfile();
+                updateAllBadges();
+                updateTopDropdownLabels();
 
-            // Инициализируем офлайн-кэш, карту и облако независимо, чтобы сбой одного не блокировал остальное
-            refreshOfflinePacksInfo().catch(() => {});
-            ensureOpenLayersAndInitMap().catch(() => {});
-            ensureSupabaseAndSync().catch(() => {});
+                // Инициализируем офлайн-кэш, карту и облако независимо, чтобы сбой одного не блокировал остальное
+                refreshOfflinePacksInfo().catch(() => {});
+                ensureOpenLayersAndInitMap().catch(() => {});
+                ensureSupabaseAndSync().catch(() => {});
 
-            if (state.recording.active) {
-                document.getElementById('map-track-btn')?.classList.add('ring-2', 'ring-red-500');
-                startRecorderLoops();
+                if (state.recording.active) {
+                    document.getElementById('map-track-btn')?.classList.add('ring-2', 'ring-red-500');
+                    startRecorderLoops();
+                }
+                if (state.shareLocation && state.crew) startShareLocationWatch();
+                if (!state.crew) setTimeout(() => { if (!state.crew) openAuthModal('login'); }, 450);
+            } catch (err) {
+                console.error('bootApp error:', err);
+                showToast('Ошибка запуска: ' + (err?.message || err), 'error');
             }
-            if (state.shareLocation && state.crew) startShareLocationWatch();
-            if (!state.crew) setTimeout(() => { if (!state.crew) openAuthModal('login'); }, 450);
         }
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp);
