@@ -39,9 +39,12 @@
         };
     </script>
 
-    <!-- Leaflet -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Proj4js (точная поддержка эллиптической проекции EPSG:3395 для Яндекс Карт) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.23.0/proj4.js"></script>
+
+    <!-- OpenLayers v10 (движок карты без обязательных API-ключей и вотермарок) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.11.0/ol.css" />
+    <script src="https://cdn.jsdelivr.net/npm/ol@v10.11.0/dist/ol.js"></script>
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -63,17 +66,40 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* Изоляция контейнера карты, чтобы внутренние слои OpenLayers не перекрывали UI */
+        #map {
+            position: relative;
+            isolation: isolate;
+            width: 100%;
+            height: 100%;
+            background-color: #06120c;
+            touch-action: none;
+        }
+
+        /* Полное скрытие встроенной атрибуции / вотермарок в углу карты */
+        .ol-attribution,
+        .ol-control.ol-attribution,
+        .ol-logo-only {
+            display: none !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
         /* Тонкий скроллбар */
         .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .custom-scroll::-webkit-scrollbar-track { background: rgba(6, 18, 12, 0.6); }
         .custom-scroll::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 999px; }
         .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.6); }
 
-        /* Маркеры меток */
-        .tag-marker-wrap {
-            background: transparent;
-            border: none;
+        /* Интерактивные маркеры поверх OpenLayers (ol.Overlay) */
+        .ol-pin-interactive {
+            pointer-events: auto;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
         }
+
+        /* Маркеры меток */
         .tag-pin {
             width: 34px;
             height: 34px;
@@ -87,7 +113,6 @@
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
             cursor: pointer;
             transition: transform 0.15s ease, box-shadow 0.15s ease;
-            user-select: none;
         }
         .tag-pin:hover {
             transform: scale(1.16);
@@ -152,7 +177,6 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            pointer-events: auto;
         }
         .friend-pin-dot {
             width: 16px;
@@ -174,28 +198,47 @@
             white-space: nowrap;
         }
 
-        /* Тёмные popup-окна Leaflet */
-        .leaflet-popup-content-wrapper {
-            background: #0b1d14 !important;
-            color: #ecfdf5 !important;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            border-radius: 16px !important;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+        /* Тёмное всплывающее окно (popup) OpenLayers */
+        .ol-dark-popup {
+            position: relative;
+            background: #0b1d14;
+            color: #ecfdf5;
+            border: 1px solid rgba(16, 185, 129, 0.38);
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+            padding: 12px 14px;
+            min-width: 180px;
+            max-width: min(82vw, 290px);
+            pointer-events: auto;
         }
-        .leaflet-popup-tip {
-            background: #0b1d14 !important;
+        .ol-dark-popup::after {
+            content: '';
+            position: absolute;
+            bottom: -7px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 12px;
+            height: 12px;
+            background: #0b1d14;
+            border-right: 1px solid rgba(16, 185, 129, 0.38);
+            border-bottom: 1px solid rgba(16, 185, 129, 0.38);
         }
-        .leaflet-popup-close-button {
-            color: #a7f3d0 !important;
-            padding: 6px 8px !important;
+        .ol-popup-close {
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            color: #a7f3d0;
+            font-size: 16px;
+            line-height: 1;
+            padding: 2px 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            background: transparent;
+            border: none;
         }
-        .leaflet-control-attribution {
-            background: rgba(6, 18, 12, 0.65) !important;
-            color: rgba(167, 243, 208, 0.65) !important;
-            font-size: 9px !important;
-        }
-        .leaflet-control-attribution a {
-            color: #6ee7b7 !important;
+        .ol-popup-close:hover {
+            background: rgba(16, 185, 129, 0.16);
+            color: #ffffff;
         }
 
         /* Выпадающие тулбары карты */
@@ -278,8 +321,14 @@
 
             <!-- ========== ВКЛАДКА 1: КАРТА МЕТОК ========== -->
             <section id="tab-map" class="tab-section flex flex-col flex-1 w-full h-full relative overflow-hidden">
-                <!-- Контейнер карты Leaflet -->
+                <!-- Контейнер карты OpenLayers -->
                 <div id="map" class="w-full h-full z-0"></div>
+
+                <!-- Скрытый шаблон всплывающего окна для OpenLayers Overlay -->
+                <div id="ol-popup" class="hidden ol-dark-popup">
+                    <button type="button" onclick="closeMapPopup()" class="ol-popup-close" aria-label="Закрыть">×</button>
+                    <div id="ol-popup-content" class="pr-4"></div>
+                </div>
 
                 <!-- Верхний оверлей: тулбары + плашка открытого трека (без перекрытий) -->
                 <div class="absolute top-3 left-3 right-3 z-[500] flex flex-col gap-2 pointer-events-none">
@@ -288,8 +337,10 @@
                         <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto flex-1 min-w-0">
                             <select id="map-layer-select" onchange="setMapLayer(this.value)" aria-label="Слой карты" class="map-select bg-forest-900/95 hover:bg-forest-800 text-amber-300 border border-amber-400/50 rounded-xl px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md focus:outline-none focus:border-amber-400 cursor-pointer">
                                 <option value="yandex_map">🗺 Яндекс Схема</option>
-                                <option value="satellite">🛰 Спутник</option>
+                                <option value="yandex_sat">🛰 Яндекс Спутник</option>
+                                <option value="dgis">🏙 2ГИС Карта</option>
                                 <option value="topo">⛰ Topo (AlpineQuest)</option>
+                                <option value="satellite">🌍 Спутник (Esri)</option>
                                 <option value="osm">🧭 OSM</option>
                             </select>
 
@@ -309,7 +360,7 @@
                             </select>
                         </div>
 
-                        <!-- Правая группа: +Метка (админ), Рейтинг (моб.) и Правила -->
+                        <!-- Правая группа: +Метка (админ), Рейтинг (моб.) и Правила (с легендой и подсказкой) -->
                         <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
                             <button id="admin-add-tag-btn" type="button" onclick="openAdminTagModal()" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black shadow-lg transition items-center gap-1">
                                 <span>+ Метка</span>
@@ -324,7 +375,7 @@
                         </div>
                     </div>
 
-                    <!-- Плашка взятой на руки метки -->
+                    <!-- Плашка взятой на руки метки (строго под тулбарами) -->
                     <div id="held-tag-banner" class="hidden pointer-events-auto self-start bg-amber-500/95 text-slate-950 rounded-2xl px-3.5 py-2 shadow-2xl flex items-center gap-3 text-xs font-extrabold">
                         <span id="held-tag-text">У вас на руках метка</span>
                         <button type="button" onclick="openPlaceHeldTagModal()" class="px-2.5 py-1 rounded-xl bg-slate-950 text-amber-300 text-[11px] font-bold hover:bg-slate-900 transition">Поставить</button>
@@ -1139,6 +1190,7 @@
                 </button>
             </div>
 
+            <!-- Легенда карты -->
             <div class="bg-forest-950 border border-forest-700/80 rounded-2xl p-3.5 space-y-2.5">
                 <h4 class="text-xs font-black text-emerald-300 uppercase tracking-wider">Легенда карты</h4>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-emerald-100/90">
@@ -1152,6 +1204,7 @@
             </div>
 
             <div class="space-y-2.5 text-xs text-emerald-100/85 leading-relaxed">
+                <!-- Перенесённая подсказка про долгое нажатие и ПКМ -->
                 <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 text-emerald-100">
                     <strong class="text-emerald-300">Быстрое меню на карте:</strong> удерживайте палец в нужной точке на экране (на телефоне) или нажмите правую кнопку мыши — <strong>ПКМ</strong> (на ПК), чтобы создать сигнал SOS, поставить взятую метку, добавить новую метку (админам) или скопировать координаты.
                 </div>
@@ -1159,6 +1212,7 @@
                 <p><strong class="text-emerald-300">2. Установка метки (+30 очков):</strong> перепрячьте взятую метку в новом интересном месте внутри игровой зоны, удерживайте палец на карте (или откройте карточку метки) и укажите новые координаты.</p>
                 <p><strong class="text-emerald-300">3. Сигнал SOS:</strong> удерживайте точку на карте или нажмите красную кнопку SOS — все участники увидят ваши координаты и смогут выехать на помощь.</p>
                 <p><strong class="text-emerald-300">4. Треки и заметки:</strong> записывайте маршруты по GPS, ставьте точки с фото и комментариями на сложных участках прямо во время или после записи, а также скачивайте <code>.gpx</code> для AlpineQuest.</p>
+                <p><strong class="text-purple-300">5. Друзья на карте:</strong> добавляйте соклубников в друзья и включайте «Делиться GPS», чтобы видеть друг друга в лесу.</p>
             </div>
         </div>
     </div>
@@ -1188,8 +1242,9 @@
             'sergey.pimenov05@gmail.com'
         ];
 
-        const SOS_TTL_MS = 24 * 60 * 60 * 1000;
-        const NN_CENTER = [56.326887, 44.005986];
+        const SOS_TTL_MS = 24 * 60 * 60 * 1000; // 24 часа
+        const NN_CENTER = [56.326887, 44.005986]; // [lat, lng]
+        const YANDEX_EXTENT = [-20037508.342789244, -20037508.342789244, 20037508.342789244, 20037508.342789244];
         const GAME_ZONE_BOUNDS = [
             [56.85, 43.10],
             [56.85, 45.20],
@@ -1197,6 +1252,7 @@
             [55.80, 43.10]
         ];
 
+        // Стартовые метки (используются до первого ответа сети или если база пуста)
         const SEED_TAGS = [
             { id: 4, number: 4, status: 'free', vehicleClass: 'Стандарт', lat: 56.3821, lng: 44.3120, holder: '', description: 'Лесная просека у старого мостика, сухой подъезд.', photo: '' },
             { id: 12, number: 12, status: 'free', vehicleClass: 'Стандарт +', lat: 56.4580, lng: 44.3890, holder: '', description: 'Колея вдоль оврага, после дождя скользко.', photo: '' },
@@ -1224,19 +1280,27 @@
         };
 
         /* =====================================================================
-         * 2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И ССЫЛКИ НА КАРТУ
+         * 2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И СЛОИ OPENLAYERS
          * ===================================================================== */
         let sbClient = null;
         let map = null;
-        let currentBaseLayer = null;
-        let gameZoneLayer = null;
-        let tagsLayerGroup = null;
-        let sosLayerGroup = null;
-        let friendsLayerGroup = null;
-        let activeTrackLayerGroup = null;
-        let recTrackLayerGroup = null;
-        let userLocationMarker = null;
+        let currentProjection = 'EPSG:3395';
+        let baseLayerGroup = null;
+        let gameZoneSource = null;
+        let activeTrackSource = null;
+        let recTrackSource = null;
+        let popupOverlay = null;
+        let activePopupKey = null;
 
+        // Хранилища HTML-оверлеев (ol.Overlay), чтобы легко очищать и перестраивать
+        let tagOverlays = [];
+        let sosOverlays = [];
+        let friendOverlays = [];
+        let activeTrackWptOverlays = [];
+        let recWptOverlays = [];
+        let userGpsOverlay = null;
+
+        // Таймеры и фоновые процессы
         let gpsWatchId = null;
         let shareLocWatchId = null;
         let bgGpsHeartbeatTimer = null;
@@ -1245,6 +1309,7 @@
         let pollTimer = null;
         let confirmCallback = null;
         let lastChatCount = 0;
+        let longPressJustTriggered = false;
 
         let pendingSetupPlayer = null;
         let pendingForgotPlayer = null;
@@ -1261,7 +1326,7 @@
             showFriendsOnMap: false,
             shareLocation: false,
             wakeLockEnabled: true,
-            userCoords: null,
+            userCoords: null, // { lat, lng }
             contextCoords: null,
             selectedTagId: null,
             pendingTagPhotoFile: null,
@@ -1270,7 +1335,7 @@
             pendingAdminPhotoPreview: '',
             pendingWptPhotoFile: null,
             pendingWptPhotoPreview: '',
-            wptTargetMode: null,
+            wptTargetMode: null, // 'recording' | 'saved_track'
             wptCoords: null,
             pickingWaypointOnMap: false,
             activeTrackId: null,
@@ -1280,8 +1345,8 @@
                 active: false,
                 paused: false,
                 collapsed: false,
-                mode: 'gps',
-                points: [],
+                mode: 'gps', // 'gps' | 'click'
+                points: [],  // [[lat, lng], ...]
                 waypoints: [],
                 distanceKm: 0,
                 elapsedSec: 0,
@@ -1344,6 +1409,7 @@
             return Number.isFinite(parsed) ? parsed : Date.now();
         }
 
+        // Хэширование пароля и ответа на секретный вопрос (SHA-256 с солью по email)
         async function hashSecret(email, secret) {
             const salt = String(email || '').trim().toLowerCase();
             const raw = `so-auth-v1:${salt}:${String(secret || '')}`;
@@ -1354,6 +1420,7 @@
                     return 'sha256:' + Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
                 }
             } catch (e) {}
+            // Резервный хэш для небезопасных контекстов (например file://)
             let h1 = 0xdeadbeef ^ raw.length;
             let h2 = 0x41c6ce57 ^ raw.length;
             for (let i = 0; i < raw.length; i++) {
@@ -1913,7 +1980,7 @@
             if (!sbClient) return;
             try {
                 sbClient
-                    .channel('student-offroad-live-v4')
+                    .channel('student-offroad-live-ol')
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'tags' }, () => fetchAllData())
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'sos' }, () => fetchAllData())
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat' }, () => fetchAllData())
@@ -2051,7 +2118,7 @@
                 return false;
             }
 
-            // РЕЖИМ: первичная установка пароля для старого или сброшенного админом аккаунта
+            // Первичная установка пароля для старого или сброшенного админом аккаунта
             if (state.authMode === 'setup_password' && pendingSetupPlayer) {
                 if (password !== passwordConfirm) {
                     showToast('Пароли не совпадают', 'warning');
@@ -2079,7 +2146,6 @@
 
             const existing = await findPlayerByEmail(email);
 
-            // РЕЖИМ: ВХОД
             if (state.authMode === 'login') {
                 if (!existing) {
                     showToast('Аккаунт с такой почтой не найден — пройдите регистрацию', 'warning');
@@ -2087,8 +2153,6 @@
                     document.getElementById('login-nick')?.focus();
                     return false;
                 }
-
-                // Старый аккаунт без пароля или после сброса админом -> переводим на установку пароля
                 if (!existing.passwordHash) {
                     pendingSetupPlayer = existing;
                     const banner = document.getElementById('auth-setup-banner');
@@ -2101,13 +2165,11 @@
                     document.getElementById('login-password')?.focus();
                     return false;
                 }
-
                 const enteredHash = await hashSecret(email, password);
                 if (enteredHash !== existing.passwordHash) {
                     showToast('Неверный пароль. Нажмите «Забыли пароль?», чтобы восстановить.', 'error');
                     return false;
                 }
-
                 await completeLoginWithCrew(existing, isAdminEmail(email)
                     ? `С возвращением, ${existing.nick}! (Режим админа)`
                     : `С возвращением, ${existing.nick}!`
@@ -2115,7 +2177,6 @@
                 return false;
             }
 
-            // РЕЖИМ: РЕГИСТРАЦИЯ
             if (state.authMode === 'register') {
                 if (existing) {
                     showToast('Эта почта уже зарегистрирована — войдите со своим паролем', 'warning');
@@ -2141,7 +2202,6 @@
                     showToast('Укажите ответ на секретный вопрос', 'warning');
                     return false;
                 }
-
                 const passHash = await hashSecret(email, password);
                 const ansHash = await hashSecret(email, recA);
                 const newCrew = {
@@ -2163,7 +2223,6 @@
                 await completeLoginWithCrew(newCrew, `Добро пожаловать в клуб, ${nick}!`);
                 return false;
             }
-
             return false;
         }
 
@@ -2178,8 +2237,6 @@
                 showToast('Аккаунт с такой почтой не найден', 'error');
                 return;
             }
-
-            // Если пароль уже сброшен админом или ещё не задавался
             if (!found.passwordHash) {
                 pendingSetupPlayer = found;
                 document.getElementById('login-email').value = email;
@@ -2190,7 +2247,6 @@
                 setAuthMode('setup_password');
                 return;
             }
-
             pendingForgotPlayer = found;
             document.getElementById('forgot-admin-help')?.classList.remove('hidden');
 
@@ -2199,7 +2255,6 @@
                 showToast('Секретный вопрос не задан — попросите админа сбросить пароль', 'warning');
                 return;
             }
-
             document.getElementById('forgot-nick-label').textContent = found.nick;
             document.getElementById('forgot-question-text').textContent = found.recoveryQuestion || 'Секретное кодовое слово экипажа';
             document.getElementById('forgot-answer').value = '';
@@ -2219,20 +2274,14 @@
                 showToast('Новый пароль должен быть от 4 символов и совпадать', 'warning');
                 return false;
             }
-
             const email = pendingForgotPlayer.email;
             const ansHash = await hashSecret(email, ans);
             if (ansHash !== pendingForgotPlayer.recoveryAnswerHash) {
                 showToast('Неверный ответ на секретный вопрос', 'error');
                 return false;
             }
-
             const newPassHash = await hashSecret(email, p1);
-            const updated = {
-                ...pendingForgotPlayer,
-                passwordHash: newPassHash
-            };
-            await completeLoginWithCrew(updated, 'Пароль успешно изменён!');
+            await completeLoginWithCrew({ ...pendingForgotPlayer, passwordHash: newPassHash }, 'Пароль успешно изменён!');
             return false;
         }
 
@@ -2248,7 +2297,6 @@
                 showToast('Введите новый пароль или новое кодовое слово', 'warning');
                 return;
             }
-
             if (state.crew.passwordHash) {
                 if (!oldPass) {
                     showToast('Введите текущий пароль для подтверждения', 'warning');
@@ -2260,7 +2308,6 @@
                     return;
                 }
             }
-
             if (newPass) {
                 if (newPass.length < 4 || newPass !== newPass2) {
                     showToast('Новый пароль должен быть не короче 4 символов и совпадать', 'warning');
@@ -2268,7 +2315,6 @@
                 }
                 state.crew.passwordHash = await hashSecret(state.crew.email, newPass);
             }
-
             if (recA) {
                 state.crew.recoveryQuestion = recQ;
                 state.crew.recoveryAnswerHash = await hashSecret(state.crew.email, recA);
@@ -2493,7 +2539,7 @@
             }
             calculateCarClass();
 
-            // Плашка взятой метки на карте
+            // Плашка взятой на руки метки
             const held = getHeldTag();
             const heldBanner = document.getElementById('held-tag-banner');
             const heldText = document.getElementById('held-tag-text');
@@ -2523,7 +2569,7 @@
         }
 
         /* =====================================================================
-         * 8. НАВИГАЦИЯ ПО ВКЛАДКАМ
+         * 8. НАВИГАЦИЯ ПО ВКЛАДКАМ И БЕЙДЖИ
          * ===================================================================== */
         function switchTab(tabName) {
             state.activeTab = tabName;
@@ -2551,7 +2597,7 @@
             });
 
             if (tabName === 'map' && map) {
-                setTimeout(() => map.invalidateSize(), 60);
+                setTimeout(() => map.updateSize(), 60);
             } else if (tabName === 'sos') {
                 renderSosList();
             } else if (tabName === 'tracks') {
@@ -2618,53 +2664,309 @@
         }
 
         /* =====================================================================
-         * 9. КАРТА LEAFLET, ПРОЕКЦИЯ ЯНДЕКС (EPSG:3395) И ДОЛГОЕ НАЖАТИЕ
+         * 9. КАРТА OPENLAYERS v10 (EPSG:3395 ДЛЯ ЯНДЕКС + EPSG:3857 ДЛЯ 2ГИС/OSM/TOPO)
          * ===================================================================== */
+        function registerYandexProjection() {
+            try {
+                if (window.proj4 && window.ol && ol.proj && ol.proj.proj4) {
+                    proj4.defs('EPSG:3395', '+proj=merc +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs');
+                    ol.proj.proj4.register(proj4);
+                    const yandexProj = ol.proj.get('EPSG:3395');
+                    if (yandexProj) yandexProj.setExtent(YANDEX_EXTENT);
+                }
+            } catch (err) {
+                console.warn('registerYandexProjection warning:', err);
+            }
+        }
+
+        function toMapCoord(lat, lng) {
+            return ol.proj.fromLonLat([Number(lng), Number(lat)], currentProjection);
+        }
+
+        function fromMapCoord(coord) {
+            const lonLat = ol.proj.toLonLat(coord, currentProjection);
+            return { lat: lonLat[1], lng: lonLat[0] };
+        }
+
+        function flyToCoords(lat, lng, zoom = 14, duration = 700) {
+            if (!map) return;
+            map.getView().animate({
+                center: toMapCoord(lat, lng),
+                zoom,
+                duration
+            });
+        }
+
+        function buildBaseLayers(layerId) {
+            const yandexTileGrid = ol.tilegrid.createXYZ({ extent: YANDEX_EXTENT, maxZoom: 19 });
+
+            if (layerId === 'yandex_map') {
+                return {
+                    projection: 'EPSG:3395',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
+                                projection: 'EPSG:3395',
+                                tileGrid: yandexTileGrid,
+                                maxZoom: 19
+                            })
+                        })
+                    ]
+                };
+            }
+            if (layerId === 'yandex_sat') {
+                // Спутниковая подложка Яндекса + прозрачный слой подписей и дорог (гибрид)
+                return {
+                    projection: 'EPSG:3395',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://core-sat.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&lang=ru_RU',
+                                projection: 'EPSG:3395',
+                                tileGrid: yandexTileGrid,
+                                maxZoom: 19
+                            })
+                        }),
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=skl&x={x}&y={y}&z={z}&scale=1&lang=ru_RU',
+                                projection: 'EPSG:3395',
+                                tileGrid: yandexTileGrid,
+                                maxZoom: 19
+                            })
+                        })
+                    ]
+                };
+            }
+            if (layerId === 'dgis') {
+                return {
+                    projection: 'EPSG:3857',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://tile{0-3}.maps.2gis.com/tiles?x={x}&y={y}&z={z}&v=1',
+                                projection: 'EPSG:3857',
+                                maxZoom: 18
+                            })
+                        })
+                    ]
+                };
+            }
+            if (layerId === 'topo') {
+                return {
+                    projection: 'EPSG:3857',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://{a-c}.tile.opentopomap.org/{z}/{x}/{y}.png',
+                                projection: 'EPSG:3857',
+                                maxZoom: 17
+                            })
+                        })
+                    ]
+                };
+            }
+            if (layerId === 'satellite') {
+                return {
+                    projection: 'EPSG:3857',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                                projection: 'EPSG:3857',
+                                maxZoom: 18
+                            })
+                        })
+                    ]
+                };
+            }
+            // OSM по умолчанию
+            return {
+                projection: 'EPSG:3857',
+                layers: [
+                    new ol.layer.Tile({
+                        source: new ol.source.OSM()
+                    })
+                ]
+            };
+        }
+
+        function createOverlayPin(lat, lng, html, onClick, zIndexClass = '') {
+            const el = document.createElement('div');
+            el.className = `ol-pin-interactive ${zIndexClass}`;
+            el.innerHTML = html;
+            if (typeof onClick === 'function') {
+                el.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    if (longPressJustTriggered) {
+                        longPressJustTriggered = false;
+                        return;
+                    }
+                    onClick(ev);
+                });
+            }
+            const overlay = new ol.Overlay({
+                element: el,
+                position: toMapCoord(lat, lng),
+                positioning: 'center-center',
+                stopEvent: false,
+                insertFirst: false
+            });
+            return overlay;
+        }
+
+        function clearOverlayList(list) {
+            if (!map) return;
+            list.forEach(ov => map.removeOverlay(ov));
+            list.length = 0;
+        }
+
+        function showMapPopup(lat, lng, html, key = null) {
+            if (!popupOverlay || !map) return;
+            const wrap = document.getElementById('ol-popup');
+            const content = document.getElementById('ol-popup-content');
+            if (!wrap || !content) return;
+            content.innerHTML = html;
+            wrap.classList.remove('hidden');
+            activePopupKey = key;
+            popupOverlay.setPosition(toMapCoord(lat, lng));
+        }
+
+        function closeMapPopup() {
+            const wrap = document.getElementById('ol-popup');
+            if (wrap) wrap.classList.add('hidden');
+            if (popupOverlay) popupOverlay.setPosition(undefined);
+            activePopupKey = null;
+        }
+
+        function renderGameZone() {
+            if (!gameZoneSource) return;
+            gameZoneSource.clear();
+            const ring = [...GAME_ZONE_BOUNDS, GAME_ZONE_BOUNDS[0]].map(pt => toMapCoord(pt[0], pt[1]));
+            const feat = new ol.Feature({
+                geometry: new ol.geom.Polygon([ring])
+            });
+            gameZoneSource.addFeature(feat);
+        }
+
         function initMap() {
-            map = L.map('map', {
-                center: NN_CENTER,
-                zoom: 10,
-                zoomControl: false,
-                attributionControl: false
+            registerYandexProjection();
+            const initialCfg = buildBaseLayers(state.mapLayer);
+            currentProjection = initialCfg.projection;
+
+            // Если proj4 не загрузился, автоматически падаем на EPSG:3857 (2ГИС)
+            if (currentProjection === 'EPSG:3395' && !ol.proj.get('EPSG:3395')) {
+                state.mapLayer = 'dgis';
+                const fb = buildBaseLayers('dgis');
+                currentProjection = fb.projection;
+                initialCfg.layers = fb.layers;
+            }
+
+            baseLayerGroup = new ol.layer.Group({ zIndex: 0, layers: initialCfg.layers });
+
+            gameZoneSource = new ol.source.Vector();
+            const gameZoneLayer = new ol.layer.Vector({
+                source: gameZoneSource,
+                zIndex: 5,
+                style: new ol.style.Style({
+                    stroke: new ol.style.Stroke({
+                        color: '#f59e0b',
+                        width: 2,
+                        lineDash: [8, 8]
+                    }),
+                    fill: new ol.style.Fill({
+                        color: 'rgba(245, 158, 11, 0.035)'
+                    })
+                })
             });
 
-            tagsLayerGroup = L.layerGroup().addTo(map);
-            sosLayerGroup = L.layerGroup().addTo(map);
-            friendsLayerGroup = L.layerGroup().addTo(map);
-            activeTrackLayerGroup = L.layerGroup().addTo(map);
-            recTrackLayerGroup = L.layerGroup().addTo(map);
-
-            gameZoneLayer = L.polygon(GAME_ZONE_BOUNDS, {
-                color: '#f59e0b',
-                weight: 2,
-                dashArray: '8 8',
-                fillColor: '#f59e0b',
-                fillOpacity: 0.03,
-                interactive: false
-            }).addTo(map);
-
-            setMapLayer(state.mapLayer);
-
-            // Правый клик мыши (ПКМ) -> быстрое меню точки
-            map.on('contextmenu', (e) => {
-                if (e.originalEvent) e.originalEvent.preventDefault();
-                openMapActionModal(e.latlng.lat, e.latlng.lng);
+            activeTrackSource = new ol.source.Vector();
+            const activeTrackLayer = new ol.layer.Vector({
+                source: activeTrackSource,
+                zIndex: 10
             });
 
-            // Клик по карте: выбор точки для заметки или ручной режим записи трека
-            map.on('click', (e) => {
+            recTrackSource = new ol.source.Vector();
+            const recTrackLayer = new ol.layer.Vector({
+                source: recTrackSource,
+                zIndex: 12,
+                style: new ol.style.Style({
+                    stroke: new ol.style.Stroke({
+                        color: '#38bdf8',
+                        width: 4,
+                        lineDash: [7, 7]
+                    })
+                })
+            });
+
+            // Отключаем встроенные кнопки зума, вращения и атрибуции (вотермарку)
+            const olControls = ol.control.defaults && typeof ol.control.defaults.defaults === 'function'
+                ? ol.control.defaults.defaults({ attribution: false, zoom: false, rotate: false })
+                : [];
+
+            map = new ol.Map({
+                target: 'map',
+                controls: olControls,
+                layers: [baseLayerGroup, gameZoneLayer, activeTrackLayer, recTrackLayer],
+                view: new ol.View({
+                    projection: currentProjection,
+                    center: toMapCoord(NN_CENTER[0], NN_CENTER[1]),
+                    zoom: 10,
+                    maxZoom: 19,
+                    minZoom: 2
+                })
+            });
+
+            // Инициализируем всплывающее окно (popup) как OpenLayers Overlay
+            const popupEl = document.getElementById('ol-popup');
+            popupOverlay = new ol.Overlay({
+                element: popupEl,
+                positioning: 'bottom-center',
+                offset: [0, -24],
+                stopEvent: true,
+                autoPan: { animation: { duration: 250 } }
+            });
+            map.addOverlay(popupOverlay);
+
+            renderGameZone();
+            renderTagMarkers();
+
+            const sel = document.getElementById('map-layer-select');
+            if (sel && sel.value !== state.mapLayer) sel.value = state.mapLayer;
+
+            // Одиночный клик по карте: выбор точки заметки, ручная запись трека или закрытие popup
+            map.on('singleclick', (evt) => {
+                if (longPressJustTriggered) {
+                    longPressJustTriggered = false;
+                    return;
+                }
+                const target = evt.originalEvent && evt.originalEvent.target;
+                if (target && target.closest && target.closest('.ol-pin-interactive')) return;
+
+                const { lat, lng } = fromMapCoord(evt.coordinate);
                 if (state.pickingWaypointOnMap && state.activeTrackId) {
                     toggleWaypointPickMode(false);
-                    openWaypointModal('saved_track', e.latlng.lat, e.latlng.lng);
+                    openWaypointModal('saved_track', lat, lng);
                     return;
                 }
                 if (state.recording.active && !state.recording.paused && state.recording.mode === 'click') {
-                    appendTrackPoint(e.latlng.lat, e.latlng.lng, true);
+                    appendTrackPoint(lat, lng, true);
+                    return;
                 }
+                closeMapPopup();
             });
 
-            // Долгое нажатие на телефоне / ПК
+            // Правый клик мыши (ПКМ) и долгое нажатие на телефоне / ПК
             const mapEl = document.getElementById('map');
+            mapEl.addEventListener('contextmenu', (ev) => {
+                ev.preventDefault();
+                const coord = map.getEventCoordinate(ev);
+                if (!coord) return;
+                const { lat, lng } = fromMapCoord(coord);
+                openMapActionModal(lat, lng);
+            });
+
             let pressTimer = null;
             let pressStart = null;
 
@@ -2673,9 +2975,12 @@
                 clearTimeout(pressTimer);
                 pressTimer = setTimeout(() => {
                     const rect = mapEl.getBoundingClientRect();
-                    const pt = L.point(pressStart.x - rect.left, pressStart.y - rect.top);
-                    const ll = map.containerPointToLatLng(pt);
-                    openMapActionModal(ll.lat, ll.lng);
+                    const coord = map.getCoordinateFromPixel([pressStart.x - rect.left, pressStart.y - rect.top]);
+                    if (!coord) return;
+                    longPressJustTriggered = true;
+                    const { lat, lng } = fromMapCoord(coord);
+                    openMapActionModal(lat, lng);
+                    setTimeout(() => { longPressJustTriggered = false; }, 350);
                 }, 550);
             };
 
@@ -2711,57 +3016,56 @@
             mapEl.addEventListener('mouseleave', cancelPress, { capture: true });
 
             window.addEventListener('resize', () => {
-                if (map) map.invalidateSize();
+                if (map) map.updateSize();
             });
         }
 
         function setMapLayer(layerId) {
             state.mapLayer = layerId;
-            if (!map) return;
+            if (!map || !baseLayerGroup) return;
 
-            const prevCenter = map.getCenter();
-            const prevZoom = map.getZoom();
-            const needCrs = layerId === 'yandex_map' ? L.CRS.EPSG3395 : L.CRS.EPSG3857;
+            const oldView = map.getView();
+            const prevLonLat = oldView
+                ? ol.proj.toLonLat(oldView.getCenter(), currentProjection)
+                : [NN_CENTER[1], NN_CENTER[0]];
+            const prevZoom = oldView ? oldView.getZoom() : 10;
 
-            if (map.options.crs !== needCrs) {
-                map.options.crs = needCrs;
-                map._resetView(prevCenter || NN_CENTER, prevZoom ?? 10, true);
+            let cfg = buildBaseLayers(layerId);
+            if (cfg.projection === 'EPSG:3395' && !ol.proj.get('EPSG:3395')) {
+                showToast('Проекция Яндекс недоступна, включена карта 2ГИС', 'warning');
+                state.mapLayer = 'dgis';
+                cfg = buildBaseLayers('dgis');
             }
 
-            if (currentBaseLayer) map.removeLayer(currentBaseLayer);
+            // Подмена базовых слоёв
+            baseLayerGroup.getLayers().clear();
+            cfg.layers.forEach(l => baseLayerGroup.getLayers().push(l));
 
-            let url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-            let opts = { maxZoom: 19 };
+            const projChanged = cfg.projection !== currentProjection;
+            currentProjection = cfg.projection;
 
-            if (layerId === 'yandex_map') {
-                url = 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU';
-                opts = { maxZoom: 19, minZoom: 1 };
-            } else if (layerId === 'satellite') {
-                url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-                opts = { maxZoom: 18 };
-            } else if (layerId === 'topo') {
-                url = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
-                opts = { maxZoom: 17 };
-            } else if (layerId === 'osm') {
-                url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-                opts = { maxZoom: 19 };
+            if (projChanged) {
+                closeMapPopup();
+                map.setView(new ol.View({
+                    projection: currentProjection,
+                    center: ol.proj.fromLonLat(prevLonLat, currentProjection),
+                    zoom: prevZoom,
+                    maxZoom: 19,
+                    minZoom: 2
+                }));
+                renderGameZone();
+                renderTagMarkers();
+                renderSosMarkers(true);
+                renderFriendMarkers(true);
+                if (state.userCoords) updateUserLocationMarker(state.userCoords.lat, state.userCoords.lng);
+                if (state.activeTrackId) showTrackOnMap(state.activeTrackId, false);
+                if (state.recording.active) renderRecordingOnMap();
             }
 
-            currentBaseLayer = L.tileLayer(url, opts).addTo(map);
-            currentBaseLayer.bringToBack();
-
-            map.setView(prevCenter || NN_CENTER, prevZoom ?? 10, { animate: false });
-            map.invalidateSize();
+            map.updateSize();
 
             const sel = document.getElementById('map-layer-select');
-            if (sel && sel.value !== layerId) sel.value = layerId;
-
-            if (state.userCoords) updateUserLocationMarker(state.userCoords.lat, state.userCoords.lng);
-            renderTagMarkers();
-            renderSosMarkers(true);
-            renderFriendMarkers(true);
-            if (state.activeTrackId) showTrackOnMap(state.activeTrackId, false);
-            if (state.recording.active) renderRecordingOnMap();
+            if (sel && sel.value !== state.mapLayer) sel.value = state.mapLayer;
         }
 
         function setStatusFilter(val) {
@@ -2780,17 +3084,17 @@
         function updateUserLocationMarker(lat, lng) {
             state.userCoords = { lat, lng };
             if (!map) return;
-            const icon = L.divIcon({
-                className: 'tag-marker-wrap',
-                html: `<div class="user-gps-pin"></div>`,
-                iconSize: [18, 18],
-                iconAnchor: [9, 9]
-            });
-            if (!userLocationMarker) {
-                userLocationMarker = L.marker([lat, lng], { icon, zIndexOffset: 900 }).addTo(map);
-                userLocationMarker.bindPopup('<div class="text-xs font-bold text-emerald-300">Вы здесь</div>');
+
+            if (!userGpsOverlay) {
+                userGpsOverlay = createOverlayPin(
+                    lat,
+                    lng,
+                    `<div class="user-gps-pin"></div>`,
+                    () => showMapPopup(state.userCoords.lat, state.userCoords.lng, '<div class="text-xs font-bold text-emerald-300">Вы здесь</div>', 'user')
+                );
+                map.addOverlay(userGpsOverlay);
             } else {
-                userLocationMarker.setLatLng([lat, lng]);
+                userGpsOverlay.setPosition(toMapCoord(lat, lng));
             }
         }
 
@@ -2803,7 +3107,7 @@
                 (pos) => {
                     const { latitude, longitude } = pos.coords;
                     updateUserLocationMarker(latitude, longitude);
-                    if (fly && map) map.flyTo([latitude, longitude], 14, { duration: 0.75 });
+                    if (fly) flyToCoords(latitude, longitude, 14, 700);
                     if (state.shareLocation) pushMyLocationToSupabase(latitude, longitude);
                 },
                 () => {
@@ -2891,8 +3195,8 @@
          * 12. МЕТКИ (ОТРИСОВКА, ВЗЯТИЕ, ПЕРЕСТАНОВКА, АДМИН-РЕДАКТОР)
          * ===================================================================== */
         function renderTagMarkers() {
-            if (!tagsLayerGroup || !map) return;
-            tagsLayerGroup.clearLayers();
+            if (!map) return;
+            clearOverlayList(tagOverlays);
 
             state.tags.forEach(tag => {
                 if (state.statusFilter !== 'all' && tag.status !== state.statusFilter) return;
@@ -2905,15 +3209,14 @@
                              : tag.status === 'review' ? 'tag-pin-review'
                              : 'tag-pin-free';
 
-                const icon = L.divIcon({
-                    className: 'tag-marker-wrap',
-                    html: `<div class="tag-pin ${pinCls}">${escapeHtml(tag.number)}</div>`,
-                    iconSize: [34, 34],
-                    iconAnchor: [17, 17]
-                });
-
-                const marker = L.marker([lat, lng], { icon }).addTo(tagsLayerGroup);
-                marker.on('click', () => openTagDetailModal(tag.id));
+                const ov = createOverlayPin(
+                    lat,
+                    lng,
+                    `<div class="tag-pin ${pinCls}">${escapeHtml(tag.number)}</div>`,
+                    () => openTagDetailModal(tag.id)
+                );
+                map.addOverlay(ov);
+                tagOverlays.push(ov);
             });
         }
 
@@ -3242,9 +3545,15 @@
         }
 
         function openSosModal(lat = null, lng = null) {
-            const center = map ? map.getCenter() : { lat: NN_CENTER[0], lng: NN_CENTER[1] };
-            const useLat = Number.isFinite(Number(lat)) ? Number(lat) : (state.userCoords?.lat ?? center.lat);
-            const useLng = Number.isFinite(Number(lng)) ? Number(lng) : (state.userCoords?.lng ?? center.lng);
+            let centerLat = NN_CENTER[0];
+            let centerLng = NN_CENTER[1];
+            if (map) {
+                const c = fromMapCoord(map.getView().getCenter());
+                centerLat = c.lat;
+                centerLng = c.lng;
+            }
+            const useLat = Number.isFinite(Number(lat)) && lat !== null ? Number(lat) : (state.userCoords?.lat ?? centerLat);
+            const useLng = Number.isFinite(Number(lng)) && lng !== null ? Number(lng) : (state.userCoords?.lng ?? centerLng);
             document.getElementById('sos-lat').value = useLat.toFixed(6);
             document.getElementById('sos-lng').value = useLng.toFixed(6);
             document.getElementById('sos-desc').value = '';
@@ -3323,6 +3632,7 @@
                 return;
             }
             state.sos = state.sos.filter(s => String(s.id) !== String(sosId));
+            if (activePopupKey === `sos-${sosId}`) closeMapPopup();
             saveLocalState();
             updateAllBadges();
             renderSosMarkers(true);
@@ -3331,52 +3641,50 @@
             await safeSupabaseDelete('sos', item.id, 'id');
         }
 
+        function buildSosPopupHtml(item) {
+            const removable = canRemoveSos(item);
+            return `
+                <div class="min-w-[195px] space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-red-400">SOS • ${escapeHtml(item.author)}</span>
+                        <span class="text-[10px] text-emerald-200/60">${formatTimeShort(item.createdAt)}</span>
+                    </div>
+                    <div class="text-[11px] text-emerald-200/75">${escapeHtml(item.car || '')}</div>
+                    <div class="text-white bg-forest-950 p-2 rounded-xl border border-red-500/25">${escapeHtml(item.description)}</div>
+                    <div class="text-amber-300 font-semibold">Связь: ${escapeHtml(item.contact)}</div>
+                    <div class="text-[10px] font-mono text-emerald-300/75">${Number(item.lat).toFixed(5)}, ${Number(item.lng).toFixed(5)}</div>
+                    ${removable ? `<button type="button" onclick="removeSos('${escapeHtml(item.id)}')" class="w-full py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition">Решено / Убрать</button>` : ''}
+                </div>
+            `;
+        }
+
         function showSosOnMap(sosId) {
             const item = state.sos.find(s => String(s.id) === String(sosId));
             if (!item || !map) return;
             switchTab('map');
             setTimeout(() => {
-                map.flyTo([item.lat, item.lng], 14, { duration: 0.7 });
-                sosLayerGroup.eachLayer(l => {
-                    if (l.options && String(l.options.sosId) === String(sosId)) l.openPopup();
-                });
-            }, 120);
+                flyToCoords(item.lat, item.lng, 14, 700);
+                showMapPopup(item.lat, item.lng, buildSosPopupHtml(item), `sos-${item.id}`);
+            }, 140);
         }
 
         function renderSosMarkers(force = false) {
-            if (!sosLayerGroup || !map) return;
-            let hasOpenPopup = false;
-            sosLayerGroup.eachLayer(l => { if (l.isPopupOpen && l.isPopupOpen()) hasOpenPopup = true; });
-            if (!force && hasOpenPopup) return;
+            if (!map) return;
+            if (!force && activePopupKey && activePopupKey.startsWith('sos-')) return;
 
-            sosLayerGroup.clearLayers();
+            clearOverlayList(sosOverlays);
             pruneOldSos();
 
             state.sos.forEach(item => {
                 if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
-                const icon = L.divIcon({
-                    className: 'tag-marker-wrap',
-                    html: `<div class="sos-pin">SOS</div>`,
-                    iconSize: [36, 36],
-                    iconAnchor: [18, 18]
-                });
-                const removable = canRemoveSos(item);
-                const popup = `
-                    <div class="min-w-[205px] space-y-2 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-black text-red-400">SOS • ${escapeHtml(item.author)}</span>
-                            <span class="text-[10px] text-emerald-200/60">${formatTimeShort(item.createdAt)}</span>
-                        </div>
-                        <div class="text-[11px] text-emerald-200/75">${escapeHtml(item.car || '')}</div>
-                        <div class="text-white bg-forest-950 p-2 rounded-xl border border-red-500/25">${escapeHtml(item.description)}</div>
-                        <div class="text-amber-300 font-semibold">Связь: ${escapeHtml(item.contact)}</div>
-                        <div class="text-[10px] font-mono text-emerald-300/75">${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}</div>
-                        ${removable ? `<button onclick="removeSos('${escapeHtml(item.id)}')" class="w-full py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition">Решено / Убрать</button>` : ''}
-                    </div>
-                `;
-                L.marker([item.lat, item.lng], { icon, sosId: item.id, zIndexOffset: 700 })
-                    .bindPopup(popup)
-                    .addTo(sosLayerGroup);
+                const ov = createOverlayPin(
+                    item.lat,
+                    item.lng,
+                    `<div class="sos-pin">SOS</div>`,
+                    () => showMapPopup(item.lat, item.lng, buildSosPopupHtml(item), `sos-${item.id}`)
+                );
+                map.addOverlay(ov);
+                sosOverlays.push(ov);
             });
         }
 
@@ -3426,7 +3734,7 @@
         }
 
         /* =====================================================================
-         * 14. ЗАПИСЬ GPS-ТРЕКОВ, WAKE LOCK, ФОНОВОЕ ВОССТАНОВЛЕНИЕ И ЗАМЕТКИ С ФОТО
+         * 14. ЗАПИСЬ GPS-ТРЕКОВ, WAKE LOCK, АВТОСОХРАНЕНИЕ И ЗАМЕТКИ С ФОТО
          * ===================================================================== */
         function persistActiveRecording() {
             try {
@@ -3532,8 +3840,8 @@
             if (modeBtn) modeBtn.textContent = rec.mode === 'click' ? 'Режим: Клик' : 'Режим: GPS';
             if (modeHint) modeHint.textContent = rec.mode === 'click' ? 'Кликайте по карте для точек' : 'Автосохранение (от 5 м)';
 
-            const wlBtn = document.getElementById('rec-wakelock-btn');
             const wlLbl = document.getElementById('rec-wakelock-label');
+            const wlBtn = document.getElementById('rec-wakelock-btn');
             if (wlLbl) wlLbl.textContent = state.wakeLockEnabled ? 'Экран: ВКЛ' : 'Экран: ВЫКЛ';
             if (wlBtn) {
                 wlBtn.className = state.wakeLockEnabled
@@ -3557,34 +3865,34 @@
         }
 
         function renderRecordingOnMap() {
-            if (!recTrackLayerGroup || !map) return;
-            recTrackLayerGroup.clearLayers();
+            if (!map || !recTrackSource) return;
+            recTrackSource.clear();
+            clearOverlayList(recWptOverlays);
             if (!state.recording.active) return;
 
             if (state.recording.points.length >= 2) {
-                L.polyline(state.recording.points, {
-                    color: '#38bdf8',
-                    weight: 4,
-                    dashArray: '7 7',
-                    opacity: 0.95
-                }).addTo(recTrackLayerGroup);
+                const lineCoords = state.recording.points.map(p => toMapCoord(p[0], p[1]));
+                recTrackSource.addFeature(new ol.Feature({ geometry: new ol.geom.LineString(lineCoords) }));
             }
 
             state.recording.waypoints.forEach(wp => {
-                const icon = L.divIcon({
-                    className: 'tag-marker-wrap',
-                    html: `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
-                    iconSize: [30, 30],
-                    iconAnchor: [15, 15]
-                });
-                const popup = `
-                    <div class="min-w-[180px] max-w-[240px] space-y-1.5 text-xs">
-                        <div class="font-black text-amber-300">Заметка (запись)</div>
-                        ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото" class="w-full max-h-36 object-cover rounded-xl border border-forest-700">` : ''}
-                        <div class="text-white">${escapeHtml(wp.comment)}</div>
-                    </div>
-                `;
-                L.marker([wp.lat, wp.lng], { icon, zIndexOffset: 660 }).bindPopup(popup).addTo(recTrackLayerGroup);
+                const ov = createOverlayPin(
+                    wp.lat,
+                    wp.lng,
+                    `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
+                    () => showMapPopup(
+                        wp.lat,
+                        wp.lng,
+                        `<div class="min-w-[180px] max-w-[240px] space-y-1.5 text-xs">
+                            <div class="font-black text-amber-300">Заметка (запись)</div>
+                            ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото" class="w-full max-h-36 object-cover rounded-xl border border-forest-700">` : ''}
+                            <div class="text-white">${escapeHtml(wp.comment)}</div>
+                        </div>`,
+                        `rec-wp-${wp.id}`
+                    )
+                );
+                map.addOverlay(ov);
+                recWptOverlays.push(ov);
             });
         }
 
@@ -3708,7 +4016,8 @@
             state.recording.points = [];
             state.recording.waypoints = [];
             persistActiveRecording();
-            if (recTrackLayerGroup) recTrackLayerGroup.clearLayers();
+            if (recTrackSource) recTrackSource.clear();
+            clearOverlayList(recWptOverlays);
             document.getElementById('track-recorder-panel')?.classList.add('hidden');
             document.getElementById('map-track-btn')?.classList.remove('ring-2', 'ring-red-500');
         }
@@ -3788,44 +4097,70 @@
 
         function showTrackOnMap(trackId, fit = true) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
-            if (!tr || !Array.isArray(tr.points) || tr.points.length < 2 || !map || !activeTrackLayerGroup) return;
+            if (!tr || !Array.isArray(tr.points) || tr.points.length < 2 || !map || !activeTrackSource) return;
 
             if (state.activeTab !== 'map') switchTab('map');
-            activeTrackLayerGroup.clearLayers();
+            activeTrackSource.clear();
+            clearOverlayList(activeTrackWptOverlays);
             state.activeTrackId = tr.id;
 
-            const line = L.polyline(tr.points, { color: '#38bdf8', weight: 4.5, opacity: 0.92 }).addTo(activeTrackLayerGroup);
+            const coords = tr.points.map(p => toMapCoord(p[0], p[1]));
 
-            L.circleMarker(tr.points[0], { radius: 7, fillColor: '#22c55e', color: '#fff', weight: 2, fillOpacity: 1 })
-                .bindPopup(`<div class="text-xs font-bold text-emerald-300">Старт: ${escapeHtml(tr.title)}</div>`)
-                .addTo(activeTrackLayerGroup);
+            // Линия маршрута
+            const lineFeat = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
+            lineFeat.setStyle(new ol.style.Style({
+                stroke: new ol.style.Stroke({ color: '#38bdf8', width: 4.5 })
+            }));
+            activeTrackSource.addFeature(lineFeat);
 
-            L.circleMarker(tr.points[tr.points.length - 1], { radius: 7, fillColor: '#ef4444', color: '#fff', weight: 2, fillOpacity: 1 })
-                .bindPopup(`<div class="text-xs font-bold text-red-300">Финиш: ${escapeHtml(tr.title)}</div>`)
-                .addTo(activeTrackLayerGroup);
+            // Старт (зелёная точка)
+            const startFeat = new ol.Feature({ geometry: new ol.geom.Point(coords[0]) });
+            startFeat.setStyle(new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: 7,
+                    fill: new ol.style.Fill({ color: '#22c55e' }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+                })
+            }));
+            activeTrackSource.addFeature(startFeat);
 
+            // Финиш (красная точка)
+            const endFeat = new ol.Feature({ geometry: new ol.geom.Point(coords[coords.length - 1]) });
+            endFeat.setStyle(new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: 7,
+                    fill: new ol.style.Fill({ color: '#ef4444' }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+                })
+            }));
+            activeTrackSource.addFeature(endFeat);
+
+            // Путевые заметки с фото
             const wpts = Array.isArray(tr.waypoints) ? tr.waypoints : [];
             wpts.forEach(wp => {
                 if (!Number.isFinite(wp.lat) || !Number.isFinite(wp.lng)) return;
                 const canDel = isAdminUser() || (state.crew && (wp.uid === state.crew.uid || tr.uid === state.crew.uid));
-                const icon = L.divIcon({
-                    className: 'tag-marker-wrap',
-                    html: `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
-                    iconSize: [30, 30],
-                    iconAnchor: [15, 15]
-                });
-                const popup = `
-                    <div class="min-w-[200px] max-w-[260px] space-y-2 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-black text-amber-300">Заметка • ${escapeHtml(wp.author || 'Экипаж')}</span>
-                            <span class="text-[10px] text-emerald-200/60">${formatTimeShort(wp.createdAt)}</span>
-                        </div>
-                        ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото участка" class="w-full max-h-40 object-cover rounded-xl border border-forest-700">` : ''}
-                        <div class="text-white leading-snug bg-forest-950 p-2 rounded-xl border border-amber-500/25">${escapeHtml(wp.comment || '')}</div>
-                        ${canDel ? `<button onclick="deleteWaypointFromTrack('${escapeHtml(tr.id)}', '${escapeHtml(wp.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 font-bold text-[11px]">Удалить заметку</button>` : ''}
-                    </div>
-                `;
-                L.marker([wp.lat, wp.lng], { icon, zIndexOffset: 670 }).bindPopup(popup).addTo(activeTrackLayerGroup);
+                const ov = createOverlayPin(
+                    wp.lat,
+                    wp.lng,
+                    `<div class="wpt-pin">${wp.photo ? '📷' : '💬'}</div>`,
+                    () => showMapPopup(
+                        wp.lat,
+                        wp.lng,
+                        `<div class="min-w-[195px] max-w-[260px] space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-black text-amber-300">Заметка • ${escapeHtml(wp.author || 'Экипаж')}</span>
+                                <span class="text-[10px] text-emerald-200/60">${formatTimeShort(wp.createdAt)}</span>
+                            </div>
+                            ${wp.photo ? `<img src="${escapeHtml(wp.photo)}" alt="Фото участка" class="w-full max-h-40 object-cover rounded-xl border border-forest-700">` : ''}
+                            <div class="text-white leading-snug bg-forest-950 p-2 rounded-xl border border-amber-500/25">${escapeHtml(wp.comment || '')}</div>
+                            ${canDel ? `<button type="button" onclick="deleteWaypointFromTrack('${escapeHtml(tr.id)}', '${escapeHtml(wp.id)}')" class="w-full py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 font-bold text-[11px]">Удалить заметку</button>` : ''}
+                        </div>`,
+                        `wp-${wp.id}`
+                    )
+                );
+                map.addOverlay(ov);
+                activeTrackWptOverlays.push(ov);
             });
 
             document.getElementById('active-track-title').textContent = tr.title;
@@ -3835,8 +4170,9 @@
 
             if (fit) {
                 setTimeout(() => {
-                    map.invalidateSize();
-                    map.fitBounds(line.getBounds(), { padding: [55, 55] });
+                    map.updateSize();
+                    const ext = ol.extent.boundingExtent(coords);
+                    map.getView().fit(ext, { padding: [90, 55, 90, 55], duration: 550, maxZoom: 16 });
                 }, 90);
             }
         }
@@ -3844,7 +4180,9 @@
         function clearActiveTrackFromMap() {
             state.activeTrackId = null;
             toggleWaypointPickMode(false);
-            if (activeTrackLayerGroup) activeTrackLayerGroup.clearLayers();
+            if (activeTrackSource) activeTrackSource.clear();
+            clearOverlayList(activeTrackWptOverlays);
+            if (activePopupKey && activePopupKey.startsWith('wp-')) closeMapPopup();
             document.getElementById('active-track-banner')?.classList.add('hidden');
         }
 
@@ -3866,7 +4204,7 @@
                 lat = last[0];
                 lng = last[1];
             } else if (map) {
-                const c = map.getCenter();
+                const c = fromMapCoord(map.getView().getCenter());
                 lat = c.lat;
                 lng = c.lng;
             }
@@ -3968,6 +4306,7 @@
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !Array.isArray(tr.waypoints)) return;
             tr.waypoints = tr.waypoints.filter(w => String(w.id) !== String(wpId));
+            if (activePopupKey === `wp-${wpId}`) closeMapPopup();
             saveLocalState();
             showTrackOnMap(tr.id, false);
             renderTracksList();
@@ -4022,4 +4361,558 @@
                         <div class="text-[11px] text-emerald-300/70 font-mono">Время: ${formatDuration(tr.durationSec || 0)} • Точек: ${tr.points.length} • Заметок: ${wpCount}</div>
                         <div class="flex flex-wrap items-center gap-2 pt-1">
                             <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">На карте</button>
-                            <button type="button" onclick="exportTrackToGpx
+                            <button type="button" onclick="exportTrackToGpx('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 text-emerald-100 text-xs font-bold transition">.GPX</button>
+                            ${canDel ? `<button type="button" onclick="deleteTrack('${escapeHtml(tr.id)}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold transition">✕</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderProfileTracks() {
+            const box = document.getElementById('profile-tracks-list');
+            if (!box || !state.crew) return;
+            const myTracks = state.tracks.filter(t => t.uid === state.crew.uid || (t.author && t.author === state.crew.nick));
+            if (myTracks.length === 0) {
+                box.innerHTML = `<div class="text-xs text-emerald-200/55 py-2">Вы ещё не записали ни одного маршрута.</div>`;
+                return;
+            }
+            box.innerHTML = myTracks.map(tr => `
+                <div class="flex items-center justify-between gap-2 bg-forest-950 border border-forest-800 rounded-xl px-3 py-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${escapeHtml(tr.title)}</div>
+                        <div class="text-[10px] text-sky-300 font-mono">${Number(tr.distanceKm || 0).toFixed(2)} км • ${Array.isArray(tr.waypoints) ? tr.waypoints.length : 0} заметок</div>
+                    </div>
+                    <button type="button" onclick="showTrackOnMap('${escapeHtml(tr.id)}', true)" class="px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 font-bold shrink-0">Открыть</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteTrack(trackId) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr) return;
+            openConfirmModal(
+                `Удалить трек «${tr.title}»?`,
+                'Маршрут и все его путевые заметки будут удалены.',
+                async () => {
+                    state.tracks = state.tracks.filter(t => String(t.id) !== String(trackId));
+                    if (String(state.activeTrackId) === String(trackId)) clearActiveTrackFromMap();
+                    saveLocalState();
+                    renderAllUi();
+                    showToast('Трек удалён', 'info');
+                    await safeSupabaseDelete('tracks', tr.id, 'id');
+                }
+            );
+        }
+
+        /* =====================================================================
+         * 15. ДРУЗЬЯ И ТРАНСЛЯЦИЯ ЖИВОЙ ГЕОПОЗИЦИИ
+         * ===================================================================== */
+        function getIncomingFriendRequests() {
+            if (!state.crew) return [];
+            return (state.friends || []).filter(r => r.status === 'pending' && r.to_uid === state.crew.uid);
+        }
+
+        function getAcceptedFriendUids() {
+            const set = new Set();
+            if (!state.crew) return set;
+            (state.friends || []).forEach(r => {
+                if (r.status !== 'accepted') return;
+                if (r.from_uid === state.crew.uid && r.to_uid) set.add(r.to_uid);
+                if (r.to_uid === state.crew.uid && r.from_uid) set.add(r.from_uid);
+            });
+            return set;
+        }
+
+        function getFriendsWithActiveLocation() {
+            const uids = getAcceptedFriendUids();
+            return (state.players || []).filter(p =>
+                uids.has(p.uid) &&
+                p.shareLocation &&
+                Number.isFinite(p.lastLat) &&
+                Number.isFinite(p.lastLng)
+            );
+        }
+
+        async function pushMyLocationToSupabase(lat, lng) {
+            if (!sbClient || !state.crew) return;
+            try {
+                await sbClient.from('players').update({
+                    last_lat: lat,
+                    last_lng: lng,
+                    last_seen: Date.now(),
+                    share_location: state.shareLocation
+                }).eq('uid', state.crew.uid);
+            } catch (e) {}
+        }
+
+        function startShareLocationWatch(notify = true) {
+            if (!navigator.geolocation) {
+                if (notify) showToast('Геолокация не поддерживается браузером', 'warning');
+                return;
+            }
+            if (shareLocWatchId !== null) {
+                navigator.geolocation.clearWatch(shareLocWatchId);
+                shareLocWatchId = null;
+            }
+            shareLocWatchId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    updateUserLocationMarker(pos.coords.latitude, pos.coords.longitude);
+                    if (state.shareLocation) {
+                        pushMyLocationToSupabase(pos.coords.latitude, pos.coords.longitude);
+                    }
+                },
+                () => {
+                    if (notify) showToast('Не удалось включить трансляцию GPS', 'warning');
+                },
+                { enableHighAccuracy: true, maximumAge: 5000 }
+            );
+            if (!bgGpsHeartbeatTimer) {
+                bgGpsHeartbeatTimer = setInterval(() => {
+                    if (!navigator.geolocation || !state.shareLocation) return;
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            updateUserLocationMarker(pos.coords.latitude, pos.coords.longitude);
+                            pushMyLocationToSupabase(pos.coords.latitude, pos.coords.longitude);
+                        },
+                        () => {},
+                        { enableHighAccuracy: true, timeout: 8000 }
+                    );
+                }, 15000);
+            }
+            if (notify) showToast('Трансляция GPS друзьям включена', 'success');
+        }
+
+        function stopShareLocationWatch() {
+            if (shareLocWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(shareLocWatchId);
+                shareLocWatchId = null;
+            }
+            if (!state.recording.active && bgGpsHeartbeatTimer) {
+                clearInterval(bgGpsHeartbeatTimer);
+                bgGpsHeartbeatTimer = null;
+            }
+            state.shareLocation = false;
+            try { localStorage.setItem(STORAGE_KEYS.shareLoc, '0'); } catch (e) {}
+            if (state.crew) syncPlayerToSupabase();
+            renderFriendMarkers(true);
+        }
+
+        function toggleShareLocation() {
+            state.shareLocation = !state.shareLocation;
+            try { localStorage.setItem(STORAGE_KEYS.shareLoc, state.shareLocation ? '1' : '0'); } catch (e) {}
+            updateCrewUI();
+            if (state.shareLocation) {
+                startShareLocationWatch(true);
+                locateMe(false);
+            } else {
+                stopShareLocationWatch();
+                showToast('Трансляция GPS выключена', 'info');
+            }
+        }
+
+        function toggleFriendsOnMap() {
+            state.showFriendsOnMap = !state.showFriendsOnMap;
+            const btn = document.getElementById('map-friends-btn');
+            if (btn) {
+                btn.classList.toggle('bg-purple-600', state.showFriendsOnMap);
+                btn.classList.toggle('text-white', state.showFriendsOnMap);
+                btn.classList.toggle('bg-forest-900/95', !state.showFriendsOnMap);
+                btn.classList.toggle('text-purple-300', !state.showFriendsOnMap);
+            }
+            renderFriendMarkers(true);
+            if (state.showFriendsOnMap) {
+                const count = getFriendsWithActiveLocation().length;
+                showToast(count > 0 ? `Показано друзей на карте: ${count}` : 'Пока ни один друг не делится GPS', count > 0 ? 'success' : 'info');
+            } else {
+                showToast('Маркеры друзей скрыты', 'info');
+            }
+        }
+
+        function renderFriendMarkers(force = false) {
+            if (!map) return;
+            if (!state.showFriendsOnMap) {
+                clearOverlayList(friendOverlays);
+                return;
+            }
+            if (!force && activePopupKey && activePopupKey.startsWith('fr-')) return;
+
+            clearOverlayList(friendOverlays);
+            const friends = getFriendsWithActiveLocation();
+            friends.forEach(f => {
+                const distText = state.userCoords
+                    ? `${(haversineMeters(state.userCoords.lat, state.userCoords.lng, f.lastLat, f.lastLng) / 1000).toFixed(1)} км от вас`
+                    : 'Координаты получены';
+                const ov = createOverlayPin(
+                    f.lastLat,
+                    f.lastLng,
+                    `<div class="friend-pin-box"><div class="friend-pin-dot"></div><div class="friend-pin-name">${escapeHtml(f.nick || 'Друг')}</div></div>`,
+                    () => showMapPopup(
+                        f.lastLat,
+                        f.lastLng,
+                        `<div class="text-xs space-y-1 min-w-[160px]">
+                            <div class="font-black text-purple-300">${escapeHtml(f.nick || 'Друг')}</div>
+                            <div class="text-emerald-100/80">${escapeHtml(f.car || '4×4')}</div>
+                            <div class="text-amber-300 font-semibold">${distText}</div>
+                        </div>`,
+                        `fr-${f.uid}`
+                    )
+                );
+                map.addOverlay(ov);
+                friendOverlays.push(ov);
+            });
+        }
+
+        function focusFriendOnMap(uid) {
+            const f = state.players.find(p => p.uid === uid);
+            if (!f || !Number.isFinite(f.lastLat) || !Number.isFinite(f.lastLng)) {
+                showToast('Друг сейчас не передаёт GPS', 'info');
+                return;
+            }
+            if (!state.showFriendsOnMap) toggleFriendsOnMap();
+            switchTab('map');
+            setTimeout(() => flyToCoords(f.lastLat, f.lastLng, 14, 700), 120);
+        }
+
+        async function sendFriendRequest(toUid) {
+            if (!state.crew || !toUid || toUid === state.crew.uid) return;
+            const req = {
+                id: 'fr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                from_uid: state.crew.uid,
+                to_uid: toUid,
+                status: 'pending',
+                created_at: Date.now()
+            };
+            state.friends.push(req);
+            saveLocalState();
+            renderFriendsTab();
+            showToast('Заявка в друзья отправлена!', 'success');
+            if (sbClient) await safeSupabaseWrite('friendships', req, 'upsert', 'id');
+        }
+
+        async function acceptFriendRequest(reqId) {
+            const req = state.friends.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            req.status = 'accepted';
+            saveLocalState();
+            updateAllBadges();
+            renderFriendsTab();
+            renderFriendMarkers(true);
+            showToast('Заявка принята! Теперь вы друзья.', 'success');
+            if (sbClient) await safeSupabaseWrite('friendships', req, 'upsert', 'id');
+        }
+
+        async function deleteFriendship(reqId) {
+            const req = state.friends.find(f => String(f.id) === String(reqId));
+            if (!req) return;
+            state.friends = state.friends.filter(f => String(f.id) !== String(reqId));
+            saveLocalState();
+            updateAllBadges();
+            renderFriendsTab();
+            renderFriendMarkers(true);
+            showToast('Удалено из друзей / заявок', 'info');
+            if (sbClient) await safeSupabaseDelete('friendships', req.id, 'id');
+        }
+
+        function renderFriendsTab() {
+            const box = document.getElementById('friends-content-container');
+            if (!box || !state.crew) return;
+            updateAllBadges();
+
+            const q = (document.getElementById('friends-search-input')?.value || '').trim().toLowerCase();
+            const incoming = getIncomingFriendRequests();
+            const acceptedUids = getAcceptedFriendUids();
+            const friends = state.players.filter(p => acceptedUids.has(p.uid));
+
+            const others = state.players.filter(p => {
+                if (p.uid === state.crew.uid) return false;
+                if (acceptedUids.has(p.uid)) return false;
+                if (q) {
+                    const hay = `${p.nick || ''} ${p.car || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            let html = '';
+
+            if (incoming.length > 0) {
+                html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Входящие заявки (${incoming.length})</h3>`;
+                html += incoming.map(req => {
+                    const sender = state.players.find(p => p.uid === req.from_uid) || { nick: 'Экипаж', car: '4×4' };
+                    return `
+                        <div class="bg-forest-900 border border-purple-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(sender.nick)}</div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(sender.car || '4×4')}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="acceptFriendRequest('${escapeHtml(req.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Принять</button>
+                                <button type="button" onclick="deleteFriendship('${escapeHtml(req.id)}')" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-bold">Отклонить</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                html += `</div>`;
+            }
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Мои друзья (${friends.length})</h3>`;
+            if (friends.length === 0) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-5 text-center text-xs text-emerald-200/60">У вас пока нет друзей в списке. Найдите экипажи ниже и отправьте заявку.</div>`;
+            } else {
+                html += friends.map(f => {
+                    const rel = state.friends.find(r => r.status === 'accepted' && ((r.from_uid === state.crew.uid && r.to_uid === f.uid) || (r.to_uid === state.crew.uid && r.from_uid === f.uid)));
+                    const hasGps = f.shareLocation && Number.isFinite(f.lastLat) && Number.isFinite(f.lastLng);
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full ${hasGps ? 'bg-purple-400 animate-pulse' : 'bg-slate-600'}"></span>
+                                    <span class="text-sm font-bold text-white truncate">${escapeHtml(f.nick || 'Экипаж')}</span>
+                                </div>
+                                <div class="text-[11px] text-emerald-200/70 truncate">${escapeHtml(f.car || '4×4')} • ${hasGps ? 'GPS онлайн' : 'GPS скрыт'}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${hasGps ? `<button type="button" onclick="focusFriendOnMap('${escapeHtml(f.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">На карте</button>` : ''}
+                                ${rel ? `<button type="button" onclick="deleteFriendship('${escapeHtml(rel.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 text-xs font-bold">✕</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+
+            html += `<div class="space-y-2"><h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Все экипажи клуба</h3>`;
+            if (others.length === 0) {
+                html += `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-4 text-center text-xs text-emerald-200/60">Подходящих экипажей не найдено.</div>`;
+            } else {
+                html += others.map(p => {
+                    const pendingOut = state.friends.find(r => r.status === 'pending' && r.from_uid === state.crew.uid && r.to_uid === p.uid);
+                    return `
+                        <div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${escapeHtml(p.nick || 'Экипаж')}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.vehicleClass || 'Стандарт')}</div>
+                            </div>
+                            ${pendingOut
+                                ? `<span class="px-3 py-1.5 rounded-xl bg-forest-800 text-emerald-200/70 text-[11px] font-bold shrink-0">Заявка отправлена</span>`
+                                : `<button type="button" onclick="sendFriendRequest('${escapeHtml(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200 text-xs font-bold shrink-0">Добавить</button>`
+                            }
+                        </div>
+                    `;
+                }).join('');
+            }
+            html += `</div>`;
+
+            box.innerHTML = html;
+        }
+
+        /* =====================================================================
+         * 16. РЕЙТИНГ ЭКИПАЖЕЙ
+         * ===================================================================== */
+        function renderRating() {
+            const box = document.getElementById('rating-list-container');
+            if (!box) return;
+            const list = [...state.players].sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
+            if (list.length === 0) {
+                box.innerHTML = `<div class="bg-forest-900 border border-forest-700/60 rounded-2xl p-8 text-center text-xs text-emerald-200/60">Рейтинг пока пуст.</div>`;
+                return;
+            }
+            box.innerHTML = list.map((p, idx) => {
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const isMe = state.crew && p.uid === state.crew.uid;
+                return `
+                    <div class="bg-forest-900 border ${isMe ? 'border-emerald-500/60' : 'border-forest-700/60'} rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-forest-950 border border-forest-700 flex items-center justify-center font-black text-sm shrink-0">${medal}</div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-extrabold text-white truncate">${escapeHtml(p.nick || 'Экипаж')}${isMe ? ' (вы)' : ''}</div>
+                                <div class="text-[11px] text-emerald-200/65 truncate">${escapeHtml(p.car || '4×4')} • ${escapeHtml(p.vehicleClass || 'Стандарт')}</div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-sm font-black text-amber-400 font-mono">${Number(p.points || 0)}</div>
+                            <div class="text-[10px] text-emerald-200/55">очков</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /* =====================================================================
+         * 17. ЧАТ КЛУБА С УДАЛЕНИЕМ СООБЩЕНИЙ И КОЛОКОЛЬЧИКОМ УВЕДОМЛЕНИЙ
+         * ===================================================================== */
+        function switchChatRoom(room) {
+            state.chatRoom = room;
+            renderChat(true);
+        }
+
+        function updateChatPushUI() {
+            const btn = document.getElementById('chat-push-toggle-btn');
+            const icon = document.getElementById('chat-push-icon');
+            const label = document.getElementById('chat-push-label');
+            if (btn) {
+                btn.classList.toggle('border-emerald-500/60', state.chatPushEnabled);
+                btn.classList.toggle('bg-emerald-500/15', state.chatPushEnabled);
+                btn.classList.toggle('text-emerald-300', state.chatPushEnabled);
+                btn.classList.toggle('border-slate-600', !state.chatPushEnabled);
+                btn.classList.toggle('bg-slate-800/60', !state.chatPushEnabled);
+                btn.classList.toggle('text-slate-400', !state.chatPushEnabled);
+            }
+            if (icon) icon.setAttribute('data-lucide', state.chatPushEnabled ? 'bell' : 'bell-off');
+            if (label) label.textContent = state.chatPushEnabled ? 'Уведомления: ВКЛ' : 'Уведомления: ВЫКЛ';
+            safeCreateIcons();
+        }
+
+        function toggleChatNotifications() {
+            state.chatPushEnabled = !state.chatPushEnabled;
+            try { localStorage.setItem(STORAGE_KEYS.chatPush, state.chatPushEnabled ? '1' : '0'); } catch (e) {}
+            updateChatPushUI();
+            showToast(state.chatPushEnabled ? 'Уведомления чата включены' : 'Уведомления чата выключены', 'info');
+        }
+
+        async function deleteChatMessage(msgId, createdAt) {
+            state.chat = state.chat.filter(m => {
+                if (msgId && m.id != null) return String(m.id) !== String(msgId);
+                return Number(m.createdAt) !== Number(createdAt);
+            });
+            lastChatCount = state.chat.length;
+            saveLocalState();
+            renderChat(false);
+            showToast('Сообщение удалено', 'info');
+            if (sbClient && msgId) await safeSupabaseDelete('chat', msgId, 'id');
+        }
+
+        function renderChat(forceScroll = false) {
+            const box = document.getElementById('chat-messages');
+            if (!box) return;
+
+            document.querySelectorAll('.chat-room-btn').forEach(btn => {
+                const active = btn.dataset.room === state.chatRoom;
+                btn.className = active
+                    ? 'chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition bg-emerald-600 text-white'
+                    : 'chat-room-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-emerald-200/70 hover:text-white';
+            });
+
+            const wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 90;
+            const msgs = state.chat.filter(m => (m.room || 'general') === state.chatRoom);
+
+            if (msgs.length === 0) {
+                box.innerHTML = `<div class="text-center text-xs text-emerald-200/50 py-10">В этом чате пока нет сообщений. Напишите первым!</div>`;
+                return;
+            }
+
+            box.innerHTML = msgs.map(m => {
+                const isMe = state.crew && (m.uid === state.crew.uid || (!m.uid && m.author === state.crew.nick));
+                const canDelete = isMe || isAdminUser();
+                const safeId = m.id != null ? escapeHtml(m.id) : '';
+                return `
+                    <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[82%] rounded-2xl px-4 py-2.5 shadow ${isMe ? 'bg-emerald-600 text-white rounded-br-sm' : 'bg-forest-900 border border-forest-700/70 text-emerald-50 rounded-bl-sm'}">
+                            <div class="flex items-center justify-between gap-3 text-[10px] mb-0.5 ${isMe ? 'text-emerald-100/85' : 'text-emerald-400'} font-bold">
+                                <span>${escapeHtml(m.author || 'Экипаж')}</span>
+                                <span class="flex items-center gap-1.5 font-normal opacity-80">
+                                    <span>${formatTimeShort(m.createdAt)}</span>
+                                    ${canDelete ? `<button type="button" onclick="deleteChatMessage('${safeId}', ${Number(m.createdAt || 0)})" class="hover:text-red-300 font-bold" title="Удалить сообщение">✕</button>` : ''}
+                                </span>
+                            </div>
+                            <div class="text-sm break-words leading-snug">${escapeHtml(m.text)}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (forceScroll || wasNearBottom) box.scrollTop = box.scrollHeight;
+        }
+
+        async function sendChatMessage(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!state.crew) {
+                openAuthModal();
+                return false;
+            }
+            const inp = document.getElementById('chat-input');
+            const text = (inp?.value || '').trim();
+            if (!text) return false;
+
+            const msg = {
+                id: generateNumericId(),
+                room: state.chatRoom,
+                uid: state.crew.uid,
+                author: state.crew.nick,
+                text,
+                createdAt: Date.now()
+            };
+
+            state.chat.push(msg);
+            lastChatCount = state.chat.length;
+            if (inp) inp.value = '';
+            saveLocalState();
+            renderChat(true);
+
+            if (sbClient) {
+                const res = await safeSupabaseWrite('chat', {
+                    room: msg.room,
+                    uid: msg.uid,
+                    nick: msg.author,
+                    time: formatTimeShort(msg.createdAt),
+                    text: msg.text,
+                    created_at: msg.createdAt
+                }, 'insert', 'id');
+                if (res.ok && res.data && res.data.id !== undefined) {
+                    msg.id = res.data.id;
+                    saveLocalState();
+                }
+            }
+            return false;
+        }
+
+        /* =====================================================================
+         * 18. ПРАВИЛА И ЗАПУСК ПРИЛОЖЕНИЯ
+         * ===================================================================== */
+        function openRulesModal() {
+            document.getElementById('rules-modal')?.classList.remove('hidden');
+            safeCreateIcons();
+        }
+        function closeRulesModal() {
+            document.getElementById('rules-modal')?.classList.add('hidden');
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                if (state.recording.active && !state.recording.paused) acquireWakeLock();
+                if ((state.recording.active && !state.recording.paused && state.recording.mode === 'gps') || state.shareLocation) {
+                    locateMe(false);
+                }
+                if (map) map.updateSize();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                loadLocalState();
+                updateChatPushUI();
+                initSupabaseClient();
+                initMap();
+                restoreActiveRecordingIfAny();
+                updateAllBadges();
+                if (state.crew) {
+                    updateCrewUI();
+                    closeAuthModal();
+                } else {
+                    openAuthModal();
+                }
+                renderAllUi();
+                switchTab('map');
+                if (state.shareLocation && state.crew) startShareLocationWatch(false);
+                fetchAllData();
+                subscribeRealtime();
+                safeCreateIcons();
+            } catch (err) {
+                console.error('App startup error:', err);
+                showToast('Ошибка запуска: ' + (err?.message || 'проверьте консоль'), 'error');
+            }
+        });
+    </script>
+</body>
+</html>
