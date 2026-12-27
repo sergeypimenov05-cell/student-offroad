@@ -2931,9 +2931,42 @@
             state.builtRoute = { title, dest: { lat, lng }, start: null, mode: state.routeMode || 'driving', alts: [], selectedAlt: 0 };
             document.getElementById('route-toolbar').classList.remove('hidden');
             document.getElementById('rt-title').textContent = title;
+            document.getElementById('rt-summary').textContent = 'Определяем геопозицию...';
             updateRouteToolbarUI();
-            if (state.userCoords) { state.builtRoute.start = { ...state.userCoords }; fetchAndApplyRoute(); }
-            else locateMe(false);
+
+            if (state.userCoords) {
+                state.builtRoute.start = { ...state.userCoords };
+                fetchAndApplyRoute();
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(pos => {
+                        if (!state.builtRoute || state.routeStartMode !== 'gps') return;
+                        state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                        renderMyLocMarker();
+                    }, () => {}, { enableHighAccuracy: true, timeout: 8000 });
+                }
+            } else if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    if (!state.builtRoute) return;
+                    state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    renderMyLocMarker();
+                    state.builtRoute.start = { ...state.userCoords };
+                    fetchAndApplyRoute();
+                }, () => {
+                    if (!state.builtRoute) return;
+                    state.routeStartMode = 'center';
+                    const [cLat, cLng] = map ? fromMapCoord(map.getView().getCenter()) : NN_CENTER;
+                    state.builtRoute.start = { lat: cLat, lng: cLng };
+                    showToast('GPS недоступен — маршрут от центра карты', 'info');
+                    updateRouteToolbarUI();
+                    fetchAndApplyRoute();
+                }, { enableHighAccuracy: true, timeout: 8000 });
+            } else {
+                state.routeStartMode = 'center';
+                const [cLat, cLng] = map ? fromMapCoord(map.getView().getCenter()) : NN_CENTER;
+                state.builtRoute.start = { lat: cLat, lng: cLng };
+                updateRouteToolbarUI();
+                fetchAndApplyRoute();
+            }
         }
 
         function routeActiveTrackEndpoint(kind) {
@@ -2979,7 +3012,11 @@
             }
             try {
                 const profile = r.mode === 'foot' ? 'foot' : 'driving';
-                const resp = await fetch(`https://router.project-osrm.org/route/v1/${profile}/${r.start.lng},${r.start.lat};${r.dest.lng},${r.dest.lat}?overview=full&geometries=geojson&alternatives=true`);
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 8000);
+                const resp = await fetch(`https://router.project-osrm.org/route/v1/${profile}/${r.start.lng},${r.start.lat};${r.dest.lng},${r.dest.lat}?overview=full&geometries=geojson&alternatives=true`, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const json = await resp.json();
                 if (!state.builtRoute || seq !== routeFetchSeq || !json.routes?.length) throw new Error('No route');
                 r.alts = json.routes.slice(0, 3).map(rt => ({ distKm: rt.distance / 1000, durSec: rt.duration, coords: rt.geometry.coordinates.map(([lon, lat]) => [lat, lon]) }));
@@ -2987,7 +3024,14 @@
                 document.getElementById('rt-summary').textContent = `${r.alts[0].distKm.toFixed(2)} км • ~${Math.max(1, Math.round(r.alts[0].durSec / 60))} мин`;
                 drawBuiltRoute();
             } catch (e) {
-                r.mode = 'direct'; state.routeMode = 'direct'; updateRouteToolbarUI(); fetchAndApplyRoute();
+                if (!state.builtRoute || seq !== routeFetchSeq) return;
+                const d = haversineKm(r.start.lat, r.start.lng, r.dest.lat, r.dest.lng);
+                r.mode = 'direct'; state.routeMode = 'direct';
+                r.alts = [{ distKm: d, durSec: 0, coords: [[r.start.lat, r.start.lng], [r.dest.lat, r.dest.lng]] }];
+                r.selectedAlt = 0;
+                document.getElementById('rt-summary').textContent = `По прямой • ${d.toFixed(2)} км`;
+                updateRouteToolbarUI();
+                drawBuiltRoute();
             }
         }
 
@@ -3006,6 +3050,13 @@
             addDirectionArrows(routeSource, mapCoords, '#6ee7b7');
             const mkPin = ([lat, lng], lbl, col) => { const pf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(lat, lng)), kind: 'routePin' }); pf.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl(lbl, col), width: 32, height: 32, anchor: [0.5, 0.5] }) })); routePinsSource.addFeature(pf); };
             mkPin([r.start.lat, r.start.lng], 'А', '#10b981'); mkPin([r.dest.lat, r.dest.lng], 'Б', '#ef4444');
+            if (mapCoords.length >= 2) {
+                setTimeout(() => {
+                    if (!map) return;
+                    map.updateSize();
+                    map.getView().fit(lineFeat.getGeometry().getExtent(), { padding: [180, 60, 100, 60], maxZoom: 15, duration: 450 });
+                }, 60);
+            }
         }
 
         function clearBuiltRoute() { state.builtRoute = null; routeFetchSeq++; routeSource?.clear(); routePinsSource?.clear(); document.getElementById('route-toolbar')?.classList.add('hidden'); }
@@ -3201,6 +3252,13 @@
                 activeTrackSource.addFeature(line);
                 addDirectionArrows(activeTrackSource, coords, '#bae6fd');
                 renderWaypointsLayer();
+                if (switchToMap) {
+                    setTimeout(() => {
+                        if (!map) return;
+                        map.updateSize();
+                        map.getView().fit(line.getGeometry().getExtent(), { padding: [150, 50, 100, 50], maxZoom: 15, duration: 480 });
+                    }, 60);
+                }
             }
         }
 
