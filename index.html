@@ -411,6 +411,56 @@
                     </div>
                 </div>
 
+
+                <!-- Подсказка режима выбора места для путевой заметки -->
+                <div id="wp-pick-banner" class="hidden anim-toolbar-in absolute top-[128px] left-1/2 -translate-x-1/2 z-20 glass-panel-strong rounded-full px-4 py-2 border border-amber-400/40 flex items-center gap-2.5 text-xs font-bold text-amber-200">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-amber-400"></i>
+                    <span>Нажмите на карту для заметки</span>
+                    <button type="button" onclick="toggleWaypointPickMode(false)" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-[10px]">Отмена</button>
+                </div>
+
+                <!-- Тулбар построенного маршрута до точки -->
+                <div id="route-toolbar" class="hidden anim-toolbar-in absolute top-[62px] left-3 right-3 sm:left-auto sm:right-3 sm:w-[350px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-emerald-400 p-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" onclick="toggleRouteToolbarCollapse()" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                            <i data-lucide="navigation" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                            <div class="min-w-0">
+                                <div id="rt-title" class="text-xs font-black text-white truncate">Маршрут</div>
+                                <div id="rt-summary" class="text-[10px] text-emerald-200/80 truncate">Расчёт маршрута...</div>
+                            </div>
+                        </button>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="toggleRouteToolbarCollapse()" title="Свернуть" class="w-8 h-8 rounded-xl hover:bg-white/10 text-emerald-200 flex items-center justify-center transition">
+                                <i id="rt-chev" data-lucide="chevron-up" class="w-4 h-4 transition-transform duration-200"></i>
+                            </button>
+                            <button type="button" onclick="clearBuiltRoute()" title="Закрыть маршрут" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center transition">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="rt-body" class="toolbar-collapsible mt-2">
+                        <div class="space-y-2 pt-2 border-t border-white/10 text-[11px]">
+                            <div class="grid grid-cols-2 gap-1 bg-black/30 p-1 rounded-xl">
+                                <button id="rt-start-gps" type="button" onclick="setRouteStartMode('gps')" class="py-1.5 rounded-lg font-bold transition">Моя геопозиция</button>
+                                <button id="rt-start-center" type="button" onclick="setRouteStartMode('center')" class="py-1.5 rounded-lg font-bold transition">Центр карты</button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-xl">
+                                <button id="rt-mode-driving" type="button" onclick="setRouteMode('driving')" class="py-1.5 rounded-lg font-bold transition">Дороги</button>
+                                <button id="rt-mode-foot" type="button" onclick="setRouteMode('foot')" class="py-1.5 rounded-lg font-bold transition">Тропы</button>
+                                <button id="rt-mode-direct" type="button" onclick="setRouteMode('direct')" class="py-1.5 rounded-lg font-bold transition">Прямой</button>
+                            </div>
+                            <div id="rt-alts-box" class="hidden flex flex-wrap gap-1"></div>
+                            <div class="grid grid-cols-4 gap-1 pt-0.5">
+                                <button type="button" onclick="exportBuiltRouteToGpx()" class="py-1.5 rounded-xl bg-white/10 hover:bg-white/15 font-black text-emerald-200 transition">.GPX</button>
+                                <button type="button" onclick="openExternalNav('yandex')" class="py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25 font-bold text-amber-200 transition">Яндекс</button>
+                                <button type="button" onclick="openExternalNav('2gis')" class="py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/25 font-bold text-emerald-200 transition">2ГИС</button>
+                                <button type="button" onclick="openExternalNav('google')" class="py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25 font-bold text-sky-200 transition">Google</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Панель записи трека -->
                 <div id="track-recorder-panel" class="hidden anim-toolbar-in absolute bottom-[calc(86px+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-3 right-[70px] sm:right-auto sm:w-[350px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-red-500 p-2.5 sm:p-3">
                     <div class="flex items-center justify-between gap-1.5 sm:gap-2">
