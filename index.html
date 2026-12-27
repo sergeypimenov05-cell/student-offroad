@@ -374,7 +374,7 @@
                 <div id="top-dropdown-menu" class="dd-menu fixed z-40 min-w-[215px] max-w-[85vw] max-h-[60vh] overflow-y-auto pretty-scroll glass-panel-strong rounded-2xl p-1.5 space-y-0.5"></div>
 
                 <!-- Баннер открытого трека -->
-                <div id="active-track-banner" class="hidden anim-toolbar-in absolute top-[62px] left-3 right-3 sm:right-auto sm:max-w-[380px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-sky-400 p-2.5">
+                <div id="active-track-banner" class="hidden anim-toolbar-in absolute top-[62px] left-3 right-3 sm:right-auto sm:max-w-[420px] z-20 glass-panel-strong rounded-2xl border-l-4 border-l-sky-400 p-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5">
@@ -382,6 +382,11 @@
                                 <span id="active-track-diff" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-black text-amber-200 shrink-0"></span>
                             </div>
                             <div id="active-track-meta" class="text-[10px] text-sky-200/80 truncate mt-0.5"></div>
+                            <div class="flex flex-wrap gap-1 mt-1.5">
+                                <button type="button" onclick="routeActiveTrackEndpoint('start')" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-bold">К старту (С)</button>
+                                <button type="button" onclick="routeActiveTrackEndpoint('end')" class="px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/35 text-red-200 text-[10px] font-bold">К финишу (Ф)</button>
+                                <button type="button" onclick="openTrackChatModal(state.activeTrackId)" class="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 text-[10px] font-bold">Чат трека</button>
+                            </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             <button id="active-track-fav-btn" type="button" onclick="toggleFavoriteTrack(state.activeTrackId)" aria-label="В избранное" title="В избранное" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center transition active:scale-90">
@@ -605,6 +610,14 @@
                     </div>
 
                     <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto pretty-scroll p-3 space-y-2.5 select-text"></div>
+
+                    <div id="chat-reply-bar" class="hidden px-3 py-2 border-t border-white/10 bg-emerald-500/10 flex items-center justify-between gap-2 shrink-0 text-xs">
+                        <div class="min-w-0">
+                            <div id="chat-reply-author" class="text-[10px] font-black text-emerald-300"></div>
+                            <div id="chat-reply-text" class="text-[11px] text-emerald-100/85 truncate"></div>
+                        </div>
+                        <button type="button" onclick="clearChatReply()" aria-label="Отменить ответ" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
 
                     <div id="chat-photo-preview-bar" class="hidden px-3 py-2 border-t border-white/10 bg-black/25 flex items-center gap-2.5 shrink-0">
                         <img id="chat-photo-preview-img" src="" alt="Превью" class="w-12 h-12 rounded-xl object-cover border border-white/15">
@@ -900,7 +913,11 @@
                 <div class="flex justify-between text-[10px] font-mono text-emerald-200/70 px-0.5 select-none"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
             </div>
             <div><label class="block text-emerald-200/80 font-semibold mb-1">Описание</label><textarea id="trk-save-desc" rows="2" placeholder="Покрытие, засады, броды..." class="w-full glass-input rounded-xl px-3 py-2"></textarea></div>
-            <button type="button" onclick="confirmSaveTrack()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Опубликовать трек</button>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-black/25 border border-white/10 cursor-pointer">
+                <input id="trk-save-publish" type="checkbox" checked class="accent-emerald-500 w-4 h-4">
+                <span>Опубликовать в общий доступ (иначе сохранится как черновик)</span>
+            </label>
+            <button type="button" onclick="confirmSaveTrack()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Сохранить трек</button>
         </div>
     </div>
 
@@ -914,6 +931,24 @@
             <textarea id="wp-comment-input" rows="2" placeholder="Глубокая колея, объезд справа, брод..." class="w-full glass-input rounded-xl px-3 py-2"></textarea>
             <label class="block p-3 rounded-xl border border-dashed border-amber-400/40 bg-amber-500/5 hover:bg-amber-500/10 text-center cursor-pointer transition"><span class="font-bold text-amber-200">📷 Прикрепить фото участка (можно без текста)</span><input id="wp-photo-input" type="file" accept="image/*" class="hidden" onchange="onWaypointPhotoPicked(event)"><img id="wp-photo-preview" src="" alt="Превью заметки" class="hidden mt-2 w-full h-32 object-cover rounded-xl"></label>
             <button id="wp-save-btn" type="button" onclick="saveWaypoint()" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black transition">Добавить точку на маршрут</button>
+        </div>
+    </div>
+
+    <!-- Отдельный чат маршрута -->
+    <div id="track-chat-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel-strong rounded-3xl w-full max-w-md h-[78vh] flex flex-col anim-modal-in overflow-hidden text-xs">
+            <div class="p-3.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <div class="text-[10px] font-black uppercase text-sky-300">Чат маршрута</div>
+                    <h3 id="tc-modal-title" class="text-sm font-black text-white truncate">Маршрут</h3>
+                </div>
+                <button type="button" onclick="closeTrackChatModal()" aria-label="Закрыть" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="tc-messages" class="flex-1 min-h-0 overflow-y-auto pretty-scroll p-3 space-y-2 select-text"></div>
+            <form onsubmit="event.preventDefault(); sendTrackModalComment();" class="p-2.5 border-t border-white/10 bg-black/20 flex items-center gap-1.5 shrink-0">
+                <input id="tc-text-input" type="text" placeholder="Сообщение к маршруту..." class="flex-1 min-w-0 glass-input rounded-xl px-3 py-2 text-xs">
+                <button type="submit" class="px-3.5 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shrink-0">Отпр.</button>
+            </form>
         </div>
     </div>
 
@@ -1144,6 +1179,8 @@
             editingTagId: null,
             activeTrackId: null,
             openTrackComments: null,
+            trackChatModalId: null,
+            chatReplyTo: null,
             builtRoute: null,
             routeStartMode: 'gps',
             routeMode: 'driving',
@@ -1691,6 +1728,7 @@
             const diffNum = Number(raw.difficulty ?? 0);
             const voteVals = Object.values(cleanVotes).map(Number).filter(n => n >= 1 && n <= 5);
             const avgDiff = voteVals.length ? (voteVals.reduce((a, b) => a + b, 0) / voteVals.length) : (diffNum >= 1 ? diffNum : 3);
+            const pubFlag = raw.isPublished ?? raw.is_published;
             return {
                 id: raw.id ?? generateNumericId(),
                 uid: raw.uid || '',
@@ -1705,6 +1743,7 @@
                 durationSec: Number(raw.durationSec ?? raw.duration_sec ?? 0),
                 points: extractTrackLatLngPoints(pts),
                 waypoints: Array.isArray(wps) ? wps.map(normalizeWaypoint).filter(Boolean) : [],
+                isPublished: pubFlag === undefined ? true : Boolean(pubFlag),
                 createdAt: parseTs(raw.createdAt || raw.created_at)
             };
         }
@@ -1714,6 +1753,12 @@
             let photo = String(raw.photo || '');
             let channel = String(raw.channel || raw.room || 'club').trim();
             if (!channel || channel.toLowerCase() === 'club' || channel.toLowerCase() === 'general') channel = 'club';
+            let replyTo = raw.replyTo || raw.reply_to || null;
+            const repMatch = text.match(/\[\[REPLY:(\{.*?\})\]\]/);
+            if (repMatch) {
+                try { if (!replyTo) replyTo = JSON.parse(repMatch[1]); } catch (e) {}
+                text = text.replace(repMatch[0], '').trim();
+            }
             const chMatch = text.match(/\[\[CH:([^\]]+)\]\]/);
             if (chMatch) {
                 if (channel === 'club') channel = chMatch[1].trim();
@@ -1740,6 +1785,7 @@
                 author: raw.author || raw.nick || raw.username || 'Экипаж',
                 text, photo,
                 channel: channel || 'club',
+                replyTo,
                 createdAt, timeLabel,
                 _localPending: Boolean(raw._localPending),
                 _sendError: raw._sendError || ''
@@ -2028,6 +2074,10 @@
         async function persistChatMsgToSupabase(msg) {
             if (!sbClient || !msg) return { ok: false, offline: true };
             let textToSend = msg.text || '';
+            if (msg.replyTo && !textToSend.includes('[[REPLY:')) {
+                const repJson = JSON.stringify({ id: msg.replyTo.id, author: msg.replyTo.author, text: String(msg.replyTo.text || '').slice(0, 120) });
+                textToSend = `[[REPLY:${repJson}]] ${textToSend}`.trim();
+            }
             if (chatDroppedCols.has('channel') && msg.channel && msg.channel !== 'club' && !textToSend.includes(`[[CH:${msg.channel}]]`)) textToSend = `[[CH:${msg.channel}]] ${textToSend}`.trim();
             if (chatDroppedCols.has('photo') && msg.photo && !textToSend.includes('[[IMG:')) textToSend = `${textToSend} [[IMG:${msg.photo}]]`.trim();
             const payload = {
@@ -2173,6 +2223,7 @@
                 if (state.activeTab === 'friends') renderFriendsTab();
                 if (state.activeTab === 'rating') renderRatingTab();
                 if (state.activeTab === 'chat') renderChat(false);
+                if (state.trackChatModalId) renderTrackChatModalMessages();
             } catch (e) { console.warn('Sync error:', e); }
         }
 
@@ -2551,6 +2602,7 @@
             try { localStorage.setItem(STORAGE_KEYS.mapLayer, state.mapLayer); } catch (e) {}
             Object.entries(baseLayerObjs).forEach(([k, l]) => l.setVisible(k === state.mapLayer));
             updateTopDropdownLabels();
+            if (state.activeTab === 'tracks') renderTracksList();
         }
 
         function toMapCoord(lat, lng) { return ol.proj.fromLonLat([lng, lat], 'EPSG:3857'); }
@@ -2747,11 +2799,14 @@
         }
 
         function getWaypointIconUrl(hasPhoto, isRec) {
-            const key = `${hasPhoto ? 'p' : 't'}_${isRec ? 'r' : 's'}`;
+            const key = `${hasPhoto ? 'photo' : 'note'}_${isRec ? 'r' : 's'}`;
             if (waypointIconCache[key]) return waypointIconCache[key];
             const fill = hasPhoto ? '#f97316' : '#eab308';
             const halo = isRec ? '#38bdf8' : 'rgba(255,255,255,0.92)';
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="46" viewBox="0 0 40 46"><path d="M20 43 C20 43 6 29 6 18 A14 14 0 1 1 34 18 C34 29 20 43 20 43 Z" fill="none" stroke="${halo}" stroke-width="5"/><path d="M20 43 C20 43 6 29 6 18 A14 14 0 1 1 34 18 C34 29 20 43 20 43 Z" fill="${fill}" stroke="#0f172a" stroke-width="2.4"/><circle cx="20" cy="18" r="5" fill="#0f172a"/></svg>`;
+            const inner = hasPhoto
+                ? '<rect x="12" y="13" width="16" height="10" rx="2" fill="#0f172a"/><circle cx="20" cy="18" r="2.7" fill="#fff"/><path d="M16 13l1.3-2h5.4l1.3 2" fill="#0f172a"/>'
+                : '<circle cx="20" cy="18" r="5" fill="#0f172a"/>';
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="46" viewBox="0 0 40 46"><path d="M20 43 C20 43 6 29 6 18 A14 14 0 1 1 34 18 C34 29 20 43 20 43 Z" fill="none" stroke="${halo}" stroke-width="5"/><path d="M20 43 C20 43 6 29 6 18 A14 14 0 1 1 34 18 C34 29 20 43 20 43 Z" fill="${fill}" stroke="#0f172a" stroke-width="2.4"/>${inner}</svg>`;
             return (waypointIconCache[key] = svgToDataUrl(svg));
         }
 
@@ -2908,7 +2963,25 @@
             else locateMe(false);
         }
 
-        function setRouteStartMode(mode) { if (!state.builtRoute) return; state.routeStartMode = mode; if (mode === 'center' && map) { const [lat, lng] = fromMapCoord(map.getView().getCenter()); state.builtRoute.start = { lat, lng }; } else if (state.userCoords) state.builtRoute.start = { ...state.userCoords }; updateRouteToolbarUI(); fetchAndApplyRoute(); }
+        function routeActiveTrackEndpoint(kind) {
+            const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
+            if (!tr || tr.points.length < 2) return;
+            const pt = kind === 'start' ? tr.points[0] : tr.points[tr.points.length - 1];
+            openRouteTo(pt[0], pt[1], `${kind === 'start' ? 'Старт' : 'Финиш'}: ${tr.title}`);
+        }
+
+        function setRouteStartMode(mode) {
+            if (!state.builtRoute) return;
+            state.routeStartMode = mode;
+            if (mode === 'center' && map) {
+                const [lat, lng] = fromMapCoord(map.getView().getCenter());
+                state.builtRoute.start = { lat, lng };
+            } else if (state.userCoords) {
+                state.builtRoute.start = { ...state.userCoords };
+            }
+            updateRouteToolbarUI();
+            fetchAndApplyRoute();
+        }
         function setRouteMode(mode) { if (!state.builtRoute) return; state.routeMode = mode; state.builtRoute.mode = mode; updateRouteToolbarUI(); fetchAndApplyRoute(); }
         function toggleRouteToolbarCollapse() { state.routeToolbarCollapsed = !state.routeToolbarCollapsed; updateRouteToolbarUI(); }
 
@@ -3033,14 +3106,17 @@
         }
 
         function updateRecorderUI() {
-            const rec = state.recording, elapsed = getCurrentElapsedSec(), dStr = (rec.distanceKm || 0).toFixed(2), tStr = fmtDuration(elapsed);
-            document.getElementById('rec-compact-summary').textContent = `${rec.paused ? 'Пауза' : 'Запись'} • ${dStr} км • ${tStr}`;
-            document.getElementById('rec-dist').textContent = dStr;
-            document.getElementById('rec-time').textContent = tStr;
-            document.getElementById('rec-pts').textContent = rec.points.length;
-            document.getElementById('rec-mode-btn').textContent = rec.mode === 'click' ? 'Режим: Клик' : 'Режим: GPS';
-            document.getElementById('rec-pause-btn').textContent = rec.paused ? 'Продолжить' : 'Пауза';
-            document.getElementById('rec-body').classList.toggle('collapsed', Boolean(rec.collapsed));
+            const rec = state.recording;
+            const dStr = (rec.distanceKm || 0).toFixed(2);
+            const tStr = fmtDuration(getCurrentElapsedSec());
+            const cs = document.getElementById('rec-compact-summary');
+            if (cs) cs.textContent = `${rec.paused ? 'Пауза' : 'Запись'} • ${dStr} км • ${tStr}`;
+            const dd = document.getElementById('rec-dist'); if (dd) dd.textContent = dStr;
+            const dt = document.getElementById('rec-time'); if (dt) dt.textContent = tStr;
+            const dp = document.getElementById('rec-pts'); if (dp) dp.textContent = rec.points.length;
+            const mb = document.getElementById('rec-mode-btn'); if (mb) mb.textContent = rec.mode === 'click' ? 'Режим: Клик' : 'Режим: GPS';
+            const pb = document.getElementById('rec-pause-btn'); if (pb) pb.textContent = rec.paused ? 'Продолжить' : 'Пауза';
+            document.getElementById('rec-body')?.classList.toggle('collapsed', Boolean(rec.collapsed));
         }
 
         function updateSaveTrackDiffSlider(val) {
@@ -3050,13 +3126,14 @@
             if (badge) { badge.textContent = `${v} — ${meta.label}`; badge.style.background = meta.color; }
         }
 
-        function openSaveTrackModal() { if (!state.crew) { openAuthModal('login'); return; } if (state.recording.points.length < 2) { showToast('Нужно минимум 2 точки', 'warning'); return; } document.getElementById('trk-save-title').value = ''; document.getElementById('trk-save-desc').value = ''; document.getElementById('trk-save-class').value = normalizeVehicleClass(state.crew.vehicleClass); document.getElementById('trk-save-vehicle').value = state.crew.car || ''; document.getElementById('trk-save-diff-slider').value = 3; updateSaveTrackDiffSlider(3); document.getElementById('save-track-modal').classList.remove('hidden'); }
+        function openSaveTrackModal() { if (!state.crew) { openAuthModal('login'); return; } if (state.recording.points.length < 2) { showToast('Нужно минимум 2 точки', 'warning'); return; } document.getElementById('trk-save-title').value = ''; document.getElementById('trk-save-desc').value = ''; document.getElementById('trk-save-class').value = normalizeVehicleClass(state.crew.vehicleClass); document.getElementById('trk-save-vehicle').value = state.crew.car || ''; document.getElementById('trk-save-diff-slider').value = 3; const pubEl = document.getElementById('trk-save-publish'); if (pubEl) pubEl.checked = true; updateSaveTrackDiffSlider(3); document.getElementById('save-track-modal').classList.remove('hidden'); }
         function closeSaveTrackModal() { document.getElementById('save-track-modal').classList.add('hidden'); }
 
         async function confirmSaveTrack() {
             if (!state.crew) return;
             const title = (document.getElementById('trk-save-title').value || '').trim();
             if (!title) { showToast('Введите название маршрута', 'warning'); return; }
+            const isPublished = Boolean(document.getElementById('trk-save-publish')?.checked);
             const trackObj = {
                 id: 'trk-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, title,
                 description: (document.getElementById('trk-save-desc').value || '').trim(),
@@ -3064,18 +3141,27 @@
                 vehicleUsed: (document.getElementById('trk-save-vehicle').value || '').trim(),
                 difficulty: saveTrackDiffVal, difficultyVotes: { [state.crew.uid]: saveTrackDiffVal },
                 distanceKm: Number(state.recording.distanceKm.toFixed(2)), durationSec: getCurrentElapsedSec(),
-                points: [...state.recording.points], waypoints: [...state.recording.waypoints], createdAt: Date.now()
+                points: [...state.recording.points], waypoints: [...state.recording.waypoints],
+                isPublished, createdAt: Date.now()
             };
             state.tracks.unshift(trackObj);
             stopRecorderLoops(); state.recording = { active: false, paused: false, collapsed: false, mode: 'gps', points: [], waypoints: [], distanceKm: 0, elapsedSec: 0, accumulatedSec: 0, segmentStartMs: 0 };
             persistActiveRecording(); recTrackSource?.clear(); document.getElementById('track-recorder-panel')?.classList.add('hidden');
             closeSaveTrackModal(); saveLocalState(); updateAllBadges();
             if (sbClient) {
-                const res = await safeSupabaseWrite('tracks', { id: trackObj.id, uid: trackObj.uid, author: trackObj.author, title: trackObj.title, description: trackObj.description, vehicle_class: trackObj.vehicleClass, vehicle_used: trackObj.vehicleUsed, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes, distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec, points: trackObj.points, waypoints: trackObj.waypoints, created_at: new Date().toISOString() }, 'insert', 'id');
+                const res = await safeSupabaseWrite('tracks', { id: trackObj.id, uid: trackObj.uid, author: trackObj.author, title: trackObj.title, description: trackObj.description, vehicle_class: trackObj.vehicleClass, vehicle_used: trackObj.vehicleUsed, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes, distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec, points: trackObj.points, waypoints: trackObj.waypoints, is_published: isPublished, created_at: new Date().toISOString() }, 'insert', 'id');
                 if (res.ok && res.data?.id != null) { trackObj.id = res.data.id; saveLocalState(); }
             }
             showTrackOnMap(trackObj.id, true);
-            showToast('Маршрут опубликован!', 'success');
+            showToast(isPublished ? 'Маршрут опубликован!' : 'Черновик сохранён (виден только вам)', 'success');
+        }
+
+        async function publishTrack(trackId) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr || !state.crew || tr.uid !== state.crew.uid) return;
+            tr.isPublished = true; saveLocalState(); renderTracksList();
+            if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, is_published: true }, 'update', 'id');
+            showToast('Маршрут опубликован в общий доступ', 'success');
         }
 
         /* =========================================================================
@@ -3087,9 +3173,17 @@
             if (state.activeTrackId) {
                 const tr = state.tracks.find(t => String(t.id) === String(state.activeTrackId));
                 if (tr) {
+                    if (tr.points.length >= 2) {
+                        const sPt = tr.points[0], ePt = tr.points[tr.points.length - 1];
+                        const sf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(sPt[0], sPt[1])), kind: 'routePin' });
+                        sf.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl('С', '#10b981'), width: 30, height: 30, anchor: [0.5, 0.5] }) }));
+                        const ff = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(ePt[0], ePt[1])), kind: 'routePin' });
+                        ff.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl('Ф', '#ef4444'), width: 30, height: 30, anchor: [0.5, 0.5] }) }));
+                        waypointsSource.addFeature(sf); waypointsSource.addFeature(ff);
+                    }
                     (tr.waypoints || []).forEach(wp => {
                         const f = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(wp.lat, wp.lng)), kind: 'waypoint', wp, trackId: tr.id, isRec: false });
-                        f.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getWaypointIconUrl(Boolean(wp.photo), false), width: 34, height: 40, anchor: [0.5, 1] }) }));
+                        f.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getWaypointIconUrl(Boolean(wp.photo), false), width: 36, height: 42, anchor: [0.5, 1] }) }));
                         waypointsSource.addFeature(f);
                     });
                 }
@@ -3222,7 +3316,35 @@
             showToast(`Оценка сложности сохранена: ${v}/5`, 'success');
         }
 
-        function toggleTrackComments(trackId) { const k = String(trackId); state.openTrackComments = state.openTrackComments === k ? null : k; renderTracksList(); }
+        // Отдельный чат маршрута
+        function openTrackChatModal(trackId) {
+            const tr = state.tracks.find(t => String(t.id) === String(trackId)); if (!tr) return;
+            state.trackChatModalId = String(trackId);
+            document.getElementById('tc-modal-title').textContent = tr.title;
+            document.getElementById('tc-text-input').value = '';
+            renderTrackChatModalMessages();
+            document.getElementById('track-chat-modal').classList.remove('hidden');
+            safeCreateIcons();
+        }
+        function closeTrackChatModal() { state.trackChatModalId = null; document.getElementById('track-chat-modal').classList.add('hidden'); }
+        function renderTrackChatModalMessages() {
+            const key = state.trackChatModalId; if (!key) return;
+            const box = document.getElementById('tc-messages');
+            const msgs = state.chat.filter(m => m.channel === `track:${key}`).sort(compareChatMsgs);
+            box.innerHTML = msgs.length ? msgs.map(cm => `<div class="p-2.5 rounded-xl bg-black/30 border border-white/10"><div class="flex items-center justify-between text-[10px]"><span class="font-bold text-emerald-200">${escapeHtml(cm.author)}</span><span class="text-emerald-300/60">${escapeHtml(fmtChatTime(cm))}</span></div>${cm.text ? `<div class="mt-1 text-emerald-50/90">${escapeHtml(cm.text)}</div>` : ''}${cm.photo ? `<img src="${escapeHtml(cm.photo)}" onclick="openImageModal('${escapeJsAttr(cm.photo)}', '')" class="mt-1.5 max-h-40 rounded-lg object-cover cursor-zoom-in">` : ''}</div>`).join('') : '<div class="text-center text-emerald-200/60 py-8">Сообщений к маршруту пока нет.</div>';
+            box.scrollTop = box.scrollHeight;
+        }
+        async function sendTrackModalComment() {
+            if (!state.crew) { openAuthModal('login'); return; }
+            const key = state.trackChatModalId, inp = document.getElementById('tc-text-input'), text = (inp?.value || '').trim();
+            if (!key || !text) return;
+            inp.value = '';
+            const msg = { id: 'cm-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: '', channel: `track:${key}`, createdAt: Date.now(), _localPending: Boolean(sbClient) };
+            state.chat.push(msg); saveLocalState(); renderTrackChatModalMessages(); if (state.activeTab === 'tracks') renderTracksList();
+            if (sbClient) { await persistChatMsgToSupabase(msg); saveLocalState(); }
+        }
+
+        function toggleTrackComments(trackId) { openTrackChatModal(trackId); }
         function onCommentDraftInput(trackId, val) { trackCommentDrafts[String(trackId)] = val; }
         async function onCommentPhotoPicked(trackId, event) { const file = event.target.files?.[0]; if (!file) return; pendingCommentPhotos[String(trackId)] = { file, preview: await compressImageToDataUrl(file, 600, 0.72) }; renderTracksList(); }
         function clearCommentPhoto(trackId) { delete pendingCommentPhotos[String(trackId)]; renderTracksList(); }
@@ -3254,19 +3376,37 @@
             });
         }
 
+        function latLngToPreviewTile(lat, lng, z, isYandex) {
+            const n = Math.pow(2, z), x = Math.floor((lng + 180) / 360 * n), phi = Math.max(-85.05112878, Math.min(85.05112878, lat)) * Math.PI / 180;
+            const yMerc = isYandex ? Math.log(Math.tan(Math.PI / 4 + phi / 2) * Math.pow((1 - 0.081819 * Math.sin(phi)) / (1 + 0.081819 * Math.sin(phi)), 0.081819 / 2)) : Math.log(Math.tan(phi) + 1 / Math.cos(phi));
+            const y = Math.floor((1 - yMerc / Math.PI) / 2 * n);
+            return [((x % n) + n) % n, Math.max(0, Math.min(n - 1, y))];
+        }
+        function getPreviewTileUrl(layerId, z, x, y) {
+            if (layerId === 'yandex_map') return `https://core-renderer-tiles.maps.yandex.net/tiles?l=map&v=24.08.28-0&x=${x}&y=${y}&z=${z}&scale=1&lang=ru_RU`;
+            if (layerId === 'yandex_sat') return `https://core-sat.maps.yandex.net/tiles?l=sat&v=3.1095.0&x=${x}&y=${y}&z=${z}&scale=1&lang=ru_RU`;
+            if (layerId === 'dgis') return `https://tile2.maps.2gis.com/tiles?x=${x}&y=${y}&z=${z}&v=1`;
+            if (layerId === 'topo') return `https://a.tile.opentopomap.org/${z}/${x}/${y}.png`;
+            if (layerId === 'esri') return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+            return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+        }
         function buildTrackPreviewSvg(tr) {
             const pts = extractTrackLatLngPoints(tr.points);
             if (pts.length < 2) return `<div class="w-full h-full flex items-center justify-center text-[11px] text-emerald-200/55 bg-[#051a12]">Недостаточно точек</div>`;
             let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
             pts.forEach(([lat, lng]) => { minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat); minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng); });
-            const W = 640, H = 136, pad = 16;
-            const spanLat = Math.max(1e-5, maxLat - minLat), spanLng = Math.max(1e-5, maxLng - minLng);
-            const poly = pts.map(([lat, lng]) => {
-                const x = pad + ((lng - minLng) / spanLng) * (W - pad * 2);
-                const y = H - pad - ((lat - minLat) / spanLat) * (H - pad * 2);
-                return `${x.toFixed(1)},${y.toFixed(1)}`;
-            }).join(' ');
-            return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-full block bg-[#04150e]"><polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+            const W = 640, H = 136, pad = 16, spanLat = Math.max(1e-5, maxLat - minLat), spanLng = Math.max(1e-5, maxLng - minLng);
+            const layerId = state.mapLayer || 'yandex_map', isYandex = layerId === 'yandex_map' || layerId === 'yandex_sat', zoom = 12;
+            const [tx, ty] = latLngToPreviewTile((minLat + maxLat) / 2, (minLng + maxLng) / 2, zoom, isYandex);
+            const tileImgs = [
+                `<image href="${escapeHtml(getPreviewTileUrl(layerId, zoom, tx, ty))}" x="0" y="-60" width="320" height="256" preserveAspectRatio="none"/>`,
+                `<image href="${escapeHtml(getPreviewTileUrl(layerId, zoom, (tx + 1) % Math.pow(2, zoom), ty))}" x="320" y="-60" width="320" height="256" preserveAspectRatio="none"/>`
+            ].join('');
+            const poly = pts.map(([lat, lng]) => `${(pad + ((lng - minLng) / spanLng) * (W - pad * 2)).toFixed(1)},${(H - pad - ((lat - minLat) / spanLat) * (H - pad * 2)).toFixed(1)}`).join(' ');
+            const s = pts[0], e = pts[pts.length - 1];
+            const sx = pad + ((s[1] - minLng) / spanLng) * (W - pad * 2), sy = H - pad - ((s[0] - minLat) / spanLat) * (H - pad * 2);
+            const ex = pad + ((e[1] - minLng) / spanLng) * (W - pad * 2), ey = H - pad - ((e[0] - minLat) / spanLat) * (H - pad * 2);
+            return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-full block bg-[#04150e]"><g opacity="0.55">${tileImgs}</g><rect width="${W}" height="${H}" fill="rgba(4,21,14,0.35)"/><polyline points="${poly}" fill="none" stroke="#0f172a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#10b981" stroke="#0f172a" stroke-width="2"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5" fill="#ef4444" stroke="#0f172a" stroke-width="2"/></svg>`;
         }
 
         function renderTracksList() {
@@ -3274,8 +3414,10 @@
             ['all', 'fav', 'mine'].forEach(f => { const b = document.getElementById('trk-flt-' + f); if (b) b.className = state.tracksFilter === f ? 'px-3 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/35 text-sky-100 transition' : 'px-3 py-1.5 rounded-xl text-emerald-200/70 hover:text-white transition'; });
             const q = (document.getElementById('tracks-search-input')?.value || '').trim().toLowerCase();
             const list = state.tracks.filter(tr => {
+                const isOwner = state.crew && tr.uid === state.crew.uid;
+                if (!tr.isPublished && !isOwner) return false;
                 if (state.tracksFilter === 'fav' && !state.favoriteTrackIds.includes(String(tr.id))) return false;
-                if (state.tracksFilter === 'mine' && (!state.crew || tr.uid !== state.crew.uid)) return false;
+                if (state.tracksFilter === 'mine' && !isOwner) return false;
                 if (q && !`${tr.title} ${tr.author} ${tr.vehicleClass} ${tr.vehicleUsed} ${tr.description}`.toLowerCase().includes(q)) return false;
                 return true;
             });
@@ -3284,15 +3426,19 @@
                 const key = String(tr.id), isFav = state.favoriteTrackIds.includes(key), avgD = Number(tr.difficulty || 3), dm = DIFFICULTY_META[Math.round(avgD)] || DIFFICULTY_META[3];
                 const myVote = state.crew && tr.difficultyVotes ? Number(tr.difficultyVotes[state.crew.uid] || 0) : 0;
                 const slVal = myVote || Math.round(avgD), slMeta = DIFFICULTY_META[slVal] || DIFFICULTY_META[3], slPct = (slVal - 1) / 4 * 100;
-                const canDel = state.crew && (state.crew.uid === tr.uid || isAdminUser());
+                const isOwner = state.crew && tr.uid === state.crew.uid;
+                const canDel = state.crew && (isOwner || isAdminUser());
                 const comments = state.chat.filter(m => m.channel === `track:${key}`).sort(compareChatMsgs);
-                const isOpenCm = state.openTrackComments === key, pendingPh = pendingCommentPhotos[key];
                 const coverPhoto = (tr.waypoints || []).find(w => w.photo)?.photo || '';
                 const prevMode = coverPhoto ? (trackPreviewModes[key] || 'track') : 'track';
                 return `<div class="glass-panel rounded-3xl p-4 space-y-3 text-xs">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center flex-wrap gap-1.5"><h3 class="text-sm font-black text-white">${escapeHtml(tr.title)}</h3><span class="px-2 py-0.5 rounded-full text-[10px] font-black text-slate-950" style="background:${dm.color}">${avgD.toFixed(1)} · ${dm.label}</span></div>
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <h3 class="text-sm font-black text-white">${escapeHtml(tr.title)}</h3>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black text-slate-950" style="background:${dm.color}">${avgD.toFixed(1)} · ${dm.label}</span>
+                                ${!tr.isPublished ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/35">Черновик</span>' : ''}
+                            </div>
                             <div class="text-[11px] text-emerald-200/75 mt-1">Автор: <button type="button" onclick="openFriendProfileModal('${escapeJsAttr(tr.uid)}')" class="font-bold text-emerald-200 hover:underline">${escapeHtml(tr.author)}</button> • ${tr.distanceKm.toFixed(2)} км • ${fmtDuration(tr.durationSec)}</div>
                         </div>
                         <button type="button" onclick="toggleFavoriteTrack('${escapeJsAttr(key)}')" aria-label="В избранное" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center shrink-0"><svg viewBox="0 0 24 24" fill="${isFav ? '#fbbf24' : 'none'}" stroke="${isFav ? '#fbbf24' : '#cbd5e1'}" stroke-width="2" class="w-5 h-5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
@@ -3302,25 +3448,19 @@
                         ${coverPhoto ? `<div class="absolute top-2 right-2 flex items-center gap-0.5 p-0.5 rounded-xl bg-[#04150e]/85 border border-white/15 text-[10px] font-bold"><button type="button" onclick="setTrackPreviewMode('${escapeJsAttr(key)}', 'track')" class="px-2 py-1 rounded-lg ${prevMode === 'track' ? 'bg-sky-500/30 text-sky-100' : 'text-emerald-200/70'}">Трек</button><button type="button" onclick="setTrackPreviewMode('${escapeJsAttr(key)}', 'photo')" class="px-2 py-1 rounded-lg ${prevMode === 'photo' ? 'bg-orange-500/30 text-orange-100' : 'text-emerald-200/70'}">Фото</button></div>` : ''}
                     </div>
                     ${tr.description ? `<p class="text-emerald-100/85">${escapeHtml(tr.description)}</p>` : ''}
+                    ${tr.waypoints?.length ? `<div class="flex flex-wrap gap-1.5">${tr.waypoints.map(w => `<button type="button" onclick="focusWaypointOnMap('${escapeJsAttr(key)}', '${escapeJsAttr(w.id)}')" class="px-2 py-1 rounded-xl border text-[10px] font-bold ${w.photo ? 'bg-orange-500/15 border-orange-400/35 text-orange-200' : 'bg-yellow-400/15 border-yellow-400/35 text-yellow-200'}">${w.photo ? '📷 Фото' : '💬 Заметка'}</button>`).join('')}</div>` : ''}
                     <div class="p-2.5 rounded-2xl bg-black/25 border border-white/10 space-y-1.5">
                         <div class="flex items-center justify-between text-[10px]"><span id="diff-lbl-${escapeHtml(key)}" class="font-bold text-emerald-200/85">${myVote ? `Ваша оценка: ${myVote} (${slMeta.label})` : 'Перетащите ползунок для оценки'}</span><span class="font-mono text-emerald-300/70">Голосов: ${Object.keys(tr.difficultyVotes || {}).length}</span></div>
                         <input id="diff-sl-${escapeHtml(key)}" type="range" min="1" max="5" step="1" value="${slVal}" style="--thumb-color:${slMeta.color};background:linear-gradient(90deg, ${slMeta.color} 0%, ${slMeta.color} ${slPct}%, rgba(255,255,255,0.16) ${slPct}%)" onpointerdown="startTrackDiffDrag('${escapeJsAttr(key)}', event)" ontouchstart="startTrackDiffDrag('${escapeJsAttr(key)}', event)" oninput="setTrackDiffPreview('${escapeJsAttr(key)}', this.value)" class="diff-slider">
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="showTrackOnMap('${escapeJsAttr(key)}', true)" class="flex-1 min-w-[90px] py-2 rounded-xl bg-sky-500/20 border border-sky-400/35 text-sky-100 font-black">На карте</button>
-                        <button type="button" onclick="toggleTrackComments('${escapeJsAttr(key)}')" class="px-3 py-2 rounded-xl bg-white/10 text-emerald-100 font-bold">💬 ${comments.length}</button>
+                        ${tr.points.length >= 2 ? `<button type="button" onclick="openRouteTo(${tr.points[0][0]}, ${tr.points[0][1]}, 'Старт: ${escapeJsAttr(tr.title)}')" class="px-2.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold">К С</button><button type="button" onclick="openRouteTo(${tr.points[tr.points.length - 1][0]}, ${tr.points[tr.points.length - 1][1]}, 'Финиш: ${escapeJsAttr(tr.title)}')" class="px-2.5 py-2 rounded-xl bg-red-500/20 border border-red-400/35 text-red-200 font-bold">К Ф</button>` : ''}
+                        <button type="button" onclick="openTrackChatModal('${escapeJsAttr(key)}')" class="px-3 py-2 rounded-xl bg-white/10 text-emerald-100 font-bold">💬 ${comments.length}</button>
                         <button type="button" onclick="exportSingleTrackGpx('${escapeJsAttr(key)}')" class="px-2.5 py-2 rounded-xl bg-white/10 text-emerald-200 font-black">GPX</button>
+                        ${!tr.isPublished && isOwner ? `<button type="button" onclick="publishTrack('${escapeJsAttr(key)}')" class="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black">Опубликовать</button>` : ''}
                         ${canDel ? `<button type="button" onclick="deleteTrack('${escapeJsAttr(key)}')" class="px-2.5 py-2 rounded-xl bg-red-500/15 text-red-200 font-bold">Удалить</button>` : ''}
                     </div>
-                    ${isOpenCm ? `<div class="pt-2.5 border-t border-white/10 space-y-2">
-                        <div class="space-y-1.5 max-h-56 overflow-y-auto pretty-scroll">${comments.map(cm => `<div class="p-2 rounded-xl bg-black/30 border border-white/10"><div class="flex items-center justify-between text-[10px]"><span class="font-bold text-emerald-200">${escapeHtml(cm.author)}</span><span class="text-emerald-300/60">${escapeHtml(fmtChatTime(cm))}</span></div>${cm.text ? `<div class="mt-1 text-emerald-50/90">${escapeHtml(cm.text)}</div>` : ''}${cm.photo ? `<img src="${escapeHtml(cm.photo)}" onclick="openImageModal('${escapeJsAttr(cm.photo)}', '')" class="mt-1.5 max-h-40 rounded-lg object-cover cursor-zoom-in">` : ''}</div>`).join('') || '<div class="text-[11px] text-emerald-200/60 text-center py-2">Комментариев пока нет</div>'}</div>
-                        ${pendingPh ? `<div class="flex items-center gap-2 p-1.5 rounded-xl bg-black/30"><img src="${pendingPh.preview}" class="w-10 h-10 rounded-lg object-cover"><span class="text-[10px] text-emerald-200 flex-1">Фото прикреплено</span><button type="button" onclick="clearCommentPhoto('${escapeJsAttr(key)}')" class="px-2 py-1 rounded bg-white/10 text-[10px]">✕</button></div>` : ''}
-                        <form onsubmit="event.preventDefault(); sendTrackComment('${escapeJsAttr(key)}');" class="flex items-center gap-1.5">
-                            <label class="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center cursor-pointer shrink-0">📷<input type="file" accept="image/*" class="hidden" onchange="onCommentPhotoPicked('${escapeJsAttr(key)}', event)"></label>
-                            <input id="trk-cm-in-${escapeHtml(key)}" type="text" value="${escapeHtml(trackCommentDrafts[key] || '')}" oninput="onCommentDraftInput('${escapeJsAttr(key)}', this.value)" placeholder="Комментарий..." class="flex-1 min-w-0 glass-input rounded-xl px-3 py-2 text-xs">
-                            <button type="submit" class="px-3 h-9 rounded-xl bg-emerald-500 text-slate-950 font-black shrink-0">Отпр.</button>
-                        </form>
-                    </div>` : ''}
                 </div>`;
             }).join('');
         }
@@ -3517,10 +3657,13 @@
             currentFriendProfileUid = uid;
             const p = (state.crew && state.crew.uid === uid) ? state.crew : state.players.find(x => x.uid === uid); if (!p) return;
             const stats = computeUserStats(p), unlockedCount = ACHIEVEMENTS.filter(a => (stats[a.metric] || 0) >= a.need).length;
+            const friendTracks = state.tracks.filter(t => t.uid === p.uid && (t.isPublished || (state.crew && state.crew.uid === p.uid)));
             document.getElementById('friend-profile-body').innerHTML = `
                 <div class="flex items-start justify-between gap-2"><div class="flex items-center gap-3">${getAvatarHtml(p, 'w-14 h-14')}<div><h3 class="text-base font-black text-white">${escapeHtml(p.nick)}</h3><div class="text-[11px] text-emerald-300 font-semibold">${escapeHtml(p.vehicleClass)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.car || '')}</div></div></div><button type="button" onclick="closeFriendProfileModal()" class="w-8 h-8 rounded-xl hover:bg-white/10 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button></div>
                 <div class="grid grid-cols-3 gap-2 text-center"><div class="p-2.5 rounded-2xl bg-black/25"><div class="text-base font-black text-amber-300">${stats.tagsTaken}</div><div class="text-[10px]">меток</div></div><div class="p-2.5 rounded-2xl bg-black/25"><div class="text-base font-black text-sky-300">${stats.tracksCount}</div><div class="text-[10px]">треков</div></div><div class="p-2.5 rounded-2xl bg-black/25"><div class="text-base font-black text-emerald-300">${stats.tracksKm}</div><div class="text-[10px]">км</div></div></div>
                 <div class="p-3 rounded-2xl bg-black/25 border border-white/10">${p.bio ? escapeHtml(p.bio) : '<span class="italic text-emerald-200/50">Описание не добавлено</span>'}</div>
+                <div class="space-y-1.5"><div class="font-black text-emerald-200/80 uppercase text-[10px]">Фото техники (${p.carPhotos?.length || 0}/3)</div>${p.carPhotos?.length ? `<div class="grid grid-cols-3 gap-2">${p.carPhotos.map(u => `<img src="${escapeHtml(u)}" onclick="openImageModal('${escapeJsAttr(u)}', '${escapeJsAttr(p.nick)}')" class="w-full h-24 object-cover rounded-xl border border-white/15 cursor-zoom-in">`).join('')}</div>` : '<div class="p-3 rounded-2xl bg-black/20 text-[11px] text-emerald-200/50 italic">Фото не добавлены</div>'}</div>
+                <div class="space-y-1.5"><div class="font-black text-sky-300 uppercase text-[10px]">Маршруты участника (${friendTracks.length})</div>${friendTracks.length ? friendTracks.map(t => `<div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-sky-200/75">${t.distanceKm.toFixed(1)} км • ★ ${Number(t.difficulty || 3).toFixed(1)}</div></div><button type="button" onclick="closeFriendProfileModal(); showTrackOnMap('${escapeJsAttr(t.id)}', true);" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-100 font-bold shrink-0">На карте</button></div>`).join('') : '<div class="p-3 rounded-2xl bg-black/20 text-[11px] text-emerald-200/50 italic">Опубликованных маршрутов нет</div>'}</div>
                 <button type="button" onclick="openAchievementsModal('${escapeJsAttr(p.uid)}')" class="w-full py-2 rounded-xl bg-amber-400/15 border border-amber-300/35 text-amber-200 font-bold">🏆 Достижения (${unlockedCount}/${ACHIEVEMENTS.length})</button>
             `;
             document.getElementById('friend-profile-modal').classList.remove('hidden'); safeCreateIcons();
@@ -3728,6 +3871,17 @@
             return `admin:${state.crew.uid}`;
         }
 
+        function setChatReply(msgId) {
+            const msg = state.chat.find(m => String(m.id) === String(msgId)); if (!msg) return;
+            state.chatReplyTo = { id: msg.id, author: msg.author, text: msg.text || (msg.photo ? '📷 Фото' : '') };
+            document.getElementById('chat-reply-author').textContent = `Ответ: ${state.chatReplyTo.author}`;
+            document.getElementById('chat-reply-text').textContent = state.chatReplyTo.text;
+            document.getElementById('chat-reply-bar').classList.remove('hidden');
+            document.getElementById('chat-text-input')?.focus();
+            safeCreateIcons();
+        }
+        function clearChatReply() { state.chatReplyTo = null; document.getElementById('chat-reply-bar')?.classList.add('hidden'); }
+
         function renderChat(scrollBottom = false) {
             const box = document.getElementById('chat-messages'); if (!box) return;
             if (state.chatMode === 'admin' && isAdminUser()) {
@@ -3749,7 +3903,8 @@
             }
             box.innerHTML = msgs.map(m => {
                 const mine = state.crew && m.uid === state.crew.uid;
-                return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'} text-xs"><div class="max-w-[85%] rounded-2xl px-3 py-2 border ${mine ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-50' : 'bg-black/30 border-white/10 text-emerald-100'}"><div class="flex items-center justify-between gap-3 text-[10px] text-emerald-300/75 mb-0.5"><span class="font-bold">${escapeHtml(m.author)}</span><span>${escapeHtml(fmtChatTime(m))}</span></div>${m.text ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>` : ''}${m.photo ? `<img src="${escapeHtml(m.photo)}" onclick="openImageModal('${escapeJsAttr(m.photo)}', '')" class="mt-1.5 max-h-52 rounded-xl object-cover cursor-zoom-in">` : ''}</div></div>`;
+                const quote = m.replyTo ? `<div class="mb-1 pl-2 border-l-2 border-emerald-400/70 text-[10px] text-emerald-200/80"><span class="font-bold">${escapeHtml(m.replyTo.author)}</span>: ${escapeHtml(m.replyTo.text || '')}</div>` : '';
+                return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'} text-xs"><div class="max-w-[85%] rounded-2xl px-3 py-2 border ${mine ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-50' : 'bg-black/30 border-white/10 text-emerald-100'}"><div class="flex items-center justify-between gap-3 text-[10px] text-emerald-300/75 mb-0.5"><span class="font-bold">${escapeHtml(m.author)}</span><span class="flex items-center gap-2">${escapeHtml(fmtChatTime(m))}<button type="button" onclick="setChatReply('${escapeJsAttr(m.id)}')" class="text-emerald-300 hover:underline font-bold">Ответить</button></span></div>${quote}${m.text ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>` : ''}${m.photo ? `<img src="${escapeHtml(m.photo)}" onclick="openImageModal('${escapeJsAttr(m.photo)}', '')" class="mt-1.5 max-h-52 rounded-xl object-cover cursor-zoom-in">` : ''}</div></div>`;
             }).join('');
             if (scrollBottom) box.scrollTop = box.scrollHeight;
         }
@@ -3758,18 +3913,19 @@
             if (!state.crew) { openAuthModal('login'); return; }
             const inp = document.getElementById('chat-text-input'), text = (inp.value || '').trim();
             if (!text && !state.pendingChatPhotoFile) return;
-            const file = state.pendingChatPhotoFile, preview = state.pendingChatPhotoPreview;
-            inp.value = ''; clearChatPhoto();
+            const file = state.pendingChatPhotoFile, preview = state.pendingChatPhotoPreview, replyTo = state.chatReplyTo;
+            inp.value = ''; clearChatPhoto(); clearChatReply();
             let photoUrl = '';
             if (file) { try { photoUrl = await uploadImageToStorage(file, 'chat', 900); } catch (e) { photoUrl = preview || ''; } }
-            const msg = { id: 'msg-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: photoUrl, channel: getActiveChatChannel(), createdAt: Date.now(), _sentAt: Date.now(), _keepLocalUntil: Date.now() + 60000, _localPending: Boolean(sbClient) };
+            const msg = { id: 'msg-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: photoUrl, replyTo, channel: getActiveChatChannel(), createdAt: Date.now(), _sentAt: Date.now(), _keepLocalUntil: Date.now() + 60000, _localPending: Boolean(sbClient) };
             chatSyncSeq++; state.chat.push(msg); saveLocalState(); renderChat(true);
             if (sbClient) { await persistChatMsgToSupabase(msg); saveLocalState(); }
         }
 
         function openShareTrackModal() {
             if (!state.crew) { openAuthModal('login'); return; }
-            document.getElementById('share-track-list').innerHTML = state.tracks.length ? state.tracks.map(t => `<div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-sky-200/75">${t.distanceKm.toFixed(1)} км</div></div><button type="button" onclick="shareTrackToChat('${escapeJsAttr(t.id)}')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-black">Отправить</button></div>`).join('') : '<div class="text-center text-emerald-200/60 py-6">Нет маршрутов</div>';
+            const pubTracks = state.tracks.filter(t => t.isPublished || t.uid === state.crew.uid);
+            document.getElementById('share-track-list').innerHTML = pubTracks.length ? pubTracks.map(t => `<div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-sky-200/75">${t.distanceKm.toFixed(1)} км</div></div><button type="button" onclick="shareTrackToChat('${escapeJsAttr(t.id)}')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-black">Отправить</button></div>`).join('') : '<div class="text-center text-emerald-200/60 py-6">Нет маршрутов</div>';
             document.getElementById('share-track-modal').classList.remove('hidden');
         }
         function closeShareTrackModal() { document.getElementById('share-track-modal').classList.add('hidden'); }
@@ -3817,7 +3973,7 @@
 
         function updateAllBadges() {
             pruneOldSos();
-            const sosN = state.sos.length, trkN = state.tracks.length;
+            const sosN = state.sos.length, trkN = state.tracks.filter(t => t.isPublished || t.uid === state.crew?.uid).length;
             const incN = state.crew ? state.friends.filter(f => f.status === 'pending' && f.toUid === state.crew.uid).length : 0;
             const sd = document.getElementById('badge-sos-desk'), td = document.getElementById('badge-tracks-desk'), fd = document.getElementById('badge-friends-desk');
             const sm = document.getElementById('badge-sos-mob'), fm = document.getElementById('badge-friends-mob');
