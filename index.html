@@ -1741,7 +1741,8 @@
             const diffNum = Number(raw.difficulty ?? 0);
             const voteVals = Object.values(cleanVotes).map(Number).filter(n => n >= 1 && n <= 5);
             const avgDiff = voteVals.length ? (voteVals.reduce((a, b) => a + b, 0) / voteVals.length) : (diffNum >= 1 ? diffNum : 3);
-            const pubFlag = raw.isPublished ?? raw.is_published;
+            const hasPubField = Object.prototype.hasOwnProperty.call(raw, 'isPublished') || Object.prototype.hasOwnProperty.call(raw, 'is_published');
+            const pubFlag = hasPubField ? (raw.isPublished ?? raw.is_published) : undefined;
             return {
                 id: raw.id ?? generateNumericId(),
                 uid: raw.uid || '',
@@ -1756,7 +1757,8 @@
                 durationSec: Number(raw.durationSec ?? raw.duration_sec ?? 0),
                 points: extractTrackLatLngPoints(pts),
                 waypoints: Array.isArray(wps) ? wps.map(normalizeWaypoint).filter(Boolean) : [],
-                isPublished: pubFlag === undefined ? true : Boolean(pubFlag),
+                isPublished: pubFlag === undefined ? !raw._draftOnly : Boolean(pubFlag),
+                _draftOnly: Boolean(raw._draftOnly),
                 createdAt: parseTs(raw.createdAt || raw.created_at)
             };
         }
@@ -2169,14 +2171,22 @@
                 if (!sosRes.error && Array.isArray(sosRes.data)) { state.sos = sosRes.data.map(normalizeSos); pruneOldSos(); }
                 if (!tracksRes.error && Array.isArray(tracksRes.data)) {
                     const prevById = new Map(state.tracks.map(t => [String(t.id), t]));
-                    state.tracks = tracksRes.data.map(raw => {
+                    const serverTracks = tracksRes.data.map(raw => {
                         const st = normalizeTrack(raw);
                         const lt = prevById.get(String(st.id));
+                        if (lt && lt.title && (!raw.title || st.title === 'Без названия')) st.title = lt.title;
+                        if (lt && lt._draftOnly && !Object.prototype.hasOwnProperty.call(raw, 'is_published')) {
+                            st.isPublished = false;
+                            st._draftOnly = true;
+                        }
                         const serverWpIds = new Set(st.waypoints.map(w => String(w.id)));
                         const keepLocal = lt ? lt.waypoints.filter(w => w._localPending && !serverWpIds.has(String(w.id)) && !deletedWaypointIds.has(String(w.id))) : [];
                         st.waypoints = [...st.waypoints.filter(w => !deletedWaypointIds.has(String(w.id))), ...keepLocal];
                         return st;
-                    }).sort((a, b) => b.createdAt - a.createdAt);
+                    });
+                    const serverIds = new Set(serverTracks.map(t => String(t.id)));
+                    const localDrafts = state.tracks.filter(t => !t.isPublished && !serverIds.has(String(t.id)));
+                    state.tracks = [...serverTracks, ...localDrafts].sort((a, b) => b.createdAt - a.createdAt);
                 }
                 if (!chatRes.error && Array.isArray(chatRes.data)) {
                     lastChatError = '';
@@ -3224,7 +3234,12 @@
             closeSaveTrackModal(); saveLocalState(); updateAllBadges();
             if (sbClient) {
                 const res = await safeSupabaseWrite('tracks', { id: trackObj.id, uid: trackObj.uid, author: trackObj.author, title: trackObj.title, description: trackObj.description, vehicle_class: trackObj.vehicleClass, vehicle_used: trackObj.vehicleUsed, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes, distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec, points: trackObj.points, waypoints: trackObj.waypoints, is_published: isPublished, created_at: new Date().toISOString() }, 'insert', 'id');
-                if (res.ok && res.data?.id != null) { trackObj.id = res.data.id; saveLocalState(); }
+                if (res.ok) {
+                    if (res.data?.id != null) trackObj.id = res.data.id;
+                    if (res.data?.title) trackObj.title = res.data.title;
+                    if ((res.droppedCols || []).includes('is_published') && !isPublished) trackObj._draftOnly = true;
+                    saveLocalState();
+                }
             }
             showTrackOnMap(trackObj.id, true);
             showToast(isPublished ? 'Маршрут опубликован!' : 'Черновик сохранён (виден только вам)', 'success');
@@ -4259,6 +4274,126 @@
                 await fetchAllData();
             }
         }
+
+
+        /* =========================================================================
+         * 21. CAPACITOR NATIVE BRIDGE (BG GPS + PUSH)
+         * ========================================================================= */
+        const NativeBridge = {
+            isNative() {
+                return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+            },
+            getPlugin(name) {
+                const p = window.Capacitor && window.Capacitor.Plugins;
+                return p && p[name] ? p[name] : null;
+            },
+            bgWatcherId: null,
+            bgPoints: [],
+            pushToken: '',
+            async init() {
+                if (!this.isNative()) return;
+                await this.initPush();
+                await this.restoreBgTrackIfAny();
+            },
+            async initPush() {
+                const Push = this.getPlugin('PushNotifications');
+                if (!Push) return;
+                try {
+                    const perm = await Push.requestPermissions();
+                    if (perm.receive !== 'granted') return;
+                    await Push.register();
+                    Push.addListener('registration', async (token) => {
+                        this.pushToken = token.value || '';
+                        try { localStorage.setItem('so_fcm_token', this.pushToken); } catch (e) {}
+                        if (state.crew && sbClient) {
+                            await safeSupabaseWrite('players', { uid: state.crew.uid, push_token: this.pushToken }, 'update', 'uid').catch(() => {});
+                        }
+                    });
+                    Push.addListener('pushNotificationReceived', (notif) => {
+                        playNotifyChime();
+                        showToast(`🔔 ${notif.title || 'Student Offroad'}: ${notif.body || ''}`, 'info');
+                    });
+                    Push.addListener('pushNotificationActionPerformed', (action) => {
+                        const data = action?.notification?.data || {};
+                        if (data.tab) switchTab(data.tab);
+                    });
+                } catch (e) {
+                    console.warn('Push init error:', e);
+                }
+            },
+            async startBgTrack() {
+                if (!this.isNative()) return false;
+                const BgGeo = this.getPlugin('BackgroundGeolocation');
+                if (!BgGeo) return false;
+                try {
+                    if (this.bgWatcherId) {
+                        await BgGeo.removeWatcher({ id: this.bgWatcherId });
+                        this.bgWatcherId = null;
+                    }
+                    this.bgWatcherId = await BgGeo.addWatcher(
+                        {
+                            backgroundMessage: 'Запись трека GPS в фоне',
+                            backgroundTitle: 'Student Offroad',
+                            requestPermissions: true,
+                            stale: false,
+                            distanceFilter: 10
+                        },
+                        (location, error) => {
+                            if (error) return;
+                            if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return;
+                            const lat = location.latitude, lng = location.longitude;
+                            state.userCoords = { lat, lng };
+                            if (map) renderMyLocMarker();
+                            if (state.recording.active && !state.recording.paused && state.recording.mode === 'gps') {
+                                appendTrackPoint(lat, lng, false);
+                            }
+                            if (state.shareLocation) {
+                                pushMyLocationToSupabase(lat, lng);
+                            }
+                        }
+                    );
+                    return true;
+                } catch (e) {
+                    console.warn('BgGeo start error:', e);
+                    return false;
+                }
+            },
+            async stopBgTrack() {
+                if (!this.isNative() || !this.bgWatcherId) return;
+                const BgGeo = this.getPlugin('BackgroundGeolocation');
+                try {
+                    if (BgGeo) await BgGeo.removeWatcher({ id: this.bgWatcherId });
+                } catch (e) {}
+                this.bgWatcherId = null;
+            },
+            async restoreBgTrackIfAny() {
+                if (state.recording.active && !state.recording.paused && state.recording.mode === 'gps') {
+                    await this.startBgTrack();
+                }
+            }
+        };
+
+        const _origStartRecorderLoops = startRecorderLoops;
+        startRecorderLoops = function() {
+            _origStartRecorderLoops();
+            if (NativeBridge.isNative()) {
+                NativeBridge.startBgTrack();
+            }
+        };
+
+        const _origStopRecorderLoops = stopRecorderLoops;
+        stopRecorderLoops = function() {
+            _origStopRecorderLoops();
+            if (NativeBridge.isNative()) {
+                NativeBridge.stopBgTrack();
+            }
+        };
+
+        const _origInitApp = initApp;
+        initApp = async function() {
+            await _origInitApp();
+            await NativeBridge.init();
+        };
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
         else initApp();
