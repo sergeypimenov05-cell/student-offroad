@@ -926,7 +926,7 @@
             <div><label class="block text-emerald-200/80 font-semibold mb-1">Описание</label><textarea id="trk-save-desc" rows="2" placeholder="Покрытие, засады, броды..." class="w-full glass-input rounded-xl px-3 py-2"></textarea></div>
             <label class="flex items-center gap-2 p-2.5 rounded-xl bg-black/25 border border-white/10 cursor-pointer">
                 <input id="trk-save-publish" type="checkbox" class="accent-emerald-500 w-4 h-4">
-                <span>Опубликовать в общий доступ (иначе сохранится как черновик)</span>
+                <span>Опубликовать в общий доступ (иначе сохранится как «Не опубликованное» во вкладке «Мои»)</span>
             </label>
             <button type="button" onclick="confirmSaveTrack()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Сохранить трек</button>
         </div>
@@ -3245,7 +3245,7 @@
                 }
             }
             showTrackOnMap(trackObj.id, true);
-            showToast(isPublished ? 'Маршрут опубликован!' : 'Черновик сохранён (виден только вам)', 'success');
+            showToast(isPublished ? 'Маршрут опубликован!' : 'Сохранено в «Не опубликованное» (вкладка «Мои»)', 'success');
         }
 
         async function publishTrack(trackId) {
@@ -3647,7 +3647,9 @@
             const q = (document.getElementById('tracks-search-input')?.value || '').trim().toLowerCase();
             const list = state.tracks.filter(tr => {
                 const isOwner = state.crew && tr.uid === state.crew.uid;
-                if (!tr.isPublished && !isOwner) return false;
+                if (!tr.isPublished) {
+                    if (!isOwner || state.tracksFilter !== 'mine') return false;
+                }
                 if (state.tracksFilter === 'fav' && !state.favoriteTrackIds.includes(String(tr.id))) return false;
                 if (state.tracksFilter === 'mine' && !isOwner) return false;
                 if (q && !`${tr.title} ${tr.author} ${tr.vehicleClass} ${tr.vehicleUsed} ${tr.description}`.toLowerCase().includes(q)) return false;
@@ -3669,7 +3671,7 @@
                             <div class="flex items-center flex-wrap gap-1.5">
                                 <h3 class="text-sm font-black text-white">${escapeHtml(tr.title)}</h3>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black text-slate-950" style="background:${dm.color}">${avgD.toFixed(1)} · ${dm.label}</span>
-                                ${!tr.isPublished ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/35">Черновик</span>' : ''}
+                                ${!tr.isPublished ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/35">Не опубликованное</span>' : ''}
                             </div>
                             <div class="text-[11px] text-emerald-200/75 mt-1">Автор: <button type="button" onclick="openFriendProfileModal('${escapeJsAttr(tr.uid)}')" class="font-bold text-emerald-200 hover:underline">${escapeHtml(tr.author)}</button> • ${tr.distanceKm.toFixed(2)} км • ${fmtDuration(tr.durationSec)}</div>
                         </div>
