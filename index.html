@@ -486,13 +486,16 @@
                                 <button id="rec-mode-btn" type="button" onclick="toggleTrackRecMode()" class="flex-1 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-sky-200 transition">Режим: GPS</button>
                                 <button id="rec-pause-btn" type="button" onclick="togglePauseTrack()" class="flex-1 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25 text-amber-200 transition">Пауза</button>
                             </div>
-                            <div class="flex items-center gap-1.5 text-[11px] font-bold">
-                                <select id="rec-partner-select" onchange="setRecordingPartner(this.value)" class="glass-input rounded-xl px-2 py-2 text-[10px] max-w-[130px] truncate">
-                                    <option value="">Напарник: нет</option>
-                                </select>
-                                <button type="button" onclick="openSaveTrackModal()" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Сохранить</button>
-                                <button type="button" onclick="resetTrackRecorder()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 transition">Сброс</button>
-                                <button type="button" onclick="cancelTrackRecording()" class="px-2.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 transition">Отмена</button>
+                            <div class="space-y-1.5">
+                                <input id="rec-partner-select" type="hidden" value="">
+                                <button id="rec-partner-btn" type="button" onclick="openPartnerPicker('track')" class="w-full px-3 py-2 rounded-xl bg-black/30 hover:bg-black/40 border border-white/15 text-emerald-100 text-[11px] font-bold flex items-center justify-between gap-2 transition active:scale-[0.98]">
+                                    <span id="rec-partner-btn-label" class="truncate">Напарник: нет</span>
+                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-emerald-300/80 shrink-0"></i>
+                                </button>
+                                <div class="flex items-center gap-1.5 text-[11px] font-bold">
+                                    <button type="button" onclick="openSaveTrackModal()" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition active:scale-[0.98]">Сохранить</button>
+                                    <button type="button" onclick="cancelTrackRecording()" class="px-3.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/25 text-red-200 transition active:scale-[0.98]">Отмена</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -852,7 +855,11 @@
                 </label>
                 <div id="tag-partner-wrap" class="hidden space-y-1">
                     <label class="block text-[10px] font-bold text-emerald-200/80">Взять вместе с другом (очки поровну: 25 + 25)</label>
-                    <select id="tag-partner-select" class="w-full glass-input rounded-xl px-3 py-2 text-xs"></select>
+                    <input id="tag-partner-select" type="hidden" value="">
+                    <button id="tag-partner-btn" type="button" onclick="openPartnerPicker('tag')" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 hover:bg-black/40 border border-white/15 text-emerald-50 text-xs font-bold flex items-center justify-between gap-2 transition active:scale-[0.98]">
+                        <span id="tag-partner-btn-label" class="truncate">Только я (+50 очков)</span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-emerald-300/80 shrink-0"></i>
+                    </button>
                 </div>
                 <button id="tag-action-submit-btn" type="button" onclick="submitTagAction()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition active:scale-[0.98]">Выполнить</button>
             </div>
@@ -1036,6 +1043,19 @@
                 <span id="image-modal-caption" class="text-xs text-emerald-100/90 font-semibold"></span>
                 <button type="button" onclick="closeImageModal()" class="px-3 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Закрыть</button>
             </div>
+        </div>
+    </div>
+
+    <div id="partner-picker-modal" onclick="closePartnerPicker()" class="hidden fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel-strong rounded-3xl w-full max-w-xs p-4 anim-modal-in space-y-3 text-xs border border-emerald-400/20" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h3 id="partner-picker-title" class="text-sm font-black text-white">Выбор напарника</h3>
+                    <p id="partner-picker-sub" class="text-[10px] text-emerald-200/70 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closePartnerPicker()" aria-label="Закрыть" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="partner-picker-list" class="max-h-[52vh] overflow-y-auto pretty-scroll space-y-1.5"></div>
         </div>
     </div>
 
@@ -3242,21 +3262,90 @@
             panel.classList.remove('hidden'); syncRecPartnerSelect(); updateRecorderUI();
         }
 
+        let partnerPickerMode = 'tag';
+
+        function syncTagPartnerBtn() {
+            const inp = document.getElementById('tag-partner-select');
+            const lbl = document.getElementById('tag-partner-btn-label');
+            if (!inp || !lbl) return;
+            const cur = String(inp.value || '');
+            const fr = cur ? getAcceptedFriends().find(f => f.uid === cur) : null;
+            lbl.textContent = fr ? `${fr.nick} (+25 / +25)` : 'Только я (+50 очков)';
+        }
+
         function syncRecPartnerSelect() {
-            const sel = document.getElementById('rec-partner-select');
-            if (!sel) return;
+            const inp = document.getElementById('rec-partner-select');
+            const lbl = document.getElementById('rec-partner-btn-label');
+            if (!inp) return;
             const friends = getAcceptedFriends();
             const cur = String(state.recording.partnerUid || '');
-            sel.innerHTML = '<option value="">Напарник: нет</option>' +
-                friends.map(f => `<option value="${escapeHtml(f.uid)}">${escapeHtml(f.nick)}</option>`).join('');
-            sel.value = friends.some(f => f.uid === cur) ? cur : '';
+            const valid = friends.find(f => f.uid === cur);
+            inp.value = valid ? valid.uid : '';
+            if (lbl) lbl.textContent = valid ? `Напарник: ${valid.nick}` : 'Напарник: нет';
         }
+
         function setRecordingPartner(uid) {
             const cleanUid = String(uid || '').trim();
             const p = cleanUid ? (state.players || []).find(pl => String(pl.uid) === cleanUid) : null;
             state.recording.partnerUid = p ? String(p.uid) : '';
             state.recording.partnerNick = p ? String(p.nick || '') : '';
             persistActiveRecording();
+            syncRecPartnerSelect();
+        }
+
+        function openPartnerPicker(mode) {
+            partnerPickerMode = mode === 'track' ? 'track' : 'tag';
+            const modal = document.getElementById('partner-picker-modal');
+            const titleEl = document.getElementById('partner-picker-title');
+            const subEl = document.getElementById('partner-picker-sub');
+            const listEl = document.getElementById('partner-picker-list');
+            if (!modal || !listEl) return;
+            const friends = getAcceptedFriends();
+            const currentUid = partnerPickerMode === 'track'
+                ? String(document.getElementById('rec-partner-select')?.value || '')
+                : String(document.getElementById('tag-partner-select')?.value || '');
+            if (partnerPickerMode === 'track') {
+                titleEl.textContent = 'Напарник на маршрут';
+                subEl.textContent = 'Трек сохранится в разделе «Мои» у обоих';
+            } else {
+                titleEl.textContent = 'Взять метку с другом';
+                subEl.textContent = 'Очки распределятся поровну: +25 / +25';
+            }
+            const emptyLabel = partnerPickerMode === 'track' ? 'Еду один (без напарника)' : 'Только я (+50 очков)';
+            const rowHtml = (uid, name, sub, selected) => `
+                <button type="button" onclick="selectPartnerOption('${escapeJsAttr(uid)}')" class="w-full px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition active:scale-[0.98] ${selected ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-white/5 hover:bg-white/10 border-white/10 text-emerald-50'}">
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs truncate">${escapeHtml(name)}</div>
+                        ${sub ? `<div class="text-[10px] ${selected ? 'text-emerald-200/90' : 'text-emerald-200/60'}">${escapeHtml(sub)}</div>` : ''}
+                    </div>
+                    <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-emerald-400' : 'border-white/30'}">${selected ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>' : ''}</span>
+                </button>`;
+            let html = rowHtml('', emptyLabel, '', !currentUid);
+            friends.forEach(f => {
+                const sub = partnerPickerMode === 'track' ? 'Соавтор маршрута' : '+25 вам и +25 другу';
+                html += rowHtml(f.uid, f.nick, sub, currentUid === f.uid);
+            });
+            if (!friends.length) {
+                html += '<div class="text-[11px] text-emerald-200/60 text-center py-2">Добавьте друзей во вкладке «Друзья»</div>';
+            }
+            listEl.innerHTML = html;
+            modal.classList.remove('hidden');
+            safeCreateIcons();
+        }
+
+        function selectPartnerOption(uid) {
+            if (partnerPickerMode === 'track') {
+                setRecordingPartner(uid);
+            } else {
+                const inp = document.getElementById('tag-partner-select');
+                if (inp) inp.value = String(uid || '');
+                syncTagPartnerBtn();
+            }
+            closePartnerPicker();
+        }
+
+        function closePartnerPicker() {
+            document.getElementById('partner-picker-modal')?.classList.add('hidden');
         }
         function toggleTrackPanelCollapse() { state.recording.collapsed = !state.recording.collapsed; persistActiveRecording(); updateRecorderUI(); }
         function toggleTrackRecMode() { state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps'; persistActiveRecording(); updateRecorderUI(); }
@@ -3875,11 +3964,12 @@
             if (pWrap && pSel) {
                 const friends = getAcceptedFriends();
                 if (tag.status === 'free' && state.crew && friends.length) {
-                    pSel.innerHTML = '<option value="">Только я (+50 очков)</option>' +
-                        friends.map(f => `<option value="${escapeHtml(f.uid)}">${escapeHtml(f.nick)} (+25 / +25)</option>`).join('');
+                    pSel.value = '';
+                    syncTagPartnerBtn();
                     pWrap.classList.remove('hidden');
                 } else {
                     pSel.value = '';
+                    syncTagPartnerBtn();
                     pWrap.classList.add('hidden');
                 }
             }
