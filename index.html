@@ -925,7 +925,7 @@
             </div>
             <div><label class="block text-emerald-200/80 font-semibold mb-1">Описание</label><textarea id="trk-save-desc" rows="2" placeholder="Покрытие, засады, броды..." class="w-full glass-input rounded-xl px-3 py-2"></textarea></div>
             <label class="flex items-center gap-2 p-2.5 rounded-xl bg-black/25 border border-white/10 cursor-pointer">
-                <input id="trk-save-publish" type="checkbox" checked class="accent-emerald-500 w-4 h-4">
+                <input id="trk-save-publish" type="checkbox" class="accent-emerald-500 w-4 h-4">
                 <span>Опубликовать в общий доступ (иначе сохранится как черновик)</span>
             </label>
             <button type="button" onclick="confirmSaveTrack()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Сохранить трек</button>
@@ -3210,7 +3210,7 @@
             if (badge) { badge.textContent = `${v} — ${meta.label}`; badge.style.background = meta.color; }
         }
 
-        function openSaveTrackModal() { if (!state.crew) { openAuthModal('login'); return; } if (state.recording.points.length < 2) { showToast('Нужно минимум 2 точки', 'warning'); return; } document.getElementById('trk-save-title').value = ''; document.getElementById('trk-save-desc').value = ''; document.getElementById('trk-save-class').value = normalizeVehicleClass(state.crew.vehicleClass); document.getElementById('trk-save-vehicle').value = state.crew.car || ''; document.getElementById('trk-save-diff-slider').value = 3; const pubEl = document.getElementById('trk-save-publish'); if (pubEl) pubEl.checked = true; updateSaveTrackDiffSlider(3); document.getElementById('save-track-modal').classList.remove('hidden'); }
+        function openSaveTrackModal() { if (!state.crew) { openAuthModal('login'); return; } if (state.recording.points.length < 2) { showToast('Нужно минимум 2 точки', 'warning'); return; } document.getElementById('trk-save-title').value = ''; document.getElementById('trk-save-desc').value = ''; document.getElementById('trk-save-class').value = normalizeVehicleClass(state.crew.vehicleClass); document.getElementById('trk-save-vehicle').value = state.crew.car || ''; document.getElementById('trk-save-diff-slider').value = 3; const pubEl = document.getElementById('trk-save-publish'); if (pubEl) pubEl.checked = false; updateSaveTrackDiffSlider(3); document.getElementById('save-track-modal').classList.remove('hidden'); }
         function closeSaveTrackModal() { document.getElementById('save-track-modal').classList.add('hidden'); }
 
         async function confirmSaveTrack() {
@@ -3232,12 +3232,15 @@
             stopRecorderLoops(); state.recording = { active: false, paused: false, collapsed: false, mode: 'gps', points: [], waypoints: [], distanceKm: 0, elapsedSec: 0, accumulatedSec: 0, segmentStartMs: 0 };
             persistActiveRecording(); recTrackSource?.clear(); document.getElementById('track-recorder-panel')?.classList.add('hidden');
             closeSaveTrackModal(); saveLocalState(); updateAllBadges();
-            if (sbClient) {
-                const res = await safeSupabaseWrite('tracks', { id: trackObj.id, uid: trackObj.uid, author: trackObj.author, title: trackObj.title, description: trackObj.description, vehicle_class: trackObj.vehicleClass, vehicle_used: trackObj.vehicleUsed, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes, distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec, points: trackObj.points, waypoints: trackObj.waypoints, is_published: isPublished, created_at: new Date().toISOString() }, 'insert', 'id');
+            if (!isPublished) {
+                trackObj._draftOnly = true;
+                saveLocalState();
+            } else if (sbClient) {
+                const res = await safeSupabaseWrite('tracks', { id: trackObj.id, uid: trackObj.uid, author: trackObj.author, title: trackObj.title, description: trackObj.description, vehicle_class: trackObj.vehicleClass, vehicle_used: trackObj.vehicleUsed, difficulty: trackObj.difficulty, difficulty_votes: trackObj.difficultyVotes, distance_km: trackObj.distanceKm, duration_sec: trackObj.durationSec, points: trackObj.points, waypoints: trackObj.waypoints, is_published: true, created_at: new Date().toISOString() }, 'insert', 'id');
                 if (res.ok) {
                     if (res.data?.id != null) trackObj.id = res.data.id;
                     if (res.data?.title) trackObj.title = res.data.title;
-                    if ((res.droppedCols || []).includes('is_published') && !isPublished) trackObj._draftOnly = true;
+                    trackObj._draftOnly = false;
                     saveLocalState();
                 }
             }
@@ -3248,8 +3251,19 @@
         async function publishTrack(trackId) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !state.crew || tr.uid !== state.crew.uid) return;
-            tr.isPublished = true; saveLocalState(); renderTracksList();
-            if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, is_published: true }, 'update', 'id');
+            const wasDraftOnly = Boolean(tr._draftOnly);
+            tr.isPublished = true;
+            tr._draftOnly = false;
+            saveLocalState();
+            renderTracksList();
+            if (sbClient) {
+                if (wasDraftOnly) {
+                    const res = await safeSupabaseWrite('tracks', { id: tr.id, uid: tr.uid, author: tr.author, title: tr.title, description: tr.description, vehicle_class: tr.vehicleClass, vehicle_used: tr.vehicleUsed, difficulty: tr.difficulty, difficulty_votes: tr.difficultyVotes, distance_km: tr.distanceKm, duration_sec: tr.durationSec, points: tr.points, waypoints: tr.waypoints, is_published: true, created_at: new Date(tr.createdAt || Date.now()).toISOString() }, 'insert', 'id');
+                    if (res.ok && res.data?.id != null) { tr.id = res.data.id; saveLocalState(); renderTracksList(); }
+                } else {
+                    await safeSupabaseWrite('tracks', { id: tr.id, is_published: true }, 'update', 'id');
+                }
+            }
             showToast('Маршрут опубликован в общий доступ', 'success');
         }
 
