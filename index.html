@@ -543,9 +543,15 @@
                                 <h2 class="text-lg font-black text-white flex items-center gap-2"><i data-lucide="route" class="w-5 h-5 text-sky-400"></i>Треки и маршруты</h2>
                                 <p class="text-xs text-emerald-200/70">Маршруты участников, оценки сложности и обсуждения с фото</p>
                             </div>
-                            <button type="button" onclick="startOrToggleTrackRecorder(true)" class="px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition active:scale-95">
-                                <i data-lucide="play" class="w-3.5 h-3.5"></i>Записать трек
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <label class="px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition active:scale-95">
+                                    <span>Импорт GPX/KML</span>
+                                    <input id="track-import-input" type="file" accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json,application/json,text/xml" class="hidden" onchange="onTrackFilePicked(event)">
+                                </label>
+                                <button type="button" onclick="startOrToggleTrackRecorder(true)" class="px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition active:scale-95">
+                                    <i data-lucide="play" class="w-3.5 h-3.5"></i>Записать трек
+                                </button>
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="flex items-center gap-1 bg-black/30 p-1 rounded-2xl text-xs font-bold">
@@ -794,9 +800,9 @@
                     </div>
                 </div>
                 <div id="rec-question-box" class="hidden p-2.5 rounded-xl bg-black/30 border border-white/10 text-emerald-200"></div>
-                <div>
+                <div id="rec-answer-wrap">
                     <label class="block text-emerald-200/80 font-semibold mb-1">Ответ на контрольный вопрос</label>
-                    <input id="rec-answer" type="text" required placeholder="Ваш ответ" class="w-full glass-input rounded-xl px-3 py-2">
+                    <input id="rec-answer" type="text" placeholder="Ваш ответ" class="w-full glass-input rounded-xl px-3 py-2">
                 </div>
                 <div>
                     <label class="block text-emerald-200/80 font-semibold mb-1">Новый пароль</label>
@@ -1575,8 +1581,15 @@
             if (!state.crew) return;
             const c = state.crew;
             const idx = state.players.findIndex(p => (p.email && c.email && p.email === c.email) || p.uid === c.uid);
-            if (idx >= 0) state.players[idx] = { ...state.players[idx], ...c };
-            else if (c.email || c.uid) state.players.push({ ...c });
+            if (idx >= 0) {
+                state.players[idx] = {
+                    ...state.players[idx],
+                    ...c,
+                    passwordHash: c.passwordHash || state.players[idx].passwordHash || ''
+                };
+            } else if (c.email || c.uid) {
+                state.players.push({ ...c });
+            }
         }
 
         function playNotifyChime() {
@@ -2225,7 +2238,8 @@
                         const meKey = state.crew.email || state.crew.uid;
                         const me = mapByEmail.get(meKey);
                         if (me && Date.now() >= lastCrewDirtyUntil) {
-                            state.crew = { ...state.crew, ...me, isAdmin: isAdminUser(state.crew) || isAdminUser(me) };
+                            const mergedPassHash = me.passwordHash || state.crew.passwordHash || '';
+                            state.crew = { ...state.crew, ...me, passwordHash: mergedPassHash, isAdmin: isAdminUser(state.crew) || isAdminUser(me) };
                             mapByEmail.set(meKey, state.crew);
                         } else if (!me) mapByEmail.set(meKey, { ...state.crew });
                     }
@@ -2277,6 +2291,14 @@
                 const b = document.getElementById('auth-tab-' + t);
                 if (b) b.className = t === tab ? 'py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/35 text-emerald-100 transition' : 'py-2 rounded-xl text-emerald-200/70 hover:text-white transition';
             });
+            if (tab === 'recover') {
+                const box = document.getElementById('rec-question-box');
+                const ansWrap = document.getElementById('rec-answer-wrap');
+                const ansInp = document.getElementById('rec-answer');
+                if (box) box.classList.add('hidden');
+                if (ansWrap) ansWrap.classList.remove('hidden');
+                if (ansInp) ansInp.required = false;
+            }
         }
 
         async function submitLogin() {
@@ -2327,23 +2349,51 @@
         async function loadRecoveryQuestion() {
             const email = (document.getElementById('rec-email').value || '').trim().toLowerCase();
             const box = document.getElementById('rec-question-box');
+            const ansWrap = document.getElementById('rec-answer-wrap');
+            const ansInp = document.getElementById('rec-answer');
             if (!email) return;
             let user = state.players.find(p => p.email === email);
             if (!user && sbClient) { const { data } = await sbClient.from('players').select('*').eq('email', email).maybeSingle(); if (data) user = normalizePlayer(data); }
             box.classList.remove('hidden');
-            box.textContent = !user ? 'Аккаунт не найден' : (user.recoveryQuestion ? `Контрольный вопрос: ${user.recoveryQuestion}` : 'Контрольный вопрос не задан.');
+            if (!user) {
+                box.textContent = 'Аккаунт не найден';
+                if (ansWrap) ansWrap.classList.remove('hidden');
+                if (ansInp) ansInp.required = false;
+                return;
+            }
+            const hasQuestion = Boolean(user.recoveryQuestion && user.recoveryAnswerHash);
+            if (hasQuestion) {
+                box.textContent = `Контрольный вопрос: ${user.recoveryQuestion}`;
+                if (ansWrap) ansWrap.classList.remove('hidden');
+                if (ansInp) ansInp.required = true;
+            } else {
+                box.textContent = 'Контрольный вопрос не задан — можно сразу задать новый пароль.';
+                if (ansWrap) ansWrap.classList.add('hidden');
+                if (ansInp) { ansInp.value = ''; ansInp.required = false; }
+            }
         }
 
         async function submitRecovery() {
             const email = (document.getElementById('rec-email').value || '').trim().toLowerCase();
             const ans = (document.getElementById('rec-answer').value || '').trim().toLowerCase();
             const newPass = document.getElementById('rec-new-pass').value || '';
+            if (newPass.length < 4) { showToast('Новый пароль минимум 4 символа', 'warning'); return; }
             let user = state.players.find(p => p.email === email);
             if (!user && sbClient) { const { data } = await sbClient.from('players').select('*').eq('email', email).maybeSingle(); if (data) user = normalizePlayer(data); }
-            if (!user || !user.recoveryAnswerHash || (await hashPassword(ans)) !== user.recoveryAnswerHash) { showToast('Неверный ответ или восстановление недоступно', 'error'); return; }
+            if (!user) { showToast('Аккаунт не найден', 'warning'); return; }
+            const hasQuestion = Boolean(user.recoveryAnswerHash);
+            if (hasQuestion && (await hashPassword(ans)) !== user.recoveryAnswerHash) {
+                showToast('Неверный ответ на контрольный вопрос', 'error');
+                return;
+            }
             user.passwordHash = await hashPassword(newPass);
+            const pIdx = state.players.findIndex(p => p.email === email || p.uid === user.uid);
+            if (pIdx >= 0) state.players[pIdx] = { ...state.players[pIdx], ...user };
+            else state.players.push(user);
             state.crew = { ...user, isAdmin: isAdminEmail(email) || user.isAdmin };
-            saveLocalState(); if (sbClient) await syncPlayerToSupabase();
+            lastCrewDirtyUntil = Date.now() + 25000;
+            saveLocalState();
+            if (sbClient) await syncPlayerToSupabase();
             updateSidebarProfile(); closeAuthModal(); showToast('Пароль изменён', 'success');
         }
 
@@ -2362,9 +2412,15 @@
             const cur = document.getElementById('prof-pass-cur')?.value || '';
             const nxt = document.getElementById('prof-pass-new')?.value || '';
             if (nxt.length < 4) { showToast('Новый пароль минимум 4 символа', 'warning'); return; }
-            if (state.crew.passwordHash && (await hashPassword(cur)) !== state.crew.passwordHash) { showToast('Текущий пароль неверен', 'error'); return; }
-            state.crew.passwordHash = await hashPassword(nxt);
-            saveLocalState(); if (sbClient) await syncPlayerToSupabase();
+            const storedPlayer = state.players.find(p => (p.email && state.crew.email && p.email === state.crew.email) || p.uid === state.crew.uid);
+            const currentHash = state.crew.passwordHash || storedPlayer?.passwordHash || '';
+            if (currentHash && (await hashPassword(cur)) !== currentHash) { showToast('Текущий пароль неверен', 'error'); return; }
+            const newHash = await hashPassword(nxt);
+            state.crew.passwordHash = newHash;
+            lastCrewDirtyUntil = Date.now() + 25000;
+            upsertLocalCrewInPlayers();
+            saveLocalState();
+            if (sbClient) await syncPlayerToSupabase();
             document.getElementById('prof-pass-cur').value = '';
             document.getElementById('prof-pass-new').value = '';
             showToast('Пароль обновлён', 'success');
@@ -4292,6 +4348,188 @@
         }
 
 
+
+        /* =========================================================================
+         * 13b. ИМПОРТ ТРЕКОВ ИЗ GPX / KML / GEOJSON (И "ОТКРЫТЬ В ПРИЛОЖЕНИИ")
+         * ========================================================================= */
+        function calcTrackPointsDistanceKm(pts) {
+            let total = 0;
+            for (let i = 1; i < pts.length; i++) {
+                total += haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+            }
+            return Math.round(total * 100) / 100;
+        }
+
+        function parseExternalTrackText(rawText, fileName = 'track.gpx') {
+            const text = String(rawText || '').trim();
+            if (!text) return null;
+            const cleanBaseName = String(fileName || 'Импортированный трек').replace(/\.[^.]+$/, '').trim() || 'Импортированный трек';
+            let points = [];
+            let waypoints = [];
+            let title = cleanBaseName;
+            let description = '';
+
+            const lower = text.toLowerCase();
+            // GeoJSON / JSON
+            if (text.startsWith('{') || lower.endsWith('.geojson') || lower.endsWith('.json')) {
+                try {
+                    const obj = JSON.parse(text);
+                    const features = obj.type === 'FeatureCollection' ? (obj.features || []) : (obj.type === 'Feature' ? [obj] : [{ type: 'Feature', geometry: obj, properties: {} }]);
+                    features.forEach(f => {
+                        const g = f.geometry;
+                        if (!g) return;
+                        if (g.type === 'LineString' && Array.isArray(g.coordinates)) {
+                            g.coordinates.forEach(c => {
+                                const lat = parseCoord(c[1]), lng = parseCoord(c[0]);
+                                if (Number.isFinite(lat) && Number.isFinite(lng)) points.push([lat, lng]);
+                            });
+                            if (f.properties?.name && title === cleanBaseName) title = String(f.properties.name);
+                        } else if (g.type === 'MultiLineString' && Array.isArray(g.coordinates)) {
+                            g.coordinates.forEach(line => (line || []).forEach(c => {
+                                const lat = parseCoord(c[1]), lng = parseCoord(c[0]);
+                                if (Number.isFinite(lat) && Number.isFinite(lng)) points.push([lat, lng]);
+                            }));
+                        } else if (g.type === 'Point' && Array.isArray(g.coordinates)) {
+                            const lat = parseCoord(g.coordinates[1]), lng = parseCoord(g.coordinates[0]);
+                            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                                waypoints.push({
+                                    id: 'wp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                                    uid: state.crew?.uid || '',
+                                    author: state.crew?.nick || 'Импорт',
+                                    lat, lng,
+                                    comment: String(f.properties?.name || f.properties?.desc || f.properties?.description || ''),
+                                    photo: '',
+                                    createdAt: Date.now()
+                                });
+                            }
+                        }
+                    });
+                } catch (e) {
+                    console.warn('GeoJSON parse error:', e);
+                }
+            }
+
+            // XML: GPX or KML
+            if (!points.length && text.includes('<')) {
+                try {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(text, 'text/xml');
+                    const trkpts = Array.from(doc.getElementsByTagName('trkpt'));
+                    const rtepts = Array.from(doc.getElementsByTagName('rtept'));
+                    const xmlPts = trkpts.length ? trkpts : rtepts;
+                    if (xmlPts.length) {
+                        const nameEl = doc.querySelector('trk > name') || doc.querySelector('rte > name') || doc.querySelector('metadata > name');
+                        if (nameEl?.textContent?.trim()) title = nameEl.textContent.trim();
+                        const descEl = doc.querySelector('trk > desc') || doc.querySelector('metadata > desc');
+                        if (descEl?.textContent?.trim()) description = descEl.textContent.trim();
+                        xmlPts.forEach(el => {
+                            const lat = parseCoord(el.getAttribute('lat'));
+                            const lng = parseCoord(el.getAttribute('lon'));
+                            if (Number.isFinite(lat) && Number.isFinite(lng)) points.push([lat, lng]);
+                        });
+                        Array.from(doc.getElementsByTagName('wpt')).forEach(el => {
+                            const lat = parseCoord(el.getAttribute('lat'));
+                            const lng = parseCoord(el.getAttribute('lon'));
+                            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                            const wn = el.getElementsByTagName('name')[0]?.textContent?.trim() || '';
+                            const wd = el.getElementsByTagName('desc')[0]?.textContent?.trim() || '';
+                            waypoints.push({
+                                id: 'wp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                                uid: state.crew?.uid || '',
+                                author: state.crew?.nick || 'Импорт',
+                                lat, lng,
+                                comment: [wn, wd].filter(Boolean).join(': '),
+                                photo: '',
+                                createdAt: Date.now()
+                            });
+                        });
+                    } else {
+                        // KML fallback
+                        const coordsEls = Array.from(doc.getElementsByTagName('coordinates'));
+                        coordsEls.forEach(el => {
+                            const rawCoords = (el.textContent || '').trim().split(/\s+/);
+                            rawCoords.forEach(pair => {
+                                const parts = pair.split(',');
+                                if (parts.length >= 2) {
+                                    const lng = parseCoord(parts[0]), lat = parseCoord(parts[1]);
+                                    if (Number.isFinite(lat) && Number.isFinite(lng)) points.push([lat, lng]);
+                                }
+                            });
+                        });
+                        const kmlName = doc.querySelector('Document > name') || doc.querySelector('Placemark > name');
+                        if (kmlName?.textContent?.trim()) title = kmlName.textContent.trim();
+                    }
+                } catch (e) {
+                    console.warn('XML parse error:', e);
+                }
+            }
+
+            if (points.length < 2) return null;
+            return {
+                title,
+                description,
+                points,
+                waypoints,
+                distanceKm: calcTrackPointsDistanceKm(points)
+            };
+        }
+
+        async function importExternalTrackContent(rawText, fileName = 'track.gpx') {
+            const parsed = parseExternalTrackText(rawText, fileName);
+            if (!parsed) {
+                showToast('Не удалось распознать трек (нужен GPX, KML или GeoJSON с ≥2 точками)', 'warning');
+                return false;
+            }
+            const uid = state.crew?.uid || 'guest';
+            const author = state.crew?.nick || 'Импорт';
+            const vClass = state.crew ? normalizeVehicleClass(state.crew.vehicleClass) : 'Стандарт +';
+            const vUsed = state.crew?.car || '';
+
+            const trackObj = {
+                id: 'trk-' + Date.now(),
+                uid,
+                author,
+                title: parsed.title,
+                description: parsed.description || `Импортировано из ${fileName}`,
+                vehicleClass: vClass,
+                vehicleUsed: vUsed,
+                difficulty: 3,
+                difficultyVotes: {},
+                distanceKm: parsed.distanceKm,
+                durationSec: 0,
+                points: parsed.points,
+                waypoints: parsed.waypoints,
+                isPublished: false,
+                _draftOnly: true,
+                createdAt: Date.now()
+            };
+            state.tracks.unshift(trackObj);
+            saveLocalState();
+            updateAllBadges();
+            state.tracksFilter = 'mine';
+            showTrackOnMap(trackObj.id, true);
+            showToast(`Трек «${trackObj.title}» (${trackObj.distanceKm.toFixed(1)} км) добавлен в «Мои»!`, 'success');
+            return true;
+        }
+
+        async function onTrackFilePicked(event) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                await importExternalTrackContent(text, file.name);
+            } catch (e) {
+                showToast('Ошибка чтения файла трека', 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        // Позволяет Android (Capacitor / WebView) передать содержимое GPX/KML/GeoJSON напрямую в приложение
+        window.handleImportedTrackFile = async function(content, fileName = 'imported.gpx') {
+            return await importExternalTrackContent(content, fileName);
+        };
+
         /* =========================================================================
          * 21. CAPACITOR NATIVE BRIDGE (BG GPS + PUSH)
          * ========================================================================= */
@@ -4309,7 +4547,40 @@
             async init() {
                 if (!this.isNative()) return;
                 await this.initPush();
+                await this.initOpenWithIntent();
                 await this.restoreBgTrackIfAny();
+            },
+            async initOpenWithIntent() {
+                const App = this.getPlugin('App');
+                const handleUrl = async (urlStr) => {
+                    if (!urlStr || typeof urlStr !== 'string') return;
+                    if (!/\.(gpx|kml|geojson|json)(\?|$)/i.test(urlStr) && !urlStr.startsWith('content://') && !urlStr.startsWith('file://')) return;
+                    try {
+                        let fileUrl = urlStr;
+                        if (window.Capacitor?.convertFileSrc && (urlStr.startsWith('file://') || urlStr.startsWith('content://'))) {
+                            fileUrl = window.Capacitor.convertFileSrc(urlStr);
+                        }
+                        const resp = await fetch(fileUrl);
+                        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                        const text = await resp.text();
+                        const name = decodeURIComponent(urlStr.split('/').pop().split('?')[0] || 'track.gpx');
+                        await importExternalTrackContent(text, name);
+                    } catch (e) {
+                        console.warn('OpenWith intent fetch error:', e);
+                        showToast('Не удалось прочитать открытый файл трека', 'warning');
+                    }
+                };
+                if (App) {
+                    try {
+                        const launch = await App.getLaunchUrl();
+                        if (launch?.url) await handleUrl(launch.url);
+                        App.addListener('appUrlOpen', async (event) => {
+                            if (event?.url) await handleUrl(event.url);
+                        });
+                    } catch (e) {
+                        console.warn('App intent listener error:', e);
+                    }
+                }
             },
             async initPush() {
                 const Push = this.getPlugin('PushNotifications');
