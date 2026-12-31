@@ -481,6 +481,7 @@
                             <div class="flex items-center gap-1.5 text-[11px] font-bold">
                                 <button id="rec-mode-btn" type="button" onclick="toggleTrackRecMode()" class="flex-1 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-sky-200 transition">Режим: GPS</button>
                                 <button id="rec-pause-btn" type="button" onclick="togglePauseTrack()" class="flex-1 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/25 text-amber-200 transition">Пауза</button>
+                                <button id="rec-undo-btn" type="button" onclick="undoLastClickPoint()" class="hidden px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-emerald-100 transition">Сброс</button>
                             </div>
                             <div class="space-y-1.5">
                                 <input id="rec-partner-select" type="hidden" value="">
@@ -1710,8 +1711,7 @@
             const unique = Array.from(new Set((uids || []).filter(Boolean).map(String)));
             if (!unique.length) return [];
             const base = Math.floor(totalPoints / unique.length);
-            const rem = totalPoints % unique.length;
-            return unique.map((uid, idx) => ({ uid, pts: base + (idx < rem ? 1 : 0) }));
+            return unique.map(uid => ({ uid, pts: base }));
         }
 
         function applyTagPointsToCrews(totalPoints, uids, tagTakenInc = 1) {
@@ -1852,6 +1852,69 @@
                 if (grid) grid.innerHTML = (rulesExtraPhotos || []).map(u => `<img src="${escapeHtml(u)}" alt="Правила" onclick="openImageModal(this.src, 'Правила')" class="w-full h-24 object-cover rounded-xl border border-white/15 cursor-zoom-in">`).join('');
                 showToast('Фото добавлено в правила', 'success');
             });
+        }
+
+
+        function undoLastClickPoint() {
+            if (!state.recording?.active || state.recording.mode !== 'click') return;
+            if (!state.recording.points || !state.recording.points.length) {
+                showToast('Нет точек для удаления', 'info');
+                return;
+            }
+            state.recording.points.pop();
+            let dist = 0;
+            for (let i = 1; i < state.recording.points.length; i++) {
+                const a = state.recording.points[i - 1], b = state.recording.points[i];
+                dist += haversineKm(a[0], a[1], b[0], b[1]);
+            }
+            state.recording.distanceKm = dist;
+            persistActiveRecording();
+            if (typeof updateRecorderUI === 'function') updateRecorderUI();
+            if (typeof renderRecordingTrack === 'function') renderRecordingTrack();
+            showToast('Последняя точка удалена', 'info');
+        }
+
+        function getSelectedPartnerUids(mode) {
+            const id = mode === 'track' ? 'rec-partner-select' : 'tag-partner-select';
+            const raw = String(document.getElementById(id)?.value || '').trim();
+            if (!raw) return [];
+            return Array.from(new Set(raw.split(',').map(s => s.trim()).filter(Boolean)));
+        }
+
+        function updatePartnerButtonLabel(mode) {
+            const uids = getSelectedPartnerUids(mode);
+            const lbl = document.getElementById(mode === 'track' ? 'rec-partner-btn-label' : 'tag-partner-btn-label');
+            if (!lbl) return;
+            if (!uids.length) {
+                lbl.textContent = mode === 'track' ? 'Напарник: нет' : 'Только я (+50 очков)';
+                return;
+            }
+            const friends = getAcceptedFriends();
+            const names = uids.map(u => friends.find(f => String(f.uid) === String(u))?.nick || 'Экипаж');
+            if (mode === 'track') {
+                lbl.textContent = `Напарники (${names.length}): ${names.join(', ')}`;
+            } else {
+                const each = Math.floor(50 / (uids.length + 1));
+                lbl.textContent = `С друзьями (${names.length}): ${names.join(', ')} • по ${each} очков`;
+            }
+        }
+
+        function toggleMultiPartnerSelection(mode, uid) {
+            const hiddenId = mode === 'track' ? 'rec-partner-select' : 'tag-partner-select';
+            const hidden = document.getElementById(hiddenId);
+            if (!hidden) return;
+            const cur = getSelectedPartnerUids(mode);
+            const suid = String(uid || '');
+            if (!suid) {
+                hidden.value = '';
+            } else {
+                const idx = cur.indexOf(suid);
+                if (idx >= 0) cur.splice(idx, 1);
+                else cur.push(suid);
+                hidden.value = cur.join(',');
+            }
+            updatePartnerButtonLabel(mode);
+            if (typeof openPartnerPicker === 'function') openPartnerPicker(mode);
         }
 
         function getAcceptedFriends() {
@@ -2474,7 +2537,7 @@
             return res.ok;
         }
 
-        async function fetchAllData() {
+        async function fetchAllData() { try { expireStaleGoingTags(); } catch (e) {}
             if (!sbClient) return;
             const nowMs = Date.now();
             const reqChatSeq = chatSyncSeq;
@@ -3110,7 +3173,7 @@
                 if (kind === 'tag') {
                     const tag = state.tags.find(t => String(t.id) === String(feat.get('tagId')));
                     if (!tag) return;
-                    showMapRipple(coord, tag.status === 'free' ? '#10b981' : (tag.status === 'taken' ? '#0ea5e9' : '#f59e0b'));
+                    showMapRipple(coord, tag.status === 'going' ? '#a855f7' : (['free', 'going'].includes(tag.status)) ? '#10b981' : (tag.status === 'taken' ? '#0ea5e9' : '#f59e0b'));
                     closeMapPopup();
                     setTimeout(() => openTagDetailModal(tag.id), 110);
                 } else if (kind === 'sos') {
@@ -3569,36 +3632,26 @@
             const listEl = document.getElementById('partner-picker-list');
             if (!modal || !listEl) return;
             const friends = getAcceptedFriends();
-            const currentUid = partnerPickerMode === 'track'
-                ? String(document.getElementById('rec-partner-select')?.value || '')
-                : String(document.getElementById('tag-partner-select')?.value || '');
-            if (partnerPickerMode === 'track') {
-                titleEl.textContent = 'Напарник на маршрут';
-                subEl.textContent = 'Трек сохранится в разделе «Мои» у обоих';
-            } else {
-                titleEl.textContent = 'Взять метку с другом';
-                subEl.textContent = 'Очки распределятся поровну: +25 / +25';
-            }
-            const emptyLabel = partnerPickerMode === 'track' ? 'Еду один (без напарника)' : 'Только я (+50 очков)';
-            const rowHtml = (uid, name, sub, selected) => `
-                <button type="button" onclick="selectPartnerOption('${escapeJsAttr(uid)}')" class="w-full px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition active:scale-[0.98] ${selected ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-white/5 hover:bg-white/10 border-white/10 text-emerald-50'}">
-                    <div class="min-w-0">
-                        <div class="font-bold text-xs truncate">${escapeHtml(name)}</div>
-                        ${sub ? `<div class="text-[10px] ${selected ? 'text-emerald-200/90' : 'text-emerald-200/60'}">${escapeHtml(sub)}</div>` : ''}
-                    </div>
-                    <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-emerald-400' : 'border-white/30'}">${selected ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>' : ''}</span>
+            const selected = getSelectedPartnerUids(partnerPickerMode);
+            if (titleEl) titleEl.textContent = partnerPickerMode === 'track' ? 'Напарники в маршрут' : 'Взять точку с друзьями';
+            if (subEl) subEl.textContent = partnerPickerMode === 'track'
+                ? 'Можно выбрать несколько друзей'
+                : 'Баллы делятся поровну (округление вниз)';
+            const noneActive = selected.length === 0;
+            let html = `<button type="button" onclick="toggleMultiPartnerSelection('${partnerPickerMode}', '')" class="w-full px-3.5 py-2.5 rounded-2xl border text-left font-bold flex items-center justify-between gap-2 transition ${noneActive ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100' : 'bg-white/5 hover:bg-white/10 border-white/10 text-emerald-50'}">
+                <span>${partnerPickerMode === 'track' ? 'Без напарников' : 'Только я (+50 очков)'}</span>
+                <span>${noneActive ? '✓' : ''}</span>
+            </button>`;
+            html += friends.map(f => {
+                const active = selected.includes(String(f.uid));
+                return `<button type="button" onclick="toggleMultiPartnerSelection('${partnerPickerMode}', '${escapeJsAttr(f.uid)}')" class="w-full px-3.5 py-2.5 rounded-2xl border text-left font-bold flex items-center justify-between gap-2 transition ${active ? 'bg-purple-500/25 border-purple-400/50 text-purple-100' : 'bg-white/5 hover:bg-white/10 border-white/10 text-emerald-50'}">
+                    <span class="truncate">${escapeHtml(f.nick)}</span>
+                    <span>${active ? '✓' : ''}</span>
                 </button>`;
-            let html = rowHtml('', emptyLabel, '', !currentUid);
-            friends.forEach(f => {
-                const sub = partnerPickerMode === 'track' ? 'Соавтор маршрута' : '+25 вам и +25 другу';
-                html += rowHtml(f.uid, f.nick, sub, currentUid === f.uid);
-            });
-            if (!friends.length) {
-                html += '<div class="text-[11px] text-emerald-200/60 text-center py-2">Добавьте друзей во вкладке «Друзья»</div>';
-            }
+            }).join('');
+            html += `<button type="button" onclick="closePartnerPicker()" class="w-full mt-2 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition">Готово</button>`;
             listEl.innerHTML = html;
             modal.classList.remove('hidden');
-            safeCreateIcons();
         }
 
         function selectPartnerOption(uid) {
@@ -3616,7 +3669,13 @@
             document.getElementById('partner-picker-modal')?.classList.add('hidden');
         }
         function toggleTrackPanelCollapse() { state.recording.collapsed = !state.recording.collapsed; persistActiveRecording(); updateRecorderUI(); }
-        function toggleTrackRecMode() { state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps'; persistActiveRecording(); updateRecorderUI(); }
+        function toggleTrackRecMode() {
+            state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps';
+            const undoBtn = document.getElementById('rec-undo-btn');
+            if (undoBtn) undoBtn.classList.toggle('hidden', state.recording.mode !== 'click');
+            persistActiveRecording();
+            updateRecorderUI();
+        }
         function togglePauseTrack() { if (!state.recording.active) return; if (!state.recording.paused) { state.recording.accumulatedSec = getCurrentElapsedSec(); state.recording.segmentStartMs = 0; state.recording.paused = true; releaseWakeLock(); } else { state.recording.segmentStartMs = Date.now(); state.recording.paused = false; acquireWakeLock(); } persistActiveRecording(); updateRecorderUI(); }
         function resetTrackRecorder() { state.recording.points = []; state.recording.waypoints = []; state.recording.distanceKm = 0; state.recording.accumulatedSec = 0; state.recording.segmentStartMs = state.recording.paused ? 0 : Date.now(); persistActiveRecording(); renderRecTrackOnMap(); updateRecorderUI(); }
         function cancelTrackRecording() { openConfirmModal('Отменить запись трека?', 'Черновик будет удалён.', () => { stopRecorderLoops(); state.recording = { active: false, paused: false, collapsed: false, mode: 'gps', points: [], waypoints: [], distanceKm: 0, elapsedSec: 0, accumulatedSec: 0, segmentStartMs: 0 }; persistActiveRecording(); recTrackSource?.clear(); renderWaypointsLayer(); document.getElementById('track-recorder-panel')?.classList.add('hidden'); }); }
@@ -4028,11 +4087,26 @@
         async function sendTrackModalComment() {
             if (!state.crew) { openAuthModal('login'); return; }
             const key = state.trackChatModalId, inp = document.getElementById('tc-text-input'), text = (inp?.value || '').trim();
-            if (!key || !text) return;
-            inp.value = '';
-            const msg = { id: 'cm-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: '', channel: `track:${key}`, createdAt: Date.now(), _localPending: Boolean(sbClient) };
-            state.chat.push(msg); saveLocalState(); renderTrackChatModalMessages(); if (state.activeTab === 'tracks') renderTracksList();
-            if (sbClient) { await persistChatMsgToSupabase(msg); saveLocalState(); }
+            const photoUrl = String(pendingTrackChatPhoto || '');
+            if (!key || (!text && !photoUrl)) return;
+            if (inp) inp.value = '';
+            let uploadedPhoto = photoUrl;
+            if (photoUrl && sbClient && photoUrl.startsWith('data:')) {
+                try {
+                    const blob = await (await fetch(photoUrl)).blob();
+                    const file = new File([blob], 'track-chat.jpg', { type: 'image/jpeg' });
+                    uploadedPhoto = await uploadImageToStorage(file, 'track-chat', 900);
+                } catch (e) {
+                    uploadedPhoto = photoUrl;
+                }
+            }
+            const msg = { id: 'cm-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: uploadedPhoto, channel: `track:${key}`, createdAt: Date.now(), _localPending: Boolean(sbClient) };
+            state.chat.push(msg);
+            clearTrackChatPhoto();
+            saveLocalState();
+            renderTrackChatModalMessages();
+            if (state.activeTab === 'tracks') renderTracksList();
+            if (sbClient) { await persistChatMsgToSupabase(msg); saveLocalState(); renderTrackChatModalMessages(); }
         }
 
         function toggleTrackComments(trackId) { openTrackChatModal(trackId); }
@@ -4215,7 +4289,7 @@
             const actBox = document.getElementById('tag-action-box'), placeFields = document.getElementById('tag-place-fields'), actTitle = document.getElementById('tag-action-title'), actBtn = document.getElementById('tag-action-submit-btn'), photoLbl = document.getElementById('tag-photo-label');
             document.getElementById('tag-action-photo-preview').classList.add('hidden');
             const isAdm = isAdminUser(), isMineTaken = tag.status === 'taken' && state.crew && tag.holder === state.crew.nick;
-            if (tag.status === 'free') { actBox.classList.remove('hidden'); placeFields.classList.add('hidden'); actTitle.textContent = 'Взять свободную метку (+50 очков)'; photoLbl.textContent = '📷 Прикрепить фото (обязательно)'; actBtn.textContent = 'Взять метку (+50 очков)'; }
+            if ((['free', 'going'].includes(tag.status))) { actBox.classList.remove('hidden'); placeFields.classList.add('hidden'); actTitle.textContent = 'Взять свободную метку (+50 очков)'; photoLbl.textContent = '📷 Прикрепить фото (обязательно)'; actBtn.textContent = 'Взять метку (+50 очков)'; }
             else if (isMineTaken || (tag.status === 'taken' && isAdm)) { actBox.classList.remove('hidden'); placeFields.classList.remove('hidden'); actTitle.textContent = 'Установить метку на новое место (+30 очков)'; photoLbl.textContent = isAdm ? '📷 Фото (необязательно)' : '📷 Фото нового места (обязательно)'; actBtn.textContent = 'Установить метку (+30 очков)'; }
             else actBox.classList.add('hidden');
             const admBox = document.getElementById('td-admin-box');
@@ -4223,7 +4297,7 @@
                 admBox.classList.remove('hidden');
                 const prev = tag.prevState || tagPrevMap[String(tag.id)];
                 document.getElementById('td-rollback-btn').classList.toggle('hidden', !prev);
-                document.getElementById('td-reset-free-btn').classList.toggle('hidden', tag.status === 'free');
+                document.getElementById('td-reset-free-btn').classList.toggle('hidden', (['free', 'going'].includes(tag.status)));
             } else admBox.classList.add('hidden');
             document.getElementById('tag-detail-modal').classList.remove('hidden'); safeCreateIcons();
         
@@ -4231,7 +4305,7 @@
             const pSel = document.getElementById('tag-partner-select');
             if (pWrap && pSel) {
                 const friends = getAcceptedFriends();
-                if (tag.status === 'free' && state.crew && friends.length) {
+                if ((['free', 'going'].includes(tag.status)) && state.crew && friends.length) {
                     pSel.value = '';
                     syncTagPartnerBtn();
                     pWrap.classList.remove('hidden');
@@ -4241,7 +4315,20 @@
                     pWrap.classList.add('hidden');
                 }
             }
-            try { const gb = document.getElementById('tag-going-btn'); const tg = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (gb) gb.classList.toggle('hidden', !(state.crew && tg && tg.status === 'free')); } catch (e) {}
+            try { const gb = document.getElementById('tag-going-btn'); const tg = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (gb) gb.classList.toggle('hidden', !(state.crew && tg && tg.status === 'free'));
+                if (tg && tg.status === 'going') {
+                    const b = document.getElementById('td-status-badge');
+                    if (b) {
+                        b.textContent = 'Едет к точке';
+                        b.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/25 text-purple-200 border border-purple-400/40';
+                    }
+                    const sub = document.getElementById('td-sub');
+                    if (sub && tg.holder) {
+                        sub.textContent = `Едет: ${tg.holder} • ${tg.vehicleClass || ''}`;
+                    }
+                    const ab = document.getElementById('tag-action-box');
+                    if (ab && state.crew) ab.classList.remove('hidden');
+                } } catch (e) {}
         }
         function closeTagDetailModal() { document.getElementById('tag-detail-modal').classList.add('hidden'); }
         function routeToSelectedTag() { const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (tag) { closeTagDetailModal(); openRouteTo(tag.lat, tag.lng, `Метка #${tag.number}`); } }
@@ -4250,10 +4337,19 @@
         async function onTagActionPhotoPicked(event) { const file = event.target.files?.[0]; if (!file) return; const prev = await compressImageToDataUrl(file, 600, 0.75); state.pendingTagPhotoFile = file; state.pendingTagPhotoPreview = prev; const pv = document.getElementById('tag-action-photo-preview'); pv.src = prev; pv.classList.remove('hidden'); }
 
         async function submitTagAction() {
+            try {
+                const _tagObj = state.tags.find(t => String(t.id) === String(state.selectedTagId));
+                const _partnerUids = getSelectedPartnerUids('tag');
+                if (_tagObj && _tagObj.status !== 'taken' && state.crew) {
+                    const _uids = [String(state.crew.uid), ..._partnerUids];
+                    applyTagPointsToCrews(50, _uids, 1);
+                    notifyTagTaken(_tagObj, state.crew.nick);
+                }
+            } catch (e) {}
             if (!state.crew) { openAuthModal('login'); return; }
             const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (!tag) return;
             const dz = document.getElementById('tag-photo-dropzone');
-            if (tag.status === 'free') {
+            if ((['free', 'going'].includes(tag.status))) {
                 if (!state.pendingTagPhotoFile) { dz.classList.add('animate-shake', 'border-red-400'); showToast('Прикрепите фото!', 'warning'); return; }
                 const uploadedUrl = await uploadImageToStorage(state.pendingTagPhotoFile, 'tags', 900);
                 setTagPrevSnapshot(tag, makeTagSnapshot(tag, `до взятия (${state.crew.nick})`));
@@ -4421,7 +4517,7 @@
             const friendsList = state.players.filter(p => acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             const othersList = state.players.filter(p => p.uid !== me && !acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             box.innerHTML = incomingHtml +
-                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Маршруты и фото</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
+                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Профиль</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
                 `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button><button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 text-white font-black">В друзья</button></div></div>`).join('')}</div>`;
             safeCreateIcons();
         }
