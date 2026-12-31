@@ -3496,13 +3496,13 @@
                 }
             } else if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(pos => {
-                    if (!state.builtRoute) return;
+                    if (!state.builtRoute || state.routeStartMode !== 'gps') return;
                     state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                     renderMyLocMarker();
                     state.builtRoute.start = { ...state.userCoords };
                     fetchAndApplyRoute();
                 }, () => {
-                    if (!state.builtRoute) return;
+                    if (!state.builtRoute || state.routeStartMode !== 'gps') return;
                     state.routeStartMode = 'center';
                     const [cLat, cLng] = map ? fromMapCoord(map.getView().getCenter()) : NN_CENTER;
                     state.builtRoute.start = { lat: cLat, lng: cLng };
@@ -3643,7 +3643,7 @@
         function startRecorderLoops() {
             stopRecorderLoops();
             trackRecTimer = setInterval(() => { if (state.recording.active && !state.recording.paused) updateRecorderUI(); }, 1000);
-            if (navigator.geolocation && gpsWatchId === null) {
+            if (state.recording.mode === 'gps' && navigator.geolocation && gpsWatchId === null) {
                 gpsWatchId = navigator.geolocation.watchPosition(pos => {
                     state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                     renderMyLocMarker();
@@ -3752,8 +3752,14 @@
         function toggleTrackPanelCollapse() { state.recording.collapsed = !state.recording.collapsed; persistActiveRecording(); updateRecorderUI(); }
         function toggleTrackRecMode() {
             state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps';
-            if (state.recording.mode === 'click' && typeof stopRecorderLoops === 'function') {
-                stopRecorderLoops();
+            if (state.recording.mode === 'click') {
+                if (typeof stopRecorderLoops === 'function') stopRecorderLoops();
+                state.recording.points = [];
+                state.recording.distanceKm = 0;
+                clickUndoHistory = [];
+                renderRecTrackOnMap();
+            } else if (state.recording.active && typeof startRecorderLoops === 'function') {
+                startRecorderLoops();
             }
             const undoBtn = document.getElementById('rec-undo-btn');
             if (undoBtn) undoBtn.classList.toggle('hidden', state.recording.mode !== 'click');
