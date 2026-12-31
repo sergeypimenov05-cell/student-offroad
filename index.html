@@ -722,7 +722,7 @@
             <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-2xl text-xs font-bold">
                 <button id="auth-tab-login" type="button" onclick="switchAuthTab('login')" class="py-2 rounded-xl transition">Вход</button>
                 <button id="auth-tab-register" type="button" onclick="switchAuthTab('register')" class="py-2 rounded-xl transition">Регистрация</button>
-                <button id="auth-tab-recover" type="button" onclick="switchAuthTab('recover')" class="py-2 rounded-xl transition">Сброс</button>
+                <button id="auth-tab-recover" type="button" onclick="switchAuthTab('recover')" class="py-2 rounded-xl transition">VK / Помощь</button>
             </div>
 
             <form id="auth-form-login" onsubmit="event.preventDefault(); submitLogin();" class="space-y-3 text-xs">
@@ -805,28 +805,13 @@
                 <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition active:scale-[0.98]">Создать аккаунт</button>
             </form>
 
-            <form id="auth-form-recover" onsubmit="event.preventDefault(); submitRecovery();" class="hidden space-y-2.5 text-xs">
-                <div>
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Email аккаунта</label>
-                    <div class="flex gap-1.5">
-                        <input id="rec-email" type="email" required placeholder="name@example.com" class="flex-1 glass-input rounded-xl px-3 py-2">
-                        <button type="button" onclick="loadRecoveryQuestion()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 font-bold text-emerald-200">Найти</button>
-                    </div>
+            <div id="auth-form-recover" class="hidden space-y-3 text-xs text-center py-2">
+                <div class="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-3">
+                    <div class="text-sm font-black text-white">Восстановление доступа</div>
+                    <p class="text-emerald-100/85 leading-relaxed">для сброса пароля писать в сообщения группы</p>
+                    <a href="https://vk.ru/studentsdiscussautogroup" target="_blank" rel="noopener" class="block w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition active:scale-[0.98]">Открыть группу VK ↗</a>
                 </div>
-                <div id="rec-question-box" class="hidden p-2.5 rounded-xl bg-black/30 border border-white/10 text-emerald-200"></div>
-                <div id="rec-answer-wrap">
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Ответ на контрольный вопрос</label>
-                    <input id="rec-answer" type="text" placeholder="Ваш ответ" class="w-full glass-input rounded-xl px-3 py-2">
-                </div>
-                <div>
-                    <label class="block text-emerald-200/80 font-semibold mb-1">Новый пароль</label>
-                    <div class="relative">
-                        <input id="rec-new-pass" type="password" required minlength="4" placeholder="Минимум 4 символа" class="w-full glass-input rounded-xl pl-3 pr-9 py-2">
-                        <button type="button" onclick="togglePasswordVisibility('rec-new-pass', this)" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-white/10 text-emerald-200/75 flex items-center justify-center"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                    </div>
-                </div>
-                <button type="submit" class="w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black transition">Сменить пароль</button>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -1101,6 +1086,26 @@
                 <button type="button" onclick="closeConfirmModal()" class="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 font-bold transition">Отмена</button>
                 <button id="confirm-ok-btn" type="button" class="flex-1 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white font-black transition">Подтвердить</button>
             </div>
+        </div>
+    </div>
+
+    
+    <div id="rename-track-modal" onclick="closeRenameTrackModal()" class="hidden fixed inset-0 z-[72] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel-strong rounded-3xl w-full max-w-sm p-5 anim-modal-in space-y-3 text-xs border border-emerald-400/20" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-black text-white">Переименовать маршрут</h3>
+                    <p class="text-[11px] text-emerald-200/70 mt-0.5">Введите новое название трека</p>
+                </div>
+                <button type="button" onclick="closeRenameTrackModal()" aria-label="Закрыть" class="w-8 h-8 rounded-xl hover:bg-white/10 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form onsubmit="event.preventDefault(); submitRenameTrackModal();" class="space-y-3">
+                <input id="rename-track-input" type="text" required placeholder="Название маршрута" class="w-full glass-input rounded-xl px-3.5 py-2.5 text-xs">
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="closeRenameTrackModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 font-bold transition">Отмена</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition active:scale-[0.98]">Сохранить</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1759,11 +1764,8 @@
         }
 
         function seedClickRecordingStart(lat, lng) {
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-            if (state.recording.active && state.recording.mode === 'click' && state.recording.points.length === 0) {
-                state.recording.points.push([lat, lng]);
-                persistActiveRecording();
-            }
+            // В режиме «Клик» не рисуем линию от позиции человека до первой точки
+            return;
         }
 
         function bindLongPressClickRecSeed() {
@@ -1827,20 +1829,51 @@
             document.getElementById('tc-photo-bar')?.classList.add('hidden');
         }
 
-        async function editTrackTitle(trackId) {
+        let pendingRenameTrackId = null;
+        function editTrackTitle(trackId) {
             const tr = state.tracks.find(t => String(t.id) === String(trackId));
             if (!tr || !state.crew) return;
             if (String(tr.uid) !== String(state.crew.uid) && !isAdminUser()) return;
-            const nextTitle = prompt('Новое название маршрута:', tr.title || '');
-            if (!nextTitle || !nextTitle.trim()) return;
-            tr.title = nextTitle.trim();
+            pendingRenameTrackId = String(trackId);
+            const inp = document.getElementById('rename-track-input');
+            const modal = document.getElementById('rename-track-modal');
+            if (inp) { inp.value = tr.title || ''; }
+            if (modal) { modal.classList.remove('hidden'); safeCreateIcons(); setTimeout(() => inp?.focus(), 40); }
+        }
+        function closeRenameTrackModal() {
+            pendingRenameTrackId = null;
+            document.getElementById('rename-track-modal')?.classList.add('hidden');
+        }
+        async function submitRenameTrackModal() {
+            const trackId = pendingRenameTrackId;
+            if (!trackId) return;
+            const tr = state.tracks.find(t => String(t.id) === String(trackId));
+            if (!tr || !state.crew) return;
+            if (String(tr.uid) !== String(state.crew.uid) && !isAdminUser()) return;
+            const inp = document.getElementById('rename-track-input');
+            const nextTitle = String(inp?.value || '').trim();
+            if (!nextTitle) return;
+            tr.title = nextTitle;
+            closeRenameTrackModal();
             saveLocalState();
             renderTracksList(); safeCreateIcons();
             if (state.trackChatModalId === String(trackId)) {
-                document.getElementById('tc-modal-title').textContent = tr.title;
+                const tEl = document.getElementById('tc-modal-title');
+                if (tEl) tEl.textContent = tr.title;
             }
             if (sbClient) await safeSupabaseWrite('tracks', { id: tr.id, title: tr.title }, 'update', 'id');
             showToast('Название маршрута обновлено', 'success');
+        }
+
+        async function deleteChatMessageAdmin(msgId) {
+            if (!isAdminUser()) return;
+            openConfirmModal('Удалить сообщение', 'Удалить это сообщение из чата?', async () => {
+                state.chat = (state.chat || []).filter(m => String(m.id) !== String(msgId));
+                saveLocalState();
+                renderChat(false);
+                if (sbClient) await safeSupabaseDelete('chat_messages', 'id', msgId);
+                showToast('Сообщение удалено', 'success');
+            });
         }
 
         async function adminDeletePlayer(uid, nick) {
@@ -1888,7 +1921,8 @@
             state.recording.distanceKm = dist;
             persistActiveRecording();
             if (typeof updateRecorderUI === 'function') updateRecorderUI();
-            if (typeof renderRecordingTrack === 'function') renderRecordingTrack();
+            if (typeof renderRecTrackOnMap === 'function') renderRecTrackOnMap();
+            else if (typeof recTrackSource !== 'undefined' && recTrackSource) recTrackSource.clear();
             if (map && pts.length) {
                 const last = pts[pts.length - 1];
                 try { map.getView().animate({ center: ol.proj.fromLonLat([last[1], last[0]]), duration: 220 }); } catch (e) {}
@@ -3693,6 +3727,9 @@
         function toggleTrackPanelCollapse() { state.recording.collapsed = !state.recording.collapsed; persistActiveRecording(); updateRecorderUI(); }
         function toggleTrackRecMode() {
             state.recording.mode = state.recording.mode === 'gps' ? 'click' : 'gps';
+            if (state.recording.mode === 'click' && typeof stopRecorderLoops === 'function') {
+                stopRecorderLoops();
+            }
             const undoBtn = document.getElementById('rec-undo-btn');
             if (undoBtn) undoBtn.classList.toggle('hidden', state.recording.mode !== 'click');
             persistActiveRecording();
@@ -3736,6 +3773,7 @@
         }
 
         function appendTrackPoint(lat, lng, force = false, accuracy = null) {
+            if (state.recording?.active && state.recording.mode === 'click' && !force) return;
             const nLat = parseCoord(lat), nLng = parseCoord(lng);
             if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return;
             const acc = Number(accuracy);
@@ -3757,8 +3795,10 @@
         function renderRecTrackOnMap() {
             if (!recTrackSource || !map) return;
             recTrackSource.clear();
-            if (state.recording.points.length >= 2) {
-                const coords = state.recording.points.map(p => toMapCoord(p[0], p[1]));
+            recTrackSource.changed();
+            const pts = Array.isArray(state.recording.points) ? state.recording.points : [];
+            if (pts.length >= 2) {
+                const coords = pts.map(p => toMapCoord(p[0], p[1]));
                 const line = new ol.Feature({ geometry: new ol.geom.LineString(coords) });
                 line.setStyle([new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#0f172a', width: 7 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#f43f5e', width: 4 }) })]);
                 recTrackSource.addFeature(line);
@@ -4269,7 +4309,7 @@
                             </div>
                             <div class="text-[11px] text-emerald-200/75 mt-1">Автор: <button type="button" onclick="openFriendProfileModal('${escapeJsAttr(tr.uid)}')" class="font-bold text-emerald-200 hover:underline">${escapeHtml(tr.author)}</button> • ${tr.distanceKm.toFixed(2)} км • ${fmtDuration(tr.durationSec)}</div>
                         </div>
-                        <button type="button" onclick="toggleFavoriteTrack('${escapeJsAttr(key)}')" aria-label="В избранное" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center shrink-0"><svg viewBox="0 0 24 24" fill="${isFav ? '#fbbf24' : 'none'}" stroke="${isFav ? '#fbbf24' : '#cbd5e1'}" stroke-width="2" class="w-5 h-5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button><button type="button" onclick="editTrackTitle('${escapeJsAttr(key)}')" aria-label="Переименовать маршрут" title="Переименовать маршрут" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-emerald-200 flex items-center justify-center shrink-0 transition active:scale-90"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="toggleFavoriteTrack('${escapeJsAttr(key)}')" aria-label="В избранное" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center shrink-0"><svg viewBox="0 0 24 24" fill="${isFav ? '#fbbf24' : 'none'}" stroke="${isFav ? '#fbbf24' : '#cbd5e1'}" stroke-width="2" class="w-5 h-5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>${(canEditTitle) ? `<button type=\"button\" onclick=\"editTrackTitle('${escapeJsAttr(key)}')\" aria-label=\"Переименовать маршрут\" title=\"Переименовать маршрут\" class=\"w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-emerald-200 flex items-center justify-center shrink-0 transition active:scale-90\"><i data-lucide=\"pencil\" class=\"w-4 h-4\"></i></button>` : ''}
                     </div>
                     <div class="relative h-[124px] rounded-2xl overflow-hidden border border-white/10 bg-[#04150e]">
                         ${prevMode === 'photo' && coverPhoto ? `<img src="${escapeHtml(coverPhoto)}" onclick="openImageModal('${escapeJsAttr(coverPhoto)}', '')" class="w-full h-full object-cover cursor-zoom-in">` : `<div onclick="showTrackOnMap('${escapeJsAttr(key)}', true)" class="w-full h-full cursor-pointer">${buildTrackPreviewSvg(tr)}</div>`}
@@ -4490,10 +4530,50 @@
 
         async function sendFriendRequest(toUid) {
             if (!state.crew) { openAuthModal('login'); return; }
-            const me = state.crew.uid, pk = [me, toUid].sort().join('::'); deletedFriendIds.delete(pk);
-            const req = { id: 'fr-' + Date.now(), fromUid: me, toUid, status: 'pending', createdAt: Date.now(), _localPending: Boolean(sbClient) };
-            state.friends.push(req); saveLocalState(); updateAllBadges(); renderFriendsTab();
-            if (sbClient) await safeSupabaseWrite(friendTableName, { id: req.id, from_uid: me, to_uid: toUid, status: 'pending' }, 'upsert', 'id');
+            const me = String(state.crew.uid || '');
+            const target = String(toUid || '');
+            if (!me || !target || me === target) return;
+            const pk = [me, target].sort().join('::');
+            deletedFriendIds.delete(pk);
+            const existing = (state.friends || []).find(f => [String(f.fromUid), String(f.toUid)].sort().join('::') === pk);
+            if (existing) {
+                if (existing.status === 'accepted') {
+                    showToast('Уже в друзьях', 'info');
+                    return;
+                }
+                if (String(existing.toUid) === me && existing.status === 'pending') {
+                    await respondFriendRequest(existing.id, true);
+                    return;
+                }
+                showToast('Заявка уже отправлена', 'info');
+                return;
+            }
+            const req = {
+                id: generateNumericId(),
+                fromUid: me,
+                toUid: target,
+                status: 'pending',
+                createdAt: Date.now(),
+                _localPending: Boolean(sbClient)
+            };
+            state.friends.push(req);
+            saveLocalState();
+            updateAllBadges();
+            renderFriendsTab();
+            showToast('Заявка в друзья отправлена', 'success');
+            if (sbClient) {
+                let res = await safeSupabaseWrite(friendTableName, { id: req.id, from_uid: me, to_uid: target, status: 'pending' }, 'upsert', 'id');
+                if (!res.ok && friendTableName === 'friendships') {
+                    friendTableName = 'friends';
+                    res = await safeSupabaseWrite(friendTableName, { id: req.id, from_uid: me, to_uid: target, status: 'pending' }, 'upsert', 'id');
+                }
+                if (!res.ok) {
+                    showToast('Заявка сохранена локально (ошибка сети/БД)', 'warning');
+                } else {
+                    req._localPending = false;
+                    saveLocalState();
+                }
+            }
         }
         async function respondFriendRequest(reqId, accept) {
             const req = state.friends.find(f => String(f.id) === String(reqId)); if (!req) return;
@@ -4538,10 +4618,11 @@
             const pByUid = new Map(state.players.map(p => [p.uid, p]));
             const incomingHtml = incoming.length ? `<div class="space-y-2"><div class="text-xs font-black uppercase text-purple-300 px-1">Входящие заявки (${incoming.length})</div>${incoming.map(r => { const p = pByUid.get(r.fromUid) || { uid: r.fromUid, nick: 'Участник' }; return `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="respondFriendRequest('${escapeJsAttr(r.id)}', true)" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Принять</button><button type="button" onclick="respondFriendRequest('${escapeJsAttr(r.id)}', false)" class="px-2.5 py-1.5 rounded-xl bg-white/10">✕</button></div></div>`; }).join('')}</div>` : '';
             const friendsList = state.players.filter(p => acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
+            const pendingOutUids = new Set(state.friends.filter(f => f.status === 'pending' && String(f.fromUid) === String(me)).map(f => String(f.toUid)));
             const othersList = state.players.filter(p => p.uid !== me && !acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             box.innerHTML = incomingHtml +
                 `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Профиль</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
-                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button><button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 text-white font-black">В друзья</button></div></div>`).join('')}</div>`;
+                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button>${pendingOutUids.has(String(p.uid)) ? `<span class="px-3 py-1.5 rounded-xl bg-white/10 text-purple-200 font-bold">приглашение отправлено</span>` : `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 hover:bg-purple-500 text-white font-black transition">В друзья</button>`}</div></div>`).join('')}</div>`;
             safeCreateIcons();
         }
 
