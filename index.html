@@ -1871,6 +1871,8 @@
                 state.chat = (state.chat || []).filter(m => String(m.id) !== String(msgId));
                 saveLocalState();
                 renderChat(false);
+                if (state.trackChatModalId && typeof renderTrackChatModal === 'function') renderTrackChatModal();
+                if (typeof renderTracksList === 'function') renderTracksList();
                 if (sbClient) await safeSupabaseDelete('chat_messages', 'id', msgId);
                 showToast('Сообщение удалено', 'success');
             });
@@ -2628,7 +2630,8 @@
                     });
                     const serverIds = new Set(serverTracks.map(t => String(t.id)));
                     const localDrafts = state.tracks.filter(t => !t.isPublished && !serverIds.has(String(t.id)));
-                    state.tracks = [...serverTracks, ...localDrafts].sort((a, b) => b.createdAt - a.createdAt);
+                    const olderCachedTracks = state.tracks.filter(t => t.isPublished && !serverIds.has(String(t.id)) && !String(t.id).startsWith('seed-'));
+                    state.tracks = [...serverTracks, ...localDrafts, ...olderCachedTracks].sort((a, b) => b.createdAt - a.createdAt);
                 }
                 if (!chatRes.error && Array.isArray(chatRes.data)) {
                     lastChatError = '';
@@ -3863,6 +3866,7 @@
                     saveLocalState();
                 }
             }
+            renderTracksList(); safeCreateIcons();
             showTrackOnMap(trackObj.id, true);
             showToast(isPublished ? 'Маршрут опубликован!' : 'Сохранено в «Не опубликованное» (вкладка «Мои»)', 'success');
         }
@@ -4292,6 +4296,7 @@
             if (!list.length) { box.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center text-xs text-emerald-200/70">Маршрутов пока нет.</div>`; return; }
             box.innerHTML = list.map(tr => {
                 const key = String(tr.id), isFav = state.favoriteTrackIds.includes(key), avgD = Number(tr.difficulty || 3), dm = DIFFICULTY_META[Math.round(avgD)] || DIFFICULTY_META[3];
+                const canEditTitle = Boolean(state.crew && (String(tr.uid) === String(state.crew.uid) || isAdminUser()));
                 const myVote = state.crew && tr.difficultyVotes ? Number(tr.difficultyVotes[state.crew.uid] || 0) : 0;
                 const slVal = myVote || Math.round(avgD), slMeta = DIFFICULTY_META[slVal] || DIFFICULTY_META[3], slPct = (slVal - 1) / 4 * 100;
                 const isOwner = state.crew && tr.uid === state.crew.uid;
@@ -4621,8 +4626,8 @@
             const pendingOutUids = new Set(state.friends.filter(f => f.status === 'pending' && String(f.fromUid) === String(me)).map(f => String(f.toUid)));
             const othersList = state.players.filter(p => p.uid !== me && !acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             box.innerHTML = incomingHtml +
-                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Профиль</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
-                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button>${pendingOutUids.has(String(p.uid)) ? `<span class="px-3 py-1.5 rounded-xl bg-white/10 text-purple-200 font-bold">приглашение отправлено</span>` : `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 hover:bg-purple-500 text-white font-black transition">В друзья</button>`}</div></div>`).join('')}</div>`;
+                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Профиль</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button>${isAdminUser() && String(p.uid) !== String(me) ? `<button type="button" onclick="adminDeletePlayer('${escapeJsAttr(p.uid)}', '${escapeJsAttr(p.nick)}')" title="Удалить аккаунт" class="px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/30 text-red-200 font-black transition">Удалить</button>` : ''}</div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
+                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button>${pendingOutUids.has(String(p.uid)) ? `<span class="px-3 py-1.5 rounded-xl bg-white/10 text-purple-200 font-bold">приглашение отправлено</span>` : `<button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 hover:bg-purple-500 text-white font-black transition">В друзья</button>`}${isAdminUser() && String(p.uid) !== String(me) ? `<button type="button" onclick="adminDeletePlayer('${escapeJsAttr(p.uid)}', '${escapeJsAttr(p.nick)}')" title="Удалить аккаунт" class="px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/30 text-red-200 font-black transition">Удалить</button>` : ''}</div></div>`).join('')}</div>`;
             safeCreateIcons();
         }
 
@@ -5056,7 +5061,8 @@
             box.innerHTML = msgs.map(m => {
                 const mine = state.crew && m.uid === state.crew.uid;
                 const quote = m.replyTo ? `<div class="mb-1 pl-2 border-l-2 border-emerald-400/70 text-[10px] text-emerald-200/80"><span class="font-bold">${escapeHtml(m.replyTo.author)}</span>: ${escapeHtml(m.replyTo.text || '')}</div>` : '';
-                return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'} text-xs"><div class="max-w-[85%] rounded-2xl px-3 py-2 border ${mine ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-50' : 'bg-black/30 border-white/10 text-emerald-100'}"><div class="flex items-center justify-between gap-3 text-[10px] text-emerald-300/75 mb-0.5"><span class="font-bold">${escapeHtml(m.author)}</span><span class="flex items-center gap-2">${escapeHtml(fmtChatTime(m))}<button type="button" onclick="setChatReply('${escapeJsAttr(m.id)}')" class="text-emerald-300 hover:underline font-bold">Ответить</button></span></div>${quote}${m.text ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>` : ''}${m.photo ? `<img src="${escapeHtml(m.photo)}" onclick="openImageModal('${escapeJsAttr(m.photo)}', '')" class="mt-1.5 max-h-52 rounded-xl object-cover cursor-zoom-in">` : ''}</div></div>`;
+                const adminDelBtn = isAdminUser() ? `<button type="button" onclick="deleteChatMessageAdmin('${escapeJsAttr(m.id)}')" title="Удалить сообщение" class="text-red-300 hover:text-red-200 font-bold">✕</button>` : '';
+                return `<div data-msg-id="${escapeJsAttr(m.id)}" oncontextmenu="if(isAdminUser()){event.preventDefault();deleteChatMessageAdmin('${escapeJsAttr(m.id)}');}" onpointerdown="if(isAdminUser()){const _id=this.dataset.msgId;this._lp=setTimeout(()=>deleteChatMessageAdmin(_id),550);}" onpointerup="clearTimeout(this._lp)" onpointercancel="clearTimeout(this._lp)" onpointerleave="clearTimeout(this._lp)" class="flex flex-col ${mine ? 'items-end' : 'items-start'} text-xs"><div class="max-w-[85%] rounded-2xl px-3 py-2 border ${mine ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-50' : 'bg-black/30 border-white/10 text-emerald-100'}"><div class="flex items-center justify-between gap-3 text-[10px] text-emerald-300/75 mb-0.5"><span class="font-bold">${escapeHtml(m.author)}</span><span class="flex items-center gap-2">${escapeHtml(fmtChatTime(m))}<button type="button" onclick="setChatReply('${escapeJsAttr(m.id)}')" class="text-emerald-300 hover:underline font-bold">Ответить</button>${adminDelBtn}</span></div>${quote}${m.text ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>` : ''}${m.photo ? `<img src="${escapeHtml(m.photo)}" onclick="openImageModal('${escapeJsAttr(m.photo)}', '')" class="mt-1.5 max-h-52 rounded-xl object-cover cursor-zoom-in">` : ''}</div></div>`;
             }).join('');
             if (scrollBottom) box.scrollTop = box.scrollHeight;
         }
