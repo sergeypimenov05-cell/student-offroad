@@ -450,9 +450,10 @@
 
                     <div id="rt-body" class="toolbar-collapsible mt-2">
                         <div class="space-y-2 pt-2 border-t border-white/10 text-[11px]">
-                            <div class="grid grid-cols-2 gap-1 bg-black/30 p-1 rounded-xl">
-                                <button id="rt-start-gps" type="button" onclick="setRouteStartMode('gps')" class="py-1.5 rounded-lg font-bold transition">Моя геопозиция</button>
-                                <button id="rt-start-center" type="button" onclick="setRouteStartMode('center')" class="py-1.5 rounded-lg font-bold transition">Центр карты</button>
+                            <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-xl">
+                                <button id="rt-start-gps" type="button" onclick="setRouteStartMode('gps')" class="py-1.5 rounded-lg font-bold transition">GPS</button>
+                                <button id="rt-start-center" type="button" onclick="setRouteStartMode('center')" class="py-1.5 rounded-lg font-bold transition">Центр</button>
+                                <button id="rt-start-click" type="button" onclick="setRouteStartMode('click')" class="py-1.5 rounded-lg font-bold transition">Клик</button>
                             </div>
                             <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-xl">
                                 <button id="rt-mode-driving" type="button" onclick="setRouteMode('driving')" class="py-1.5 rounded-lg font-bold transition">Дороги</button>
@@ -3224,6 +3225,7 @@
                 closeMapContextMenu();
                 const [lat, lng] = fromMapCoord(evt.coordinate);
                 if (state.wpPickMode) { state.wpPickMode = false; document.getElementById('wp-pick-banner').classList.add('hidden'); openWaypointModal([lat, lng], state.wpTargetTrackId); return; }
+                if (state.routeClickPicking && state.builtRoute) { state.routeClickPicking = false; state.routeStartMode = 'click'; state.builtRoute.start = { lat, lng }; showMapRipple(evt.coordinate, '#10b981'); updateRouteToolbarUI(); fetchAndApplyRoute(); return; }
                 if (state.recording.active && state.recording.mode === 'click' && !state.recording.paused) { appendTrackPoint(lat, lng, true); showMapRipple(evt.coordinate, '#38bdf8'); return; }
                 const feat = findClickableFeature(evt.pixel);
                 if (!feat) { closeMapPopup(); return; }
@@ -3527,6 +3529,26 @@
         function setRouteStartMode(mode) {
             if (!state.builtRoute) return;
             state.routeStartMode = mode;
+            if (mode === 'click') {
+                state.routeClickPicking = true;
+                state.builtRoute.start = null;
+                state.builtRoute.alts = [];
+                routeSource?.clear();
+                routePinsSource?.clear();
+                if (state.builtRoute.dest) {
+                    const pf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(state.builtRoute.dest.lat, state.builtRoute.dest.lng)), kind: 'routePin' });
+                    pf.setStyle([
+                        new ol.style.Style({ image: new ol.style.Circle({ radius: 22, fill: new ol.style.Fill({ color: 'rgba(239,68,68,0.22)' }), stroke: new ol.style.Stroke({ color: '#fca5a5', width: 2.5 }) }) }),
+                        new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl('Б', '#ef4444'), width: 34, height: 34, anchor: [0.5, 0.5] }) })
+                    ]);
+                    routePinsSource?.addFeature(pf);
+                }
+                const sumEl = document.getElementById('rt-summary');
+                if (sumEl) sumEl.textContent = 'Нажмите на карте, чтобы задать точку старта (А)';
+                updateRouteToolbarUI();
+                return;
+            }
+            state.routeClickPicking = false;
             if (mode === 'center' && map) {
                 const [lat, lng] = fromMapCoord(map.getView().getCenter());
                 state.builtRoute.start = { lat, lng };
@@ -3541,7 +3563,7 @@
 
         function updateRouteToolbarUI() {
             const setCls = (id, on) => { const el = document.getElementById(id); if (el) el.className = on ? 'py-1.5 rounded-lg font-black bg-emerald-500/30 border border-emerald-400/45 text-emerald-100 transition' : 'py-1.5 rounded-lg font-bold text-emerald-200/70 hover:text-white transition'; };
-            setCls('rt-start-gps', state.routeStartMode === 'gps'); setCls('rt-start-center', state.routeStartMode === 'center');
+            setCls('rt-start-gps', state.routeStartMode === 'gps'); setCls('rt-start-center', state.routeStartMode === 'center'); setCls('rt-start-click', state.routeStartMode === 'click');
             setCls('rt-mode-driving', state.routeMode === 'driving'); setCls('rt-mode-foot', state.routeMode === 'foot'); setCls('rt-mode-direct', state.routeMode === 'direct');
             document.getElementById('rt-body').classList.toggle('collapsed', state.routeToolbarCollapsed);
         }
@@ -3596,8 +3618,8 @@
             lineFeat.setStyle([new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#0f172a', width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#10b981', width: 4.5 }) })]);
             routeSource.addFeature(lineFeat);
             addDirectionArrows(routeSource, mapCoords, '#6ee7b7');
-            const mkPin = ([lat, lng], lbl, col) => { const pf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(lat, lng)), kind: 'routePin' }); pf.setStyle(new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl(lbl, col), width: 32, height: 32, anchor: [0.5, 0.5] }) })); routePinsSource.addFeature(pf); };
-            mkPin([r.start.lat, r.start.lng], 'А', '#10b981'); mkPin([r.dest.lat, r.dest.lng], 'Б', '#ef4444');
+            const mkPin = ([lat, lng], lbl, col, ringCol) => { const pf = new ol.Feature({ geometry: new ol.geom.Point(toMapCoord(lat, lng)), kind: 'routePin' }); pf.setStyle([new ol.style.Style({ image: new ol.style.Circle({ radius: 22, fill: new ol.style.Fill({ color: ringCol }), stroke: new ol.style.Stroke({ color: '#ffffff', width: 2.5 }) }) }), new ol.style.Style({ image: new ol.style.Icon({ src: getCirclePinUrl(lbl, col), width: 36, height: 36, anchor: [0.5, 0.5] }) })]); routePinsSource.addFeature(pf); };
+            mkPin([r.start.lat, r.start.lng], 'А', '#10b981', 'rgba(16,185,129,0.28)'); mkPin([r.dest.lat, r.dest.lng], 'Б', '#ef4444', 'rgba(239,68,68,0.28)');
             if (mapCoords.length >= 2) {
                 setTimeout(() => {
                     if (!map) return;
@@ -3607,7 +3629,7 @@
             }
         }
 
-        function clearBuiltRoute() { state.builtRoute = null; routeFetchSeq++; routeSource?.clear(); routePinsSource?.clear(); document.getElementById('route-toolbar')?.classList.add('hidden'); }
+        function clearBuiltRoute() { state.builtRoute = null; state.routeClickPicking = false; routeFetchSeq++; routeSource?.clear(); routePinsSource?.clear(); document.getElementById('route-toolbar')?.classList.add('hidden'); }
         function openExternalNav(app) { const r = state.builtRoute; if (!r?.dest) return; const { lat, lng } = r.dest; const url = app === 'yandex' ? `https://yandex.ru/maps/?rtext=~${lat},${lng}&rtt=auto` : (app === '2gis' ? `https://2gis.ru/directions/points/|${lng}%2C${lat}` : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`); window.open(url, '_blank', 'noopener'); }
         function exportBuiltRouteToGpx() { const r = state.builtRoute; if (!r?.alts[r.selectedAlt]) return; downloadTextFile('route.gpx', `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1"><trk><name>${escapeHtml(r.title)}</name><trkseg>${r.alts[r.selectedAlt].coords.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('')}</trkseg></trk></gpx>`); }
 
