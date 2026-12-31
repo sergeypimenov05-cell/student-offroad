@@ -1692,6 +1692,83 @@
             sendPhoneNotification('Student Offroad — Метка в пути', txt);
         }
 
+        function notifyTagTaken(tag, nick) {
+            if (!tag) return;
+            const text = `🔵 ${nick || 'Экипаж'} взял метку #${tag.number}`;
+            showToast(text, 'info');
+            sendPhoneNotification('Student Offroad — Метка взята', text);
+        }
+
+        function splitTagPoints(totalPoints, uids) {
+            const unique = Array.from(new Set((uids || []).filter(Boolean).map(String)));
+            if (!unique.length) return [];
+            const base = Math.floor(totalPoints / unique.length);
+            const rem = totalPoints % unique.length;
+            return unique.map((uid, idx) => ({ uid, pts: base + (idx < rem ? 1 : 0) }));
+        }
+
+        function applyTagPointsToCrews(totalPoints, uids, tagTakenInc = 1) {
+            const shares = splitTagPoints(totalPoints, uids);
+            if (!shares.length) return;
+            for (const sh of shares) {
+                const pl = (state.players || []).find(p => String(p.uid) === String(sh.uid));
+                if (pl) {
+                    pl.points = (Number(pl.points) || 0) + sh.pts;
+                    pl.tagsTaken = (Number(pl.tagsTaken) || 0) + tagTakenInc;
+                }
+                if (state.crew && String(state.crew.uid) === String(sh.uid)) {
+                    state.crew.points = (Number(state.crew.points) || 0) + sh.pts;
+                    state.crew.tagsTaken = (Number(state.crew.tagsTaken) || 0) + tagTakenInc;
+                    lastCrewDirtyUntil = Date.now() + 15000;
+                }
+            }
+            saveLocalState();
+            if (sbClient) {
+                for (const sh of shares) {
+                    const pl = (state.players || []).find(p => String(p.uid) === String(sh.uid));
+                    if (pl) {
+                        safeSupabaseWrite('players', {
+                            uid: pl.uid,
+                            points: Number(pl.points) || 0,
+                            tags_taken: Number(pl.tagsTaken) || 0
+                        }, 'upsert', 'uid');
+                    }
+                }
+            }
+        }
+
+        function seedClickRecordingStart(lat, lng) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            if (state.recording.active && state.recording.mode === 'click' && state.recording.points.length === 0) {
+                state.recording.points.push([lat, lng]);
+                persistActiveRecording();
+            }
+        }
+
+        function bindLongPressClickRecSeed() {
+            if (window._soClickRecSeedBound) return;
+            window._soClickRecSeedBound = true;
+            document.addEventListener('pointerdown', (ev) => {
+                if (!state.recording?.active || state.recording.mode !== 'click') return;
+                if (state.recording.points && state.recording.points.length > 0) return;
+                const mapEl = document.getElementById('map');
+                if (!mapEl || !mapEl.contains(ev.target)) return;
+                if (!map || typeof map.getEventCoordinate !== 'function' || typeof ol === 'undefined') return;
+                const timer = setTimeout(() => {
+                    try {
+                        const coord = map.getEventCoordinate(ev);
+                        if (!coord) return;
+                        const lonLat = ol.proj.toLonLat(coord);
+                        seedClickRecordingStart(lonLat[1], lonLat[0]);
+                        if (typeof renderRecordingTrack === 'function') renderRecordingTrack();
+                    } catch (e) {}
+                }, 550);
+                const clear = () => clearTimeout(timer);
+                ev.target.addEventListener('pointerup', clear, { once: true });
+                ev.target.addEventListener('pointercancel', clear, { once: true });
+            }, { capture: true, passive: true });
+        }
+
         function renderContactsSectionHtml() {
             return `
                 <div class="glass-panel rounded-3xl p-4 space-y-3 text-xs">
@@ -1768,92 +1845,6 @@
                 if (grid) grid.innerHTML = (rulesExtraPhotos || []).map(u => `<img src="${escapeHtml(u)}" alt="Правила" onclick="openImageModal(this.src, 'Правила')" class="w-full h-24 object-cover rounded-xl border border-white/15 cursor-zoom-in">`).join('');
                 showToast('Фото добавлено в правила', 'success');
             });
-        }
-
-
-        function splitTagPoints(totalPoints, uids) {
-            const unique = Array.from(new Set((uids || []).filter(Boolean).map(String)));
-            if (!unique.length) return [];
-            const base = Math.floor(totalPoints / unique.length);
-            const rem = totalPoints % unique.length;
-            return unique.map((uid, idx) => ({ uid, pts: base + (idx < rem ? 1 : 0) }));
-        }
-
-        function applyTagPointsToCrews(totalPoints, uids, tagTakenInc = 1) {
-            const shares = splitTagPoints(totalPoints, uids);
-            if (!shares.length) return;
-            for (const sh of shares) {
-                const pl = (state.players || []).find(p => String(p.uid) === String(sh.uid));
-                if (pl) {
-                    pl.points = (Number(pl.points) || 0) + sh.pts;
-                    pl.tagsTaken = (Number(pl.tagsTaken) || 0) + tagTakenInc;
-                }
-                if (state.crew && String(state.crew.uid) === String(sh.uid)) {
-                    state.crew.points = (Number(state.crew.points) || 0) + sh.pts;
-                    state.crew.tagsTaken = (Number(state.crew.tagsTaken) || 0) + tagTakenInc;
-                    lastCrewDirtyUntil = Date.now() + 15000;
-                }
-            }
-            saveLocalState();
-            if (sbClient) {
-                for (const sh of shares) {
-                    const pl = (state.players || []).find(p => String(p.uid) === String(sh.uid));
-                    if (pl) {
-                        safeSupabaseWrite('players', {
-                            uid: pl.uid,
-                            points: Number(pl.points) || 0,
-                            tags_taken: Number(pl.tagsTaken) || 0
-                        }, 'upsert', 'uid');
-                    }
-                }
-            }
-        }
-
-        function bindLongPressClickRecSeed() {
-            if (window._soClickRecSeedBound) return;
-            window._soClickRecSeedBound = true;
-            document.addEventListener('pointerdown', (ev) => {
-                if (!state.recording?.active || state.recording.mode !== 'click') return;
-                if (state.recording.points && state.recording.points.length > 0) return;
-                const mapEl = document.getElementById('map');
-                if (!mapEl || !mapEl.contains(ev.target)) return;
-                if (!map || typeof map.getEventCoordinate !== 'function' || typeof ol === 'undefined') return;
-                const timer = setTimeout(() => {
-                    try {
-                        const coord = map.getEventCoordinate(ev);
-                        if (!coord) return;
-                        const lonLat = ol.proj.toLonLat(coord);
-                        seedClickRecordingStart(lonLat[1], lonLat[0]);
-                        if (typeof renderRecordingTrack === 'function') renderRecordingTrack();
-                    } catch (e) {}
-                }, 550);
-                const clear = () => clearTimeout(timer);
-                ev.target.addEventListener('pointerup', clear, { once: true });
-                ev.target.addEventListener('pointercancel', clear, { once: true });
-            }, { capture: true, passive: true });
-        }
-
-        function protectCrewProfileDirty(ms = 15000) {
-            lastCrewDirtyUntil = Math.max(lastCrewDirtyUntil || 0, Date.now() + ms);
-            if (state.crew) {
-                upsertLocalCrewInPlayers();
-                saveLocalState();
-            }
-        }
-
-        function seedClickRecordingStart(lat, lng) {
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-            if (state.recording.active && state.recording.mode === 'click' && state.recording.points.length === 0) {
-                state.recording.points.push([lat, lng]);
-                persistActiveRecording();
-            }
-        }
-
-        function notifyTagTaken(tag, nick) {
-            if (!tag) return;
-            const text = `🔵 ${nick || 'Экипаж'} взял метку #${tag.number}`;
-            showToast(text, 'info');
-            sendPhoneNotification('Student Offroad — Метка взята', text);
         }
 
         function getAcceptedFriends() {
@@ -2485,7 +2476,7 @@
 
                 if (!tagsRes.error && Array.isArray(tagsRes.data)) {
                     const onlySeeds = state.tags.length > 0 && state.tags.every(t => String(t.id).startsWith('seed-'));
-                    if (tagsRes.data.length > 0 || !onlySeeds) state.tags = tagsRes.data.map(normalizeTag); expireStaleGoingTags();
+                    if (tagsRes.data.length > 0 || !onlySeeds) state.tags = tagsRes.data.map(normalizeTag);
                 }
                 if (!sosRes.error && Array.isArray(sosRes.data)) { state.sos = sosRes.data.map(normalizeSos); pruneOldSos(); }
                 if (!tracksRes.error && Array.isArray(tracksRes.data)) {
@@ -2525,14 +2516,7 @@
                             }
                             if (state.chatPushEnabled) {
                                 playNotifyChime();
-                                const preview = (latest.text || '📷 Фото').slice(0, 64);
-                                const chLabel = String(latest.channel || '').startsWith('track:') ? 'Чат маршрута' : (latest.channel === 'admin' ? 'Чат с админом' : 'Чат клуба');
-                                if (state.activeTab !== 'chat') showToast(`💬 ${latest.author || 'Новое сообщение'}: ${preview.slice(0, 48)}`, 'info');
-                                const notifKey = String(latest.id ?? '');
-                                if (notifKey && window._soLastNotifiedChatId !== notifKey) {
-                                    window._soLastNotifiedChatId = notifKey;
-                                    sendPhoneNotification(`Student Offroad • ${chLabel}`, `${latest.author || 'Экипаж'}: ${preview}`);
-                                }
+                                if (state.activeTab !== 'chat') showToast(`💬 ${latest.author || 'Новое сообщение'}: ${(latest.text || '📷 Фото').slice(0, 48)}`, 'info');
                             }
                         }
                     }
@@ -3113,7 +3097,7 @@
                 if (kind === 'tag') {
                     const tag = state.tags.find(t => String(t.id) === String(feat.get('tagId')));
                     if (!tag) return;
-                    showMapRipple(coord, tag.status === 'free' ? '#10b981' : (tag.status === 'going' ? '#a855f7' : (tag.status === 'taken' ? '#0ea5e9' : '#f59e0b')));
+                    showMapRipple(coord, tag.status === 'free' ? '#10b981' : (tag.status === 'taken' ? '#0ea5e9' : '#f59e0b'));
                     closeMapPopup();
                     setTimeout(() => openTagDetailModal(tag.id), 110);
                 } else if (kind === 'sos') {
@@ -4033,7 +4017,7 @@
             const key = state.trackChatModalId, inp = document.getElementById('tc-text-input'), text = (inp?.value || '').trim();
             if (!key || !text) return;
             inp.value = '';
-            const msg = { id: 'cm-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: pendingTrackChatPhoto || '', channel: `track:${key}`, createdAt: Date.now(), _localPending: Boolean(sbClient) }; clearTrackChatPhoto();
+            const msg = { id: 'cm-' + Date.now(), uid: state.crew.uid, author: state.crew.nick, text, photo: '', channel: `track:${key}`, createdAt: Date.now(), _localPending: Boolean(sbClient) };
             state.chat.push(msg); saveLocalState(); renderTrackChatModalMessages(); if (state.activeTab === 'tracks') renderTracksList();
             if (sbClient) { await persistChatMsgToSupabase(msg); saveLocalState(); }
         }
@@ -4423,7 +4407,7 @@
             const friendsList = state.players.filter(p => acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             const othersList = state.players.filter(p => p.uid !== me && !acc.has(p.uid) && (!q || `${p.nick} ${p.vehicleClass}`.toLowerCase().includes(q)));
             box.innerHTML = incomingHtml +
-                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Профиль</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
+                `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-300 px-1">Мои друзья (${friendsList.length})</div>${friendsList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p)}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • фото: ${p.carPhotos?.length || 0}</div></div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-purple-500/20 text-purple-100 font-bold">Маршруты и фото</button><button type="button" onclick="removeFriend('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-200 font-bold">✕</button></div></div>`).join('') || '<div class="glass-panel rounded-2xl p-4 text-center text-xs text-emerald-200/65">Пока нет друзей.</div>'}</div>` +
                 `<div class="space-y-2"><div class="text-xs font-black uppercase text-emerald-200/75 px-1">Участники (${othersList.length})</div>${othersList.map(p => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2.5 min-w-0">${getAvatarHtml(p, 'w-10 h-10')}<div class="font-black text-white truncate">${escapeHtml(p.nick)}</div></div><div class="flex gap-1.5"><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button><button type="button" onclick="sendFriendRequest('${escapeJsAttr(p.uid)}')" class="px-3 py-1.5 rounded-xl bg-purple-500/80 text-white font-black">В друзья</button></div></div>`).join('')}</div>`;
             safeCreateIcons();
         }
@@ -4713,7 +4697,6 @@
         }
 
         async function sendChatMessage() {
-            requestPhonePushPermission();
             if (!state.crew) { openAuthModal('login'); return; }
             const inp = document.getElementById('chat-text-input'), text = (inp.value || '').trim();
             if (!text && !state.pendingChatPhotoFile) return;
@@ -4791,16 +4774,7 @@
             if (cm) { cm.textContent = chatN; cm.classList.toggle('hidden', chatN <= 0); }
         }
 
-        function openRulesModal() {
-            const isAdm = isAdminUser();
-            const box = document.getElementById('rules-admin-photo-box');
-            if (box) {
-                box.classList.remove('hidden');
-                const lbl = box.querySelector('label');
-                if (lbl) lbl.classList.toggle('hidden', !isAdm);
-            }
-            const grid = document.getElementById('rules-extra-photos');
-            if (grid) grid.innerHTML = (rulesExtraPhotos || []).map(u => `<img src="${escapeHtml(u)}" alt="Правила" onclick="openImageModal(this.src, 'Правила')" class="w-full h-24 object-cover rounded-xl border border-white/15 cursor-zoom-in">`).join(''); document.getElementById('rules-modal').classList.remove('hidden'); }
+        function openRulesModal() { document.getElementById('rules-modal').classList.remove('hidden'); }
         function closeRulesModal() { document.getElementById('rules-modal').classList.add('hidden'); }
 
         document.addEventListener('click', e => {
@@ -4830,7 +4804,7 @@
                 if (!state.recording.paused) startRecorderLoops();
             }
             if (initSupabase()) {
-                startSyncLoop(); setInterval(expireStaleGoingTags, 60000);
+                startSyncLoop();
                 await fetchAllData();
             }
         }
@@ -5183,7 +5157,6 @@
             await NativeBridge.init();
         };
 
-        bindLongPressClickRecSeed();
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
         else initApp();
     </script>
