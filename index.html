@@ -1028,6 +1028,12 @@
                 <p>• <strong>Категории:</strong> <strong>Авто</strong> (Стандарт, Стандарт +, Подготовленный, Абсолютный), <strong>Мотоцикл</strong> и <strong>Квадроцикл</strong>.</p>
                 <p>• <strong>Администратор</strong> может ставить и редактировать точки без фото, а также откатывать предыдущие версии меток.</p>
             </div>
+            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 space-y-1.5 text-[11px] text-emerald-100/90">
+                <div class="font-black text-white uppercase tracking-wide">Бронь и совместное взятие</div>
+                <p>• Нажмите <strong>«Еду брать метку»</strong>, чтобы забронировать точку на <strong>5 часов</strong> — флажок станет фиолетовым. Если за 5 часов точку не взяли, он снова станет обычным.</p>
+                <p>• При взятии метки можно отметить одного или нескольких друзей — очки за точку распределяются <strong>поровну</strong> между участниками.</p>
+                <p>• В режиме записи <strong>«Клик»</strong> старт маршрута ставится длительным нажатием на карту.</p>
+            </div>
             <div id="rules-admin-photo-box" class="hidden p-2.5 rounded-2xl bg-amber-500/10 border border-amber-400/30 space-y-2">
                 <label class="block text-center py-2 rounded-xl bg-amber-400/90 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">
                     + Добавить фото в правила
@@ -1039,6 +1045,7 @@
                 <div class="font-black text-white text-[11px] uppercase tracking-wide">Обозначения на карте</div>
                 <div class="grid grid-cols-2 gap-2 text-[11px]">
                     <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-emerald-500 border-2 border-slate-900 inline-block"></span>Свободна</div>
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-purple-500 border-2 border-slate-900 inline-block"></span>Едут брать (5 ч)</div>
                     <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-sky-500 border-2 border-slate-900 inline-block"></span>На руках</div>
                     <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-amber-500 border-2 border-slate-900 inline-block"></span>На проверке</div>
                     <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-slate-900 inline-block"></span>Сигнал SOS</div>
@@ -2432,6 +2439,12 @@
             if (res.ok) { (track.waypoints || []).forEach(w => { w._localPending = false; }); saveLocalState(); return true; }
             if (!silent && res.error) showToast('Ошибка сохранения заметок трека: ' + res.error.message, 'warning');
             return false;
+        }
+
+        function protectCrewProfileDirty(ms = 15000) {
+            lastCrewDirtyUntil = Date.now() + ms;
+            upsertLocalCrewInPlayers();
+            saveLocalState();
         }
 
         async function syncPlayerToSupabase() {
@@ -4228,6 +4241,7 @@
                     pWrap.classList.add('hidden');
                 }
             }
+            try { const gb = document.getElementById('tag-going-btn'); const tg = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (gb) gb.classList.toggle('hidden', !(state.crew && tg && tg.status === 'free')); } catch (e) {}
         }
         function closeTagDetailModal() { document.getElementById('tag-detail-modal').classList.add('hidden'); }
         function routeToSelectedTag() { const tag = state.tags.find(t => String(t.id) === String(state.selectedTagId)); if (tag) { closeTagDetailModal(); openRouteTo(tag.lat, tag.lng, `Метка #${tag.number}`); } }
@@ -4469,26 +4483,108 @@
             box.innerHTML = list.length ? list.map((p, i) => `<div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2.5 text-xs"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 text-center font-black">${i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : i + 1))}</div>${getAvatarHtml(p, 'w-10 h-10')}<div class="min-w-0"><div class="font-black text-white truncate">${escapeHtml(p.nick)}</div><div class="text-[10px] text-emerald-200/70">${escapeHtml(p.vehicleClass)} • меток: ${p.tagsTaken || 0}</div></div></div><div class="flex items-center gap-2 shrink-0"><div class="text-right"><div class="text-sm font-black text-amber-300">${p.points || 0}</div><div class="text-[9px]">очков</div></div><button type="button" onclick="openFriendProfileModal('${escapeJsAttr(p.uid)}')" class="px-2.5 py-1.5 rounded-xl bg-white/10 font-bold">Профиль</button></div></div>`).join('') : `<div class="glass-panel rounded-3xl p-8 text-center text-xs text-emerald-200/70">${lastPlayersError ? escapeHtml(lastPlayersError) : 'Пока нет участников'}</div>`;
         }
 
-        /* =========================================================================
-         * 17. ПРОФИЛЬ, КАЛЬКУЛЯТОР И ОФЛАЙН
+                /* =========================================================================
+         * 17. ПРОФИЛЬ, КАЛЬКУЛЯТОР, КОНТАКТЫ И ОФЛАЙН
          * ========================================================================= */
         function toggleProfileSection(key) {
-            state.profileFold[key] = !state.profileFold[key]; saveLocalState();
-            const body = document.getElementById('pf-body-' + key), chev = document.getElementById('pf-chev-' + key);
+            state.profileFold[key] = !state.profileFold[key];
+            saveLocalState();
+            const body = document.getElementById('pf-body-' + key);
+            const chev = document.getElementById('pf-chev-' + key);
             if (body) body.classList.toggle('collapsed', Boolean(state.profileFold[key]));
             if (chev) chev.style.transform = state.profileFold[key] ? '' : 'rotate(180deg)';
         }
 
         function pfSection(key, title, summary, innerHtml) {
             const folded = Boolean(state.profileFold[key]);
-            return `<div class="glass-panel rounded-3xl overflow-hidden text-xs"><button type="button" onclick="toggleProfileSection('${key}')" class="w-full p-4 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition"><div class="min-w-0"><div class="text-sm font-black text-white">${title}</div>${summary ? `<div class="text-[10px] text-emerald-200/70 truncate mt-0.5">${summary}</div>` : ''}</div><i id="pf-chev-${key}" data-lucide="chevron-down" class="w-4 h-4 text-emerald-300 transition-transform duration-200 shrink-0" style="${folded ? '' : 'transform:rotate(180deg)'}"></i></button><div id="pf-body-${key}" class="toolbar-collapsible ${folded ? 'collapsed' : ''}"><div class="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">${innerHtml}</div></div></div>`;
+            return `<div class="glass-panel rounded-3xl overflow-hidden text-xs">
+                <button type="button" onclick="toggleProfileSection('${key}')" class="w-full p-4 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition">
+                    <div class="min-w-0">
+                        <div class="text-sm font-black text-white">${title}</div>
+                        ${summary ? `<div class="text-[10px] text-emerald-200/70 truncate mt-0.5">${summary}</div>` : ''}
+                    </div>
+                    <i id="pf-chev-${key}" data-lucide="chevron-down" class="w-4 h-4 text-emerald-300 transition-transform duration-200 shrink-0" style="${folded ? '' : 'transform:rotate(180deg)'}"></i>
+                </button>
+                <div id="pf-body-${key}" class="toolbar-collapsible ${folded ? 'collapsed' : ''}">
+                    <div class="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">${innerHtml}</div>
+                </div>
+            </div>`;
+        }
+
+        const CALC_PICKER_OPTIONS = {
+            tires: [
+                { value: '0', label: 'До 30" (+0)' },
+                { value: '1', label: '31" (+1)' },
+                { value: '2', label: '32" (+2)' },
+                { value: '3', label: '33" (+4)' },
+                { value: '4', label: '34–35" (+6)' },
+                { value: '5', label: '36–37" (+9)' },
+                { value: '6', label: '38"+ (+12)' }
+            ],
+            tread: [
+                { value: '0', label: 'A/T (+0)' },
+                { value: '1', label: 'M/T (+2)' },
+                { value: '2', label: 'X/T (+4)' }
+            ],
+            winch: [
+                { value: '0', label: 'Нет (+0)' },
+                { value: '1', label: 'Есть (+3)' }
+            ],
+            lift: [
+                { value: '0', label: 'Нет (+0)' },
+                { value: '1', label: 'До +5 см (+1)' },
+                { value: '2', label: 'От +5 см (+3)' }
+            ]
+        };
+
+        function getCalcPickerLabel(key, val) {
+            const list = CALC_PICKER_OPTIONS[key] || [];
+            const found = list.find(o => String(o.value) === String(val));
+            return found ? found.label : (list[0]?.label || '');
+        }
+
+        function openCalcOptionPicker(key, title) {
+            const list = CALC_PICKER_OPTIONS[key] || [];
+            const hidden = document.getElementById('calc-' + key);
+            const curVal = String(hidden?.value ?? '0');
+            const modal = document.getElementById('partner-picker-modal');
+            const titleEl = document.getElementById('partner-picker-title');
+            const subEl = document.getElementById('partner-picker-sub');
+            const listEl = document.getElementById('partner-picker-list');
+            if (!modal || !listEl) return;
+            if (titleEl) titleEl.textContent = title || 'Выбор параметра';
+            if (subEl) subEl.textContent = 'Единый выбор для калькулятора класса';
+            listEl.innerHTML = list.map(opt => {
+                const active = String(opt.value) === curVal;
+                return `<button type="button" onclick="selectCalcOption('${key}', '${escapeJsAttr(opt.value)}')" class="w-full px-3.5 py-2.5 rounded-2xl border text-left font-bold flex items-center justify-between gap-2 transition ${active ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100' : 'bg-white/5 hover:bg-white/10 border-white/10 text-emerald-50'}">
+                    <span>${escapeHtml(opt.label)}</span>
+                    <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${active ? 'border-emerald-400' : 'border-white/30'}">${active ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>' : ''}</span>
+                </button>`;
+            }).join('');
+            modal.classList.remove('hidden');
+        }
+
+        function selectCalcOption(key, val) {
+            const hidden = document.getElementById('calc-' + key);
+            const lbl = document.getElementById('calc-' + key + '-label');
+            if (hidden) hidden.value = String(val);
+            if (lbl) lbl.textContent = getCalcPickerLabel(key, val);
+            closePartnerPicker();
+            updateCarClassCalc();
         }
 
         function switchCalcGroup(grp) { state.calcGroup = grp; renderProfileTab(); }
+
         function onCalcLockChanged(kind) {
-            const c = document.getElementById('calc-lock-center'), f = document.getElementById('calc-lock-front'), r = document.getElementById('calc-lock-rear');
-            if (kind === 'center' && c?.checked) { if (f) f.checked = false; if (r) r.checked = false; }
-            else if ((f?.checked || r?.checked) && c) c.checked = false;
+            const c = document.getElementById('calc-lock-center');
+            const f = document.getElementById('calc-lock-front');
+            const r = document.getElementById('calc-lock-rear');
+            if (kind === 'center' && c?.checked) {
+                if (f) f.checked = false;
+                if (r) r.checked = false;
+            } else if ((f?.checked || r?.checked) && c) {
+                c.checked = false;
+            }
             updateCarClassCalc();
         }
 
@@ -4496,15 +4592,23 @@
             const cg = state.calcGroup || 'auto';
             if (cg === 'moto') return { cls: 'Мотоцикл', score: 0, specs: null };
             if (cg === 'quad') return { cls: 'Квадроцикл', score: 0, specs: null };
-            const tires = Number(document.getElementById('calc-tires')?.value || 0), tread = Number(document.getElementById('calc-tread')?.value || 0), winch = Number(document.getElementById('calc-winch')?.value || 0), lift = Number(document.getElementById('calc-lift')?.value || 0);
-            const lockFront = Boolean(document.getElementById('calc-lock-front')?.checked), lockRear = Boolean(document.getElementById('calc-lock-rear')?.checked), snorkel = Boolean(document.getElementById('calc-snorkel')?.checked);
-            const score = tires + tread + winch + lift + (lockFront ? 2 : 0) + (lockRear ? 2 : 0) + (snorkel ? 1 : 0);
+            const tires = Number(document.getElementById('calc-tires')?.value || 0);
+            const tread = Number(document.getElementById('calc-tread')?.value || 0);
+            const winch = Number(document.getElementById('calc-winch')?.value || 0);
+            const lift = Number(document.getElementById('calc-lift')?.value || 0);
+            const lockCenter = Boolean(document.getElementById('calc-lock-center')?.checked);
+            const lockFront = Boolean(document.getElementById('calc-lock-front')?.checked);
+            const lockRear = Boolean(document.getElementById('calc-lock-rear')?.checked);
+            const snorkel = Boolean(document.getElementById('calc-snorkel')?.checked);
+            const score = tires + tread + (winch ? 3 : 0) + lift + (lockFront ? 2 : 0) + (lockRear ? 2 : 0) + (snorkel ? 1 : 0);
             const cls = score <= 3 ? 'Стандарт' : (score <= 8 ? 'Стандарт +' : (score <= 15 ? 'Подготовленный' : 'Абсолютный'));
-            return { cls, score, specs: { tires, tread, winch, lift, lockFront, lockRear, snorkel } };
+            return { cls, score, specs: { tires, tread, winch: winch ? 1 : 0, lift, lockCenter, lockFront, lockRear, snorkel } };
         }
 
         function updateCarClassCalc() {
-            const res = computeCalcResult(), lbl = document.getElementById('calc-result-label'), sc = document.getElementById('calc-score-label');
+            const res = computeCalcResult();
+            const lbl = document.getElementById('calc-result-label');
+            const sc = document.getElementById('calc-score-label');
             if (lbl) lbl.textContent = res.cls;
             if (sc) sc.textContent = res.specs ? `Сумма: ${res.score} баллов` : '';
         }
@@ -4512,9 +4616,11 @@
         async function applyVehicleClass() {
             if (!state.crew) return;
             const res = computeCalcResult();
-            state.crew.vehicleClass = res.cls; state.crew.vehicleType = getCategoryGroupFromClass(res.cls);
+            state.crew.vehicleClass = res.cls;
+            state.crew.vehicleType = getCategoryGroupFromClass(res.cls);
             if (res.specs) state.crew.carSpecs = res.specs;
-            upsertLocalCrewInPlayers(); saveLocalState(); updateSidebarProfile();
+            protectCrewProfileDirty(15000);
+            updateSidebarProfile();
             if (sbClient) await syncPlayerToSupabase();
             showToast(`Класс обновлён: ${res.cls}`, 'success');
         }
@@ -4525,21 +4631,60 @@
             state.crew.car = (document.getElementById('prof-car')?.value || '').trim();
             state.crew.plate = (document.getElementById('prof-plate')?.value || '').trim();
             state.crew.bio = (document.getElementById('prof-bio')?.value || '').trim();
-            upsertLocalCrewInPlayers(); saveLocalState(); updateSidebarProfile();
+            protectCrewProfileDirty(15000);
+            updateSidebarProfile();
             if (sbClient) await syncPlayerToSupabase();
             showToast('Профиль сохранён', 'success');
         }
 
-        async function onProfileAvatarPicked(event) { const file = event.target.files?.[0]; if (!file || !state.crew) return; state.crew.avatar = await uploadImageToStorage(file, 'avatars', 400); upsertLocalCrewInPlayers(); saveLocalState(); updateSidebarProfile(); renderProfileTab(); if (sbClient) await syncPlayerToSupabase(); }
-        async function onCarPhotoPicked(event) { const file = event.target.files?.[0]; if (!file || !state.crew) return; const url = await uploadImageToStorage(file, 'cars', 900); state.crew.carPhotos = [...(state.crew.carPhotos || []), url].slice(0, 3); upsertLocalCrewInPlayers(); saveLocalState(); renderProfileTab(); if (sbClient) await syncPlayerToSupabase(); }
-        async function deleteCarPhoto(idx) { if (!state.crew) return; state.crew.carPhotos = (state.crew.carPhotos || []).filter((_, i) => i !== idx); upsertLocalCrewInPlayers(); saveLocalState(); renderProfileTab(); if (sbClient) await syncPlayerToSupabase(); }
+        async function onProfileAvatarPicked(event) {
+            const file = event.target.files?.[0];
+            if (!file || !state.crew) return;
+            state.crew.avatar = await uploadImageToStorage(file, 'avatars', 400);
+            protectCrewProfileDirty(15000);
+            updateSidebarProfile(); renderProfileTab();
+            if (sbClient) await syncPlayerToSupabase();
+        }
+
+        async function onCarPhotoPicked(event) {
+            const file = event.target.files?.[0];
+            if (!file || !state.crew) return;
+            const url = await uploadImageToStorage(file, 'cars', 900);
+            state.crew.carPhotos = [...(state.crew.carPhotos || []), url].slice(0, 3);
+            protectCrewProfileDirty(15000);
+            renderProfileTab();
+            if (sbClient) await syncPlayerToSupabase();
+        }
+
+        async function deleteCarPhoto(idx) {
+            if (!state.crew) return;
+            state.crew.carPhotos = (state.crew.carPhotos || []).filter((_, i) => i !== idx);
+            protectCrewProfileDirty(15000);
+            renderProfileTab();
+            if (sbClient) await syncPlayerToSupabase();
+        }
 
         function renderProfileTab() {
-            const box = document.getElementById('profile-content'); if (!box) return;
-            if (!state.crew) { box.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center space-y-3 text-xs"><div class="text-base font-black text-white">Вы не вошли в аккаунт</div><button type="button" onclick="openAuthModal('login')" class="px-6 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black">Войти / Регистрация</button></div>`; safeCreateIcons(); return; }
-            const p = state.crew, stats = computeUserStats(p), cg = state.calcGroup || getCategoryGroupFromClass(p.vehicleClass), specs = p.carSpecs || {};
-            const myTracks = state.tracks.filter(t => t.uid === p.uid), favTracks = state.tracks.filter(t => state.favoriteTrackIds.includes(String(t.id)));
-            const lockFront = specs.lockFront !== undefined ? Boolean(specs.lockFront) : false, lockRear = specs.lockRear !== undefined ? Boolean(specs.lockRear) : false, lockCenterOnly = !lockFront && !lockRear;
+            const box = document.getElementById('profile-content');
+            if (!box) return;
+            if (!state.crew) {
+                box.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center space-y-3 text-xs"><div class="text-base font-black text-white">Вы не вошли в аккаунт</div><button type="button" onclick="openAuthModal('login')" class="px-6 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black">Войти / Регистрация</button></div>`;
+                safeCreateIcons();
+                return;
+            }
+            const p = state.crew;
+            const stats = computeUserStats(p);
+            const cg = state.calcGroup || getCategoryGroupFromClass(p.vehicleClass);
+            const specs = p.carSpecs || {};
+            const tiresVal = String(specs.tires ?? 0);
+            const treadVal = String(specs.tread ?? 0);
+            const winchVal = String(specs.winch ? 1 : 0);
+            const liftVal = String(specs.lift ?? 0);
+            const lockFront = Boolean(specs.lockFront);
+            const lockRear = Boolean(specs.lockRear);
+            const lockCenterOnly = specs.lockCenter !== undefined ? Boolean(specs.lockCenter) : (!lockFront && !lockRear);
+            const myTracks = state.tracks.filter(t => t.uid === p.uid);
+            const favTracks = state.tracks.filter(t => state.favoriteTrackIds.includes(String(t.id)));
             const unlockedCount = ACHIEVEMENTS.filter(a => (stats[a.metric] || 0) >= a.need).length;
 
             const calcHtml = `
@@ -4549,10 +4694,26 @@
                     <button type="button" onclick="switchCalcGroup('quad')" class="py-1.5 rounded-xl ${cg === 'quad' ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-400/35' : 'text-emerald-200/70'}">🛞 Квадро</button>
                 </div>
                 ${cg === 'auto' ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><span>Колёса</span><select id="calc-tires" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]"><option value="0">До 30" (+0)</option><option value="1">31" (+1)</option><option value="2">32" (+2)</option><option value="3">33" (+4)</option><option value="4">34–35" (+6)</option><option value="5">36–37" (+9)</option><option value="6">38"+ (+12)</option></select></label>
-                    <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><span>Резина</span><select id="calc-tread" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]"><option value="0">A/T (+0)</option><option value="1">M/T (+2)</option><option value="2">X/T (+4)</option></select></label>
-                    <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><span>Лебёдка</span><select id="calc-winch" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]"><option value="0">Нет (+0)</option><option value="1">1 эл. (+2)</option><option value="2">2 / мех. (+5)</option></select></label>
-                    <label class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><span>Лифт</span><select id="calc-lift" onchange="updateCarClassCalc()" class="glass-input rounded-lg px-2 py-1 text-[11px]"><option value="0">Нет (+0)</option><option value="1">До +5 см (+1)</option><option value="2">От +5 см (+3)</option></select></label>
+                    <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                        <span>Колёса</span>
+                        <input id="calc-tires" type="hidden" value="${escapeHtml(tiresVal)}">
+                        <button type="button" onclick="openCalcOptionPicker('tires', 'Колёса')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5"><span id="calc-tires-label">${escapeHtml(getCalcPickerLabel('tires', tiresVal))}</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                        <span>Резина</span>
+                        <input id="calc-tread" type="hidden" value="${escapeHtml(treadVal)}">
+                        <button type="button" onclick="openCalcOptionPicker('tread', 'Резина')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5"><span id="calc-tread-label">${escapeHtml(getCalcPickerLabel('tread', treadVal))}</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                        <span>Лебёдка</span>
+                        <input id="calc-winch" type="hidden" value="${escapeHtml(winchVal)}">
+                        <button type="button" onclick="openCalcOptionPicker('winch', 'Лебёдка')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5"><span id="calc-winch-label">${escapeHtml(getCalcPickerLabel('winch', winchVal))}</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                        <span>Лифт</span>
+                        <input id="calc-lift" type="hidden" value="${escapeHtml(liftVal)}">
+                        <button type="button" onclick="openCalcOptionPicker('lift', 'Лифт')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5"><span id="calc-lift-label">${escapeHtml(getCalcPickerLabel('lift', liftVal))}</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                    </div>
                     <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 sm:col-span-2 flex flex-wrap gap-3">
                         <label class="flex items-center gap-1.5"><input id="calc-lock-center" type="checkbox" ${lockCenterOnly ? 'checked' : ''} onchange="onCalcLockChanged('center')"><span>Межось (+0)</span></label>
                         <label class="flex items-center gap-1.5"><input id="calc-lock-front" type="checkbox" ${lockFront ? 'checked' : ''} onchange="onCalcLockChanged('front')"><span>Перед (+2)</span></label>
@@ -4586,7 +4747,7 @@
                     <div class="grid grid-cols-3 gap-2">${(p.carPhotos || []).map((url, idx) => `<div class="relative"><img src="${escapeHtml(url)}" onclick="openImageModal('${escapeJsAttr(url)}', '')" class="w-full h-24 object-cover rounded-xl cursor-zoom-in"><button type="button" onclick="deleteCarPhoto(${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-lg bg-black/75 text-red-300 font-black text-xs">✕</button></div>`).join('')}</div>
                 `)}
                 ${pfSection('calc', 'Калькулятор класса техники', `Текущий: ${p.vehicleClass}`, calcHtml)}
-                ${pfSection('tracks', 'Мои маршруты и избранное', `Моих: ${myTracks.length} • Избранных: ${favTracks.length}`, `${[...favTracks, ...myTracks.filter(m => !favTracks.some(f => String(f.id) === String(m.id)))].slice(0, 8).map(t => `<div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-sky-200/75">${t.distanceKm.toFixed(1)} км • ${fmtDuration(t.durationSec)}</div></div><button type="button" onclick="showTrackOnMap('${escapeJsAttr(t.id)}', true)" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-100 font-bold">На карте</button></div>`).join('') || '<div class="text-emerald-200/65 text-center py-2">Пока нет маршрутов</div>'}`)}
+                ${pfSection('tracks', 'Профиль маршрутов и избранное', `Моих: ${myTracks.length} • Избранных: ${favTracks.length}`, `${[...favTracks, ...myTracks.filter(m => !favTracks.some(f => String(f.id) === String(m.id)))].slice(0, 8).map(t => `<div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-white truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-sky-200/75">${t.distanceKm.toFixed(1)} км • ${fmtDuration(t.durationSec)}</div></div><button type="button" onclick="showTrackOnMap('${escapeJsAttr(t.id)}', true)" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-100 font-bold">На карте</button></div>`).join('') || '<div class="text-emerald-200/65 text-center py-2">Пока нет маршрутов</div>'}`)}
                 ${pfSection('offline', 'Офлайн-карты и экспорт GPX', `В кэше: ~${offlineTotalTiles} тайлов`, `
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><select id="off-area-sel" class="glass-input rounded-xl px-2.5 py-2 text-[11px]"><option value="nn">Нижний Новгород</option><option value="region">Окрестности НН</option><option value="view">Текущий экран</option></select><select id="off-layer-sel" class="glass-input rounded-xl px-2.5 py-2 text-[11px]"><option value="osm">OpenStreetMap</option><option value="topo">Топокарта</option><option value="esri">Esri Спутник</option></select><select id="off-zoom-sel" class="glass-input rounded-xl px-2.5 py-2 text-[11px]"><option value="12">До Z12</option><option value="13" selected>До Z13</option><option value="14">До Z14</option></select></div>
                     <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div id="off-progress-bar" class="h-full bg-emerald-400" style="width:0%"></div></div>
@@ -4599,10 +4760,14 @@
                     <label class="flex items-center justify-between p-2.5 rounded-xl bg-black/25 border border-white/10 cursor-pointer"><span>Не гасить экран при записи трека</span><input type="checkbox" ${state.wakeLockEnabled ? 'checked' : ''} onchange="state.wakeLockEnabled=this.checked;try{localStorage.setItem(STORAGE_KEYS.wakeLock,this.checked?'1':'0')}catch(e){}" class="accent-emerald-500 w-4 h-4"></label>
                     <div class="space-y-2 pt-2 border-t border-white/10">
                         <div class="font-bold text-emerald-200/80">Смена пароля</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="prof-pass-cur" type="password" placeholder="Текущий пароль" class="glass-input rounded-xl px-3 py-2"><input id="prof-pass-new" type="password" placeholder="Новый пароль" class="glass-input rounded-xl px-3 py-2"></div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div class="relative"><input id="prof-pass-cur" type="password" placeholder="Текущий пароль" class="w-full glass-input rounded-xl pl-3 pr-9 py-2"><button type="button" onclick="togglePasswordVisibility('prof-pass-cur', this)" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-white/10 text-emerald-200/75 flex items-center justify-center"><i data-lucide="eye" class="w-4 h-4"></i></button></div>
+                            <div class="relative"><input id="prof-pass-new" type="password" placeholder="Новый пароль" class="w-full glass-input rounded-xl pl-3 pr-9 py-2"><button type="button" onclick="togglePasswordVisibility('prof-pass-new', this)" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-white/10 text-emerald-200/75 flex items-center justify-center"><i data-lucide="eye" class="w-4 h-4"></i></button></div>
+                        </div>
                         <button type="button" onclick="changeProfilePassword()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-emerald-100 font-bold">Обновить пароль</button>
                     </div>
                 `)}
+                ${pfSection('contacts', 'Контакты', 'VK, YouTube, Диск APK и QR-код', renderContactsSectionHtml())}
             `;
             safeCreateIcons();
             updateCarClassCalc();
@@ -4780,6 +4945,7 @@
         document.addEventListener('click', e => {
             if (openTopDropdownId && !e.target.closest('#top-dropdown-menu') && !e.target.closest('#dd-btn-layer') && !e.target.closest('#dd-btn-status') && !e.target.closest('#dd-btn-class')) closeTopDropdown();
             if (!e.target.closest('#map-ctx-menu')) closeMapContextMenu();
+            try { const bx = document.getElementById('rules-admin-photo-box'); if (bx) bx.classList.toggle('hidden', !isAdminUser()); const gr = document.getElementById('rules-extra-photos'); if (gr) gr.innerHTML = (rulesExtraPhotos || []).map(u => `<img src="${escapeHtml(u)}" alt="Правила" onclick="openImageModal(this.src, 'Правила')" class="w-full h-24 object-cover rounded-xl border border-white/15 cursor-zoom-in">`).join(''); } catch (e) {}
         });
 
         /* =========================================================================
@@ -5158,7 +5324,7 @@
         };
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
-        else initApp();
+        else initApp(); try { requestPhonePushPermission(); bindLongPressClickRecSeed(); expireStaleGoingTags(); setInterval(expireStaleGoingTags, 60000); } catch (e) {}
     </script>
 </body>
 </html>
