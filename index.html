@@ -1855,23 +1855,31 @@
         }
 
 
+        let clickUndoHistory = [];
+
         function undoLastClickPoint() {
             if (!state.recording?.active || state.recording.mode !== 'click') return;
-            if (!state.recording.points || !state.recording.points.length) {
+            const pts = state.recording.points || [];
+            if (!pts.length) {
                 showToast('Нет точек для удаления', 'info');
                 return;
             }
-            state.recording.points.pop();
+            const removed = pts.pop();
+            if (removed) clickUndoHistory.push(removed);
             let dist = 0;
-            for (let i = 1; i < state.recording.points.length; i++) {
-                const a = state.recording.points[i - 1], b = state.recording.points[i];
+            for (let i = 1; i < pts.length; i++) {
+                const a = pts[i - 1], b = pts[i];
                 dist += haversineKm(a[0], a[1], b[0], b[1]);
             }
             state.recording.distanceKm = dist;
             persistActiveRecording();
             if (typeof updateRecorderUI === 'function') updateRecorderUI();
             if (typeof renderRecordingTrack === 'function') renderRecordingTrack();
-            showToast('Последняя точка удалена', 'info');
+            if (map && pts.length) {
+                const last = pts[pts.length - 1];
+                try { map.getView().animate({ center: ol.proj.fromLonLat([last[1], last[0]]), duration: 220 }); } catch (e) {}
+            }
+            showToast(pts.length ? `Откат к точке ${pts.length}` : 'Все точки удалены', 'info');
         }
 
         function getSelectedPartnerUids(mode) {
